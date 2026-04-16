@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase, supabaseCL } from '../lib/supabase'
+import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 
@@ -14,25 +14,20 @@ export default function Despachos() {
     cargarAguajeActivo()
   }, [])
 
- async function cargarAguajeActivo() {
-  const { data, error } = await supabaseCL
-    .from('aguajes')
-    .select('*')
-    .in('estado', ['borrador', 'reabierto'])
-    .order('created_at', { ascending: false })
-    .limit(1)
-  
-  if (error) {
-    console.error('aguaje error:', error)
-    setLoading(false)
-    return
+  async function cargarAguajeActivo() {
+    const { data, error } = await supabaseCL
+      .from('aguajes')
+      .select('*')
+      .in('estado', ['borrador', 'reabierto'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+    if (error) { console.error('aguaje error:', error); setLoading(false); return }
+    const aguaje = data?.[0] || null
+    setAguajeActivo(aguaje)
+    if (aguaje) cargarDespachos(aguaje.id)
+    else setLoading(false)
   }
 
-  const aguaje = data?.[0] || null
-  setAguajeActivo(aguaje)
-  if (aguaje) cargarDespachos(aguaje.id)
-  else setLoading(false)
-}
   async function cargarDespachos(aguajeId) {
     const { data, error } = await supabaseCL
       .from('despachos')
@@ -102,9 +97,11 @@ export default function Despachos() {
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
           <div style={{ fontSize: '13px', fontWeight: '500', color: '#374151' }}>Despachos del aguaje</div>
-          <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeActivo?.id}`)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
-          + Nuevo despacho
-        </button>
+          <button
+            onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeActivo?.id}`)}
+            style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
+            + Nuevo despacho
+          </button>
         </div>
 
         <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
