@@ -6,7 +6,7 @@ import NuevoDespacho from './pages/NuevoDespacho'
 
 function RutaProtegida({ children }) {
   const { user, loading } = useAuth()
-  if (loading) return <div className="flex items-center justify-center h-screen text-gray-500">Cargando...</div>
+  if (loading) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: '#6b7280' }}>Cargando...</div>
   if (!user) return <Navigate to="/login" />
   return children
 }
@@ -17,9 +17,14 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/nuevo-despacho" element={
+          <Route path="/" element={
             <RutaProtegida>
               <Despachos />
+            </RutaProtegida>
+          } />
+          <Route path="/nuevo-despacho" element={
+            <RutaProtegida>
+              <NuevoDespacho />
             </RutaProtegida>
           } />
           <Route path="*" element={<Navigate to="/" />} />
