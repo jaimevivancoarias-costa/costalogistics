@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 
 export default function Despachos() {
@@ -13,32 +13,26 @@ export default function Despachos() {
   }, [])
 
   async function cargarAguajeActivo() {
-    const { data } = await supabase
-      .schema('costalogistics')
+    const { data, error } = await supabaseCL
       .from('aguajes')
       .select('*')
       .in('estado', ['borrador', 'reabierto'])
       .order('created_at', { ascending: false })
       .limit(1)
       .single()
+    if (error) console.error('aguaje error:', error)
     setAguajeActivo(data)
     if (data) cargarDespachos(data.id)
     else setLoading(false)
   }
 
   async function cargarDespachos(aguajeId) {
-    const { data } = await supabase
-      .schema('costalogistics')
+    const { data, error } = await supabaseCL
       .from('despachos')
-      .select(`
-        *,
-        clientes(nombre),
-        fincas(nombre),
-        piscinas(numero),
-        transportistas(placa, chofer_nombre)
-      `)
+      .select(`*, clientes(nombre), fincas(nombre), piscinas(numero), transportistas(placa, chofer_nombre)`)
       .eq('aguaje_id', aguajeId)
       .order('created_at', { ascending: false })
+    if (error) console.error('despachos error:', error)
     setDespachos(data || [])
     setLoading(false)
   }
@@ -64,8 +58,6 @@ export default function Despachos() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#f5f5f5' }}>
-
-      {/* Topbar */}
       <div style={{ background: '#022847', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <img src="/logo-costalogistics.png" alt="CostaLogistics" style={{ height: '32px', width: 'auto', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '3px 8px' }} />
@@ -80,18 +72,13 @@ export default function Despachos() {
               Aguaje #{aguajeActivo.numero} / {aguajeActivo.anio}
             </span>
           )}
-          <button
-            onClick={signOut}
-            style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}
-          >
+          <button onClick={signOut} style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
             Salir
           </button>
         </div>
       </div>
 
       <div style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
-
-        {/* Métricas */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
           {[
             { label: 'Despachos', value: despachos.length },
@@ -106,30 +93,20 @@ export default function Despachos() {
           ))}
         </div>
 
-        {/* Header tabla */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-          <div style={{ fontSize: '13px', fontWeight: '500', color: '#374151' }}>
-            Despachos del aguaje
-          </div>
-          <button
-            style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}
-          >
+          <div style={{ fontSize: '13px', fontWeight: '500', color: '#374151' }}>Despachos del aguaje</div>
+          <button style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
             + Nuevo despacho
           </button>
         </div>
 
-        {/* Tabla */}
         <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
           {loading ? (
             <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>Cargando despachos...</div>
           ) : !aguajeActivo ? (
-            <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>
-              No hay aguaje activo. Creá uno para comenzar.
-            </div>
+            <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No hay aguaje activo. Creá uno para comenzar.</div>
           ) : despachos.length === 0 ? (
-            <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>
-              No hay despachos en este aguaje todavía.
-            </div>
+            <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No hay despachos en este aguaje todavía.</div>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
@@ -145,7 +122,7 @@ export default function Despachos() {
                   const pill = estadoPill(d.estado)
                   return (
                     <tr key={d.id} style={{ borderBottom: '0.5px solid #f3f4f6' }}>
-                      <td style={{ padding: '10px 12px', fontWeight: pendientes.length === 0 ? '500' : '400', color: d.numero_guia ? '#111827' : '#9ca3af', fontStyle: d.numero_guia ? 'normal' : 'italic' }}>
+                      <td style={{ padding: '10px 12px', color: d.numero_guia ? '#111827' : '#9ca3af', fontStyle: d.numero_guia ? 'normal' : 'italic' }}>
                         {d.numero_guia || 'sin guía'}
                       </td>
                       <td style={{ padding: '10px 12px' }}>{d.clientes?.nombre}</td>
