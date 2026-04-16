@@ -68,7 +68,7 @@ export default function Despachos() {
       {/* Topbar */}
       <div style={{ background: '#022847', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <img src="/logo-costalogistics.png" alt="CostaLogistics" sstyle={{ height: '36px', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '3px 6px' }} />
+          <img src="/logo-costalogistics.png" alt="CostaLogistics" style={{ height: '32px', width: 'auto', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '3px 8px' }} />
           <div>
             <div style={{ color: '#fff', fontSize: '14px', fontWeight: '500' }}>CostaLogistics</div>
             <div style={{ color: '#85B7EB', fontSize: '12px' }}>{perfil?.nombre}</div>
