@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
 import { supabase, supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { useNavigate } from 'react-router-dom'
 
 export default function Despachos() {
   const { perfil, signOut } = useAuth()
+  const navigate = useNavigate()
   const [despachos, setDespachos] = useState([])
   const [loading, setLoading] = useState(true)
   const [aguajeActivo, setAguajeActivo] = useState(null)
@@ -100,9 +102,9 @@ export default function Despachos() {
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
           <div style={{ fontSize: '13px', fontWeight: '500', color: '#374151' }}>Despachos del aguaje</div>
-          <button style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
-            + Nuevo despacho
-          </button>
+          <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeActivo?.id}`)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
+          + Nuevo despacho
+        </button>
         </div>
 
         <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
