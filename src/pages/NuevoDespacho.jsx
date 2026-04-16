@@ -90,7 +90,7 @@ export default function NuevoDespacho() {
       fecha: form.fecha,
       gramaje: form.gramaje || null,
       lbs_programadas: parseFloat(form.lbs_programadas),
-      bins_programados: parseInt(form.bins_programados) || 0,
+      bins_programados: form.lbs_programadas ? Math.ceil(parseFloat(form.lbs_programadas) / 1000) : 0,
       kavetas_caladas: parseInt(form.kavetas_caladas) || 0,
       kavetas_conicas: parseInt(form.kavetas_conicas) || 0,
       sacos_hielo: parseInt(form.sacos_hielo) || 0,
@@ -180,8 +180,8 @@ export default function NuevoDespacho() {
               <input type="number" style={inputStyle} value={form.lbs_programadas} onChange={e => set('lbs_programadas', e.target.value)} placeholder="ej. 10000" />
             </div>
             <div>
-              <label style={labelStyle}>Bins</label>
-              <input type="number" style={inputStyle} value={form.bins_programados} onChange={e => set('bins_programados', e.target.value)} placeholder="ej. 10" />
+              <label style={labelStyle}>Bins (auto)</label>
+              <input type="number" style={{...inputStyle, background: '#f9fafb', color: '#6b7280'}} value={form.lbs_programadas ? Math.ceil(parseFloat(form.lbs_programadas) / 1000) : ''} readOnly placeholder="calculado" />
             </div>
             <div>
               <label style={labelStyle}>Transportista (placa)</label>
