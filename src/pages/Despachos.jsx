@@ -12,20 +12,25 @@ export default function Despachos() {
     cargarAguajeActivo()
   }, [])
 
-  async function cargarAguajeActivo() {
-    const { data, error } = await supabaseCL
-      .from('aguajes')
-      .select('*')
-      .in('estado', ['borrador', 'reabierto'])
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single()
-    if (error) console.error('aguaje error:', error)
-    setAguajeActivo(data)
-    if (data) cargarDespachos(data.id)
-    else setLoading(false)
+ async function cargarAguajeActivo() {
+  const { data, error } = await supabaseCL
+    .from('aguajes')
+    .select('*')
+    .in('estado', ['borrador', 'reabierto'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+  
+  if (error) {
+    console.error('aguaje error:', error)
+    setLoading(false)
+    return
   }
 
+  const aguaje = data?.[0] || null
+  setAguajeActivo(aguaje)
+  if (aguaje) cargarDespachos(aguaje.id)
+  else setLoading(false)
+}
   async function cargarDespachos(aguajeId) {
     const { data, error } = await supabaseCL
       .from('despachos')
