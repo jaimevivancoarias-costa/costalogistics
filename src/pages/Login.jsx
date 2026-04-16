@@ -39,8 +39,8 @@ export default function Login() {
         maxWidth: '400px'
       }}>
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-          <img src="/logo-costalogistics.png" alt="CostaLogistics" style={{ height: '60px', objectFit: 'contain' }} />
-          <p style={{ color: '#64748b', fontSize: '14px', marginTop: '8px' }}>Sistema de logística de pesca</p>
+          <img src="/logo-costalogistics.png" alt="CostaLogistics" style={{ height: '70px', objectFit: 'contain', display: 'block', margin: '0 auto' }} />
+          <p style={{ color: '#64748b', fontSize: '14px', marginTop: '8px' }}>Plataforma operativa — pesca y logística</p>
         </div>
 
         <form onSubmit={handleLogin}>
