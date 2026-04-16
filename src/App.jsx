@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Login from './pages/Login'
 import Despachos from './pages/Despachos'
+import NuevoDespacho from './pages/NuevoDespacho'
 
 function RutaProtegida({ children }) {
   const { user, loading } = useAuth()
@@ -16,7 +17,7 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/" element={
+          <Route path="/nuevo-despacho" element={
             <RutaProtegida>
               <Despachos />
             </RutaProtegida>
