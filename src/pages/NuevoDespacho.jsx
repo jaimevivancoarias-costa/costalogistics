@@ -25,6 +25,10 @@ export default function NuevoDespacho() {
     fecha: new Date().toISOString().split('T')[0],
     gramaje: '',
     lbs_programadas: '',
+    bins_programados: '',
+    sacos_hielo: '',
+    sellos_cable: '',
+    sellos_plastico: '',
     kavetas_caladas: 0,
     kavetas_conicas: 0,
     metabisulfito_kg: 0,
@@ -32,22 +36,31 @@ export default function NuevoDespacho() {
     observacion: '',
   })
 
-  // Cálculos automáticos
-  const bins = form.lbs_programadas ? Math.ceil(parseFloat(form.lbs_programadas) / 1000) : 0
-  const sacos_hielo_frio = bins * 22
-  const sacos_hielo_calor = bins * 24
-  const sellos = bins * 4
+  const bins = form.bins_programados !== '' ? parseInt(form.bins_programados) : (form.lbs_programadas ? Math.ceil(parseFloat(form.lbs_programadas) / 1000) : 0)
 
   useEffect(() => { cargarCatalogos() }, [])
+
   useEffect(() => {
     if (form.finca_id) cargarPiscinas(form.finca_id)
     else setPiscinas([])
   }, [form.finca_id])
 
+  useEffect(() => {
+    if (form.lbs_programadas && form.bins_programados === '') {
+      const autoBins = Math.ceil(parseFloat(form.lbs_programadas) / 1000)
+      setForm(f => ({
+        ...f,
+        sacos_hielo: autoBins * 22,
+        sellos_cable: autoBins * 4,
+        sellos_plastico: autoBins * 4,
+      }))
+    }
+  }, [form.lbs_programadas])
+
   async function cargarCatalogos() {
     const [c, f, g, t] = await Promise.all([
       supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
-      supabaseCL.from('fincas').select('id, nombre, zona').eq('activa', true).order('nombre'),
+      supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
       supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
       supabaseCL.from('transportistas').select('id, placa, chofer_nombre').eq('activo', true).order('placa'),
     ])
@@ -61,8 +74,8 @@ export default function NuevoDespacho() {
     const { data } = await supabaseCL
       .from('piscinas').select('id, numero')
       .eq('finca_id', fincaId).eq('activa', true)
-      .order('numero')
-    setPiscinas(data || [])
+    const sorted = (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero))
+    setPiscinas(sorted)
   }
 
   function set(field, value) {
@@ -86,9 +99,9 @@ export default function NuevoDespacho() {
       gramaje: form.gramaje || null,
       lbs_programadas: parseFloat(form.lbs_programadas),
       bins_programados: bins,
-      sacos_hielo: sacos_hielo_frio,
-      sellos_cable: sellos,
-      sellos_plastico: sellos,
+      sacos_hielo: parseInt(form.sacos_hielo) || 0,
+      sellos_cable: parseInt(form.sellos_cable) || 0,
+      sellos_plastico: parseInt(form.sellos_plastico) || 0,
       kavetas_caladas: parseInt(form.kavetas_caladas) || 0,
       kavetas_conicas: parseInt(form.kavetas_conicas) || 0,
       metabisulfito_kg: parseFloat(form.metabisulfito_kg) || 0,
@@ -103,10 +116,8 @@ export default function NuevoDespacho() {
   }
 
   const inputStyle = { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '13px', background: '#fff', color: '#111827' }
-  const readStyle = { ...inputStyle, background: '#f3f4f6', color: '#6b7280' }
   const labelStyle = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }
-
-  const fincaSeleccionada = fincas.find(f => f.id === form.finca_id)
+  const labelGreen = { ...labelStyle, color: '#3B6D11' }
 
   return (
     <div style={{ minHeight: '100vh', background: '#f5f5f5' }}>
@@ -127,7 +138,7 @@ export default function NuevoDespacho() {
         <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
 
           <div style={{ background: '#064979', padding: '12px 16px' }}>
-            <div style={{ color: '#fff', fontSize: '13px', fontWeight: '500' }}>Sección A — Salida del camión</div>
+            <div style={{ color: '#fff', fontSize: '13px', fontWeight: '500' }}>Seccion A — Salida del camion</div>
             <div style={{ color: '#85B7EB', fontSize: '11px' }}>Obligatorios: cliente, fecha, lbs programadas</div>
           </div>
 
@@ -152,7 +163,7 @@ export default function NuevoDespacho() {
               <label style={labelStyle}>Finca origen</label>
               <select style={inputStyle} value={form.finca_id} onChange={e => { set('finca_id', e.target.value); set('piscina_id', '') }}>
                 <option value="">Seleccionar...</option>
-                {fincas.map(f => <option key={f.id} value={f.id}>{f.nombre}{f.zona ? ` (${f.zona})` : ''}</option>)}
+                {fincas.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
               </select>
             </div>
             <div>
@@ -175,56 +186,57 @@ export default function NuevoDespacho() {
               <input type="number" style={inputStyle} value={form.lbs_programadas} onChange={e => set('lbs_programadas', e.target.value)} placeholder="ej. 10000" />
             </div>
             <div>
-              <label style={labelStyle}>Bins (auto)</label>
-              <input type="number" style={readStyle} value={bins || ''} readOnly placeholder="calculado" />
+              <label style={labelStyle}>Bins (auto, se puede corregir)</label>
+              <input type="number" style={inputStyle} value={bins || ''} onChange={e => set('bins_programados', e.target.value)} placeholder="calculado" />
             </div>
             <div>
               <label style={labelStyle}>Transportista</label>
               <select style={inputStyle} value={form.transportista_id} onChange={e => set('transportista_id', e.target.value)}>
-                <option value="">Completar después</option>
+                <option value="">Completar despues</option>
                 {transportistas.map(t => <option key={t.id} value={t.id}>{t.placa}{t.chofer_nombre ? ` — ${t.chofer_nombre}` : ''}</option>)}
               </select>
             </div>
           </div>
 
-          {/* Cálculos automáticos */}
-          {bins > 0 && (
-            <div style={{ margin: '0 16px 16px', background: '#EAF3DE', borderRadius: '8px', padding: '12px 14px' }}>
-              <div style={{ fontSize: '11px', fontWeight: '500', color: '#27500A', marginBottom: '8px' }}>Cálculos automáticos — ajustá si es necesario</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-                <div>
-                  <label style={{ ...labelStyle, color: '#3B6D11' }}>Sacos hielo (frío ×22)</label>
-                  <input type="number" style={inputStyle} defaultValue={sacos_hielo_frio} id="sacos_frio" placeholder={sacos_hielo_frio} />
-                </div>
-                <div>
-                  <label style={{ ...labelStyle, color: '#3B6D11' }}>Sacos hielo (calor ×24)</label>
-                  <input type="number" style={inputStyle} defaultValue={sacos_hielo_calor} id="sacos_calor" placeholder={sacos_hielo_calor} />
-                </div>
-                <div>
-                  <label style={{ ...labelStyle, color: '#3B6D11' }}>Sellos (×4 bins)</label>
-                  <input type="number" style={inputStyle} defaultValue={sellos} id="sellos_auto" placeholder={sellos} />
-                </div>
-                <div>
-                  <label style={{ ...labelStyle, color: '#3B6D11' }}>Kavetas caladas</label>
-                  <input type="number" style={inputStyle} value={form.kavetas_caladas} onChange={e => set('kavetas_caladas', e.target.value)} placeholder="0" />
-                </div>
+          <div style={{ margin: '0 16px 16px', background: '#EAF3DE', borderRadius: '8px', padding: '12px 14px' }}>
+            <div style={{ fontSize: '11px', fontWeight: '500', color: '#27500A', marginBottom: '10px' }}>Materiales — calculados automaticamente, ajusta si es necesario</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '10px' }}>
+              <div>
+                <label style={labelGreen}>Sacos de hielo (×22 frio)</label>
+                <input type="number" style={inputStyle} value={form.sacos_hielo} onChange={e => set('sacos_hielo', e.target.value)} placeholder="0" />
+              </div>
+              <div>
+                <label style={labelGreen}>Sellos cable</label>
+                <input type="number" style={inputStyle} value={form.sellos_cable} onChange={e => set('sellos_cable', e.target.value)} placeholder="0" />
+              </div>
+              <div>
+                <label style={labelGreen}>Sellos plastico</label>
+                <input type="number" style={inputStyle} value={form.sellos_plastico} onChange={e => set('sellos_plastico', e.target.value)} placeholder="0" />
               </div>
             </div>
-          )}
-
-          <div style={{ padding: '0 16px 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={labelStyle}>Metabisulfito (kg)</label>
-              <input type="number" style={inputStyle} value={form.metabisulfito_kg} onChange={e => set('metabisulfito_kg', e.target.value)} placeholder="0" />
-            </div>
-            <div>
-              <label style={labelStyle}>Observación</label>
-              <input type="text" style={inputStyle} value={form.observacion} onChange={e => set('observacion', e.target.value)} placeholder="Notas adicionales..." />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+              <div>
+                <label style={labelGreen}>Kavetas caladas</label>
+                <input type="number" style={inputStyle} value={form.kavetas_caladas} onChange={e => set('kavetas_caladas', e.target.value)} placeholder="0" />
+              </div>
+              <div>
+                <label style={labelGreen}>Kavetas conicas</label>
+                <input type="number" style={inputStyle} value={form.kavetas_conicas} onChange={e => set('kavetas_conicas', e.target.value)} placeholder="0" />
+              </div>
+              <div>
+                <label style={labelGreen}>Metabisulfito (kg)</label>
+                <input type="number" style={inputStyle} value={form.metabisulfito_kg} onChange={e => set('metabisulfito_kg', e.target.value)} placeholder="0" />
+              </div>
             </div>
           </div>
 
+          <div style={{ padding: '0 16px 16px' }}>
+            <label style={labelStyle}>Observacion</label>
+            <textarea style={{ ...inputStyle, height: '60px', resize: 'vertical' }} value={form.observacion} onChange={e => set('observacion', e.target.value)} placeholder="Notas adicionales..." />
+          </div>
+
           <div style={{ background: '#f0fdf4', borderTop: '1px solid #bbf7d0', padding: '10px 16px' }}>
-            <span style={{ fontSize: '12px', color: '#15803d' }}>Sección B (llegada a planta) se completa después desde la lista</span>
+            <span style={{ fontSize: '12px', color: '#15803d' }}>Seccion B (llegada a planta) se completa despues desde la lista</span>
           </div>
 
           <div style={{ padding: '12px 16px', background: '#f9fafb', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
