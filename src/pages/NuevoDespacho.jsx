@@ -9,15 +9,18 @@ export default function NuevoDespacho() {
   const [searchParams] = useSearchParams()
   const aguajeId = searchParams.get('aguaje')
 
-  const [clientes, setClientes] = useState([])
-  const [fincas, setFincas] = useState([])
-  const [piscinas, setPiscinas] = useState([])
+  const [programas, setProgramas] = useState([])
   const [gabarras, setGabarras] = useState([])
   const [transportistas, setTransportistas] = useState([])
   const [loading, setLoading] = useState(false)
   const [multiplicador, setMultiplicador] = useState(22)
+  const [noProgramado, setNoProgramado] = useState(false)
+  const [clientes, setClientes] = useState([])
+  const [fincas, setFincas] = useState([])
+  const [piscinas, setPiscinas] = useState([])
 
   const [form, setForm] = useState({
+    programa_id: '',
     cliente_id: '',
     finca_id: '',
     piscina_id: '',
@@ -36,23 +39,18 @@ export default function NuevoDespacho() {
     meta_entregado: 0,
     sal_entregada: 0,
     observacion: '',
+    motivo_no_programado: '',
   })
 
   const bins = form.bins_programados !== ''
     ? parseInt(form.bins_programados)
     : (form.lbs_programadas ? Math.ceil(parseFloat(form.lbs_programadas) / 1000) : 0)
 
-  useEffect(() => { cargarCatalogos() }, [])
-
   useEffect(() => {
     const mes = new Date().getMonth() + 1
     setMultiplicador(mes >= 2 && mes <= 5 ? 24 : 22)
+    cargarCatalogos()
   }, [])
-
-  useEffect(() => {
-    if (form.finca_id) cargarPiscinas(form.finca_id)
-    else setPiscinas([])
-  }, [form.finca_id])
 
   useEffect(() => {
     if (form.lbs_programadas) {
@@ -65,17 +63,27 @@ export default function NuevoDespacho() {
     }
   }, [form.lbs_programadas, multiplicador])
 
+  useEffect(() => {
+    if (form.finca_id) cargarPiscinas(form.finca_id)
+    else setPiscinas([])
+  }, [form.finca_id])
+
   async function cargarCatalogos() {
-    const [c, f, g, t] = await Promise.all([
-      supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
-      supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
+    const [p, g, t, c, fi] = await Promise.all([
+      supabaseCL.from('programa_pesca')
+        .select('id, fecha, lbs_programadas, gramaje, fincas(id, nombre), piscinas(id, numero)')
+        .eq('aguaje_id', aguajeId)
+        .order('fecha'),
       supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
       supabaseCL.from('transportistas').select('id, placa, chofer_nombre').eq('activo', true).order('placa'),
+      supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
+      supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
     ])
-    setClientes(c.data || [])
-    setFincas(f.data || [])
+    setProgramas(p.data || [])
     setGabarras(g.data || [])
     setTransportistas(t.data || [])
+    setClientes(c.data || [])
+    setFincas(fi.data || [])
   }
 
   async function cargarPiscinas(fincaId) {
@@ -86,19 +94,50 @@ export default function NuevoDespacho() {
     setPiscinas(sorted)
   }
 
+  function seleccionarPrograma(programaId) {
+    const p = programas.find(x => x.id === programaId)
+    if (!p) return
+    const b = Math.ceil(p.lbs_programadas / 1000)
+    setForm(f => ({
+      ...f,
+      programa_id: programaId,
+      finca_id: p.fincas?.id || '',
+      piscina_id: p.piscinas?.id || '',
+      fecha: p.fecha,
+      gramaje: p.gramaje || '',
+      lbs_programadas: p.lbs_programadas,
+      bins_programados: '',
+      sacos_hielo: b * multiplicador,
+      sello_cantidad: b * 4,
+    }))
+  }
+
   function set(field, value) {
     setForm(f => ({ ...f, [field]: value }))
   }
 
   async function guardar() {
-    if (!form.cliente_id || !form.lbs_programadas || !form.fecha) {
-      alert('Cliente, fecha y lbs programadas son obligatorios')
+    if (!noProgramado && !form.programa_id) {
+      alert('Selecciona un item del programa de pesca o marca como no programado')
+      return
+    }
+    if (!form.lbs_programadas || !form.fecha) {
+      alert('Fecha y lbs programadas son obligatorios')
+      return
+    }
+    if (noProgramado && !form.motivo_no_programado) {
+      alert('Ingresa el motivo del despacho no programado')
+      return
+    }
+    if (noProgramado && !form.cliente_id) {
+      alert('Selecciona el cliente para despacho no programado')
       return
     }
     setLoading(true)
     const { error } = await supabaseCL.from('despachos').insert({
       aguaje_id: aguajeId,
-      cliente_id: form.cliente_id,
+      programa_id: noProgramado ? null : form.programa_id,
+      cliente_id: form.cliente_id || null,
       finca_id: form.finca_id || null,
       piscina_id: form.piscina_id || null,
       gabarra_id: form.gabarra_id || null,
@@ -116,6 +155,8 @@ export default function NuevoDespacho() {
       meta_entregado: parseFloat(form.meta_entregado) || 0,
       sal_entregada: parseFloat(form.sal_entregada) || 0,
       observacion: form.observacion || null,
+      no_programado: noProgramado,
+      motivo_no_programado: noProgramado ? form.motivo_no_programado : null,
       ingresado_por: perfil?.id,
       estado: 'programado',
     })
@@ -135,7 +176,7 @@ export default function NuevoDespacho() {
           <img src="/logo-costalogistics.png" alt="CostaLogistics" style={{ height: '32px', width: 'auto', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '3px 8px' }} />
           <div>
             <div style={{ color: '#fff', fontSize: '14px', fontWeight: '500' }}>Nuevo despacho</div>
-            <div style={{ color: '#85B7EB', fontSize: '12px' }}>{perfil?.nombre}</div>
+            <div style={{ color: '#85B7EB', fontSize: '12px' }}>Temporada {multiplicador === 24 ? 'caliente' : 'fria'} — hielo x{multiplicador}</div>
           </div>
         </div>
         <button onClick={() => navigate('/')} style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
@@ -146,54 +187,75 @@ export default function NuevoDespacho() {
       <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
         <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
 
+          {/* Selector de programa */}
           <div style={{ background: '#064979', padding: '12px 16px' }}>
-            <div style={{ color: '#fff', fontSize: '13px', fontWeight: '500' }}>Seccion A — Salida del camion</div>
-            <div style={{ color: '#85B7EB', fontSize: '11px' }}>
-              Obligatorios: cliente, fecha, lbs programadas · Temporada {multiplicador === 24 ? 'caliente' : 'fria'} — hielo x{multiplicador}
+            <div style={{ color: '#fff', fontSize: '13px', fontWeight: '500' }}>Paso 1 — Selecciona del programa de pesca</div>
+            <div style={{ color: '#85B7EB', fontSize: '11px' }}>El supervisor selecciona lo que esta programado para hoy</div>
+          </div>
+
+          <div style={{ padding: '16px' }}>
+            <div style={{ marginBottom: '12px' }}>
+              <label style={lbl}>Item del programa de pesca</label>
+              <select style={{ ...inp, opacity: noProgramado ? 0.5 : 1 }}
+                value={form.programa_id}
+                onChange={e => seleccionarPrograma(e.target.value)}
+                disabled={noProgramado}>
+                <option value="">Seleccionar...</option>
+                {programas.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {p.fecha} — {p.fincas?.nombre} — {Number(p.lbs_programadas).toLocaleString()} lbs {p.gramaje ? `(GR ${p.gramaje})` : ''}
+                  </option>
+                ))}
+              </select>
             </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+              <input type="checkbox" id="noProg" checked={noProgramado} onChange={e => setNoProgramado(e.target.checked)} />
+              <label htmlFor="noProg" style={{ fontSize: '13px', color: '#dc2626', cursor: 'pointer' }}>
+                Despacho no programado — requiere justificacion y aprobacion del jefe
+              </label>
+            </div>
+
+            {noProgramado && (
+              <div style={{ marginTop: '10px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ ...lbl, color: '#dc2626' }}>Cliente *</label>
+                  <select style={inp} value={form.cliente_id} onChange={e => set('cliente_id', e.target.value)}>
+                    <option value="">Seleccionar...</option>
+                    {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ ...lbl, color: '#dc2626' }}>Motivo *</label>
+                  <input type="text" style={{ ...inp, borderColor: '#fca5a5' }} value={form.motivo_no_programado} onChange={e => set('motivo_no_programado', e.target.value)} placeholder="Explica por que no esta en el programa..." />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Seccion A */}
+          <div style={{ background: '#f0f9ff', borderTop: '0.5px solid #bae6fd', padding: '10px 16px' }}>
+            <div style={{ fontSize: '12px', fontWeight: '500', color: '#0369a1' }}>Seccion A — Salida del camion</div>
           </div>
 
           <div style={{ padding: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
             <div>
-              <label style={lbl}>Cliente *</label>
-              <select style={inp} value={form.cliente_id} onChange={e => set('cliente_id', e.target.value)}>
-                <option value="">Seleccionar...</option>
-                {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-              </select>
+              <label style={lbl}>Finca origen</label>
+              <input type="text" style={{ ...inp, background: '#f9fafb' }}
+                value={fincas.find(f => f.id === form.finca_id)?.nombre || ''}
+                readOnly placeholder="Se llena desde el programa" />
             </div>
             <div>
-              <label style={lbl}>Fecha *</label>
+              <label style={lbl}>Fecha</label>
               <input type="date" style={inp} value={form.fecha} onChange={e => set('fecha', e.target.value)} />
             </div>
             <div>
-              <label style={lbl}>Gramaje (talla 15-50)</label>
+              <label style={lbl}>Gramaje (talla)</label>
               <input type="number" style={inp} min="15" max="50" value={form.gramaje} onChange={e => set('gramaje', e.target.value)} placeholder="ej. 30" />
             </div>
 
             <div>
-              <label style={lbl}>Finca origen</label>
-              <select style={inp} value={form.finca_id} onChange={e => { set('finca_id', e.target.value); set('piscina_id', '') }}>
-                <option value="">Seleccionar...</option>
-                {fincas.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
-              </select>
-            </div>
-            <div>
-              <label style={lbl}>Piscina</label>
-              <select style={inp} value={form.piscina_id} onChange={e => set('piscina_id', e.target.value)} disabled={!form.finca_id}>
-                <option value="">{form.finca_id ? 'Seleccionar...' : 'Seleccionar finca primero'}</option>
-                {piscinas.map(p => <option key={p.id} value={p.id}>Piscina {p.numero}</option>)}
-              </select>
-            </div>
-            <div>
-              <label style={lbl}>Gabarra / bote</label>
-              <select style={inp} value={form.gabarra_id} onChange={e => set('gabarra_id', e.target.value)}>
-                <option value="">Seleccionar...</option>
-                {gabarras.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
-              </select>
-            </div>
-
-            <div>
-              <label style={lbl}>Lbs programadas *</label>
+              <label style={lbl}>Lbs programadas</label>
               <input type="number" style={inp} value={form.lbs_programadas} onChange={e => set('lbs_programadas', e.target.value)} placeholder="ej. 10000" />
             </div>
             <div>
@@ -201,6 +263,21 @@ export default function NuevoDespacho() {
               <input type="number" style={inp} value={bins || ''} onChange={e => set('bins_programados', e.target.value)} placeholder="calculado" />
             </div>
             <div>
+              <label style={lbl}>Piscina</label>
+              <select style={inp} value={form.piscina_id} onChange={e => set('piscina_id', e.target.value)}>
+                <option value="">Seleccionar...</option>
+                {piscinas.map(p => <option key={p.id} value={p.id}>Piscina {p.numero}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label style={lbl}>Gabarra / bote</label>
+              <select style={inp} value={form.gabarra_id} onChange={e => set('gabarra_id', e.target.value)}>
+                <option value="">Seleccionar...</option>
+                {gabarras.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
+              </select>
+            </div>
+            <div style={{ gridColumn: 'span 2' }}>
               <label style={lbl}>Transportista</label>
               <select style={inp} value={form.transportista_id} onChange={e => set('transportista_id', e.target.value)}>
                 <option value="">Completar despues</option>
@@ -209,6 +286,7 @@ export default function NuevoDespacho() {
             </div>
           </div>
 
+          {/* Materiales */}
           <div style={{ margin: '0 16px 16px', background: '#EAF3DE', borderRadius: '8px', padding: '12px 14px' }}>
             <div style={{ fontSize: '11px', fontWeight: '500', color: '#27500A', marginBottom: '10px' }}>
               Materiales — calculados automaticamente, ajusta si es necesario
@@ -231,7 +309,7 @@ export default function NuevoDespacho() {
                 <input type="number" style={inp} value={form.sello_cantidad} onChange={e => set('sello_cantidad', e.target.value)} placeholder="0" />
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
               <div>
                 <label style={lblG}>Fajas (opcional)</label>
                 <input type="number" style={inp} value={form.faja_cantidad} onChange={e => set('faja_cantidad', e.target.value)} placeholder="0" />
@@ -249,7 +327,7 @@ export default function NuevoDespacho() {
                 <input type="number" style={inp} value={form.meta_entregado} onChange={e => set('meta_entregado', e.target.value)} placeholder="0" />
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '10px' }}>
               <div>
                 <label style={lblG}>Sal entregada (kg)</label>
                 <input type="number" style={inp} value={form.sal_entregada} onChange={e => set('sal_entregada', e.target.value)} placeholder="0" />
