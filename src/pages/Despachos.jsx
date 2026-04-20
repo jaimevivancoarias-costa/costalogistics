@@ -3,6 +3,21 @@ import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 
+function EditSeccion({ titulo, color, children }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <div style={{ border: '0.5px solid #e5e7eb', borderRadius: '10px', overflow: 'hidden', marginBottom: '12px' }}>
+      <button
+        onClick={() => setAbierto(a => !a)}
+        style={{ width: '100%', padding: '12px 16px', background: '#f9fafb', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: '10px', fontWeight: '600', color, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{titulo}</span>
+        <span style={{ fontSize: '12px', color: '#9ca3af' }}>{abierto ? '▲ Cerrar' : '▼ Abrir'}</span>
+      </button>
+      {abierto && <div style={{ padding: '14px 16px', background: '#fff' }}>{children}</div>}
+    </div>
+  )
+}
+
 export default function Despachos() {
   const { perfil, signOut } = useAuth()
   const navigate = useNavigate()
@@ -25,10 +40,8 @@ export default function Despachos() {
       .order('created_at', { ascending: false }).limit(1)
     const aguaje = data?.[0] || null
     setAguajeActivo(aguaje)
-    if (aguaje) {
-      cargarDespachos(aguaje.id)
-      cargarCatalogos()
-    } else setLoading(false)
+    if (aguaje) { cargarDespachos(aguaje.id); cargarCatalogos() }
+    else setLoading(false)
   }
 
   async function cargarCatalogos() {
@@ -54,10 +67,7 @@ export default function Despachos() {
 
   function toggleExpandido(id) {
     if (expandido === id) { setExpandido(null); setEditando(null) }
-    else {
-      setExpandido(id)
-      setEditando(null)
-    }
+    else { setExpandido(id); setEditando(null) }
   }
 
   function abrirEdicion(d) {
@@ -66,6 +76,12 @@ export default function Despachos() {
       numero_guia: d.numero_guia || '',
       lbs_recibidas: d.lbs_recibidas ?? '',
       bins_reales: d.bins_reales ?? d.bins_programados ?? '',
+      bins_devueltos: d.bins_devueltos ?? 0,
+      kavetas_caladas_devueltas: d.kavetas_caladas_devueltas ?? 0,
+      kavetas_conicas_devueltas: d.kavetas_conicas_devueltas ?? 0,
+      sellos_devueltos: d.sellos_devueltos ?? 0,
+      fajas_devueltas: d.fajas_devueltas ?? 0,
+      sacos_hielo_devueltos: d.sacos_hielo_devueltos ?? 0,
       cliente_id: d.cliente_id || '',
       gabarra_id: d.gabarra_id || '',
       transportista_id: d.transportista_id || '',
@@ -89,6 +105,12 @@ export default function Despachos() {
       numero_guia: editValues.numero_guia || null,
       lbs_recibidas: editValues.lbs_recibidas !== '' ? parseFloat(editValues.lbs_recibidas) : null,
       bins_reales: editValues.bins_reales !== '' ? parseInt(editValues.bins_reales) : null,
+      bins_devueltos: parseInt(editValues.bins_devueltos) || 0,
+      kavetas_caladas_devueltas: parseInt(editValues.kavetas_caladas_devueltas) || 0,
+      kavetas_conicas_devueltas: parseInt(editValues.kavetas_conicas_devueltas) || 0,
+      sellos_devueltos: parseInt(editValues.sellos_devueltos) || 0,
+      fajas_devueltas: parseInt(editValues.fajas_devueltas) || 0,
+      sacos_hielo_devueltos: parseInt(editValues.sacos_hielo_devueltos) || 0,
       cliente_id: editValues.cliente_id || null,
       gabarra_id: editValues.gabarra_id || null,
       transportista_id: editValues.transportista_id || null,
@@ -108,7 +130,6 @@ export default function Despachos() {
     const tieneGuia = !!updates.numero_guia
     const tieneLbs = updates.lbs_recibidas !== null
     updates.estado = tieneGuia && tieneLbs ? 'ejecutado' : (tieneGuia || tieneLbs ? 'incompleto' : 'programado')
-
     await supabaseCL.from('despachos').update(updates).eq('id', d.id)
     await supabaseCL.from('historial_cambios').insert({
       tabla: 'despachos', registro_id: d.id, campo: 'edicion_completa',
@@ -264,7 +285,7 @@ export default function Despachos() {
                         </td>
                         <td style={{ padding: '8px 10px' }}>
                           {pendientes.length > 0
-                            ? <span style={{ background: '#fef2f2', color: '#991b1b', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap' }}>{pendientes.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' · ')}</span>
+                            ? <span style={{ background: '#fef2f2', color: '#991b1b', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap' }}>{pendientes.join(' · ')}</span>
                             : '—'}
                         </td>
                         <td style={{ padding: '8px 10px' }} onClick={e => e.stopPropagation()}>
@@ -276,123 +297,182 @@ export default function Despachos() {
                         <tr key={d.id + '-det'}>
                           <td colSpan={13} style={{ padding: '0', background: '#f8faff', borderBottom: '0.5px solid #e5e7eb' }}>
                             <div style={{ padding: '16px 20px' }}>
-
-                             {!enEdicion ? (
-                              <>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-                                  
-                                  {/* Card — Llegada */}
-                                  <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
-                                    <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Llegada a planta</div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                                      {[
-                                        { label: 'Número de guía', value: d.numero_guia || 'Sin guía' },
-                                        { label: 'Lbs recibidas', value: d.lbs_recibidas?.toLocaleString() || 'Pendiente' },
-                                        { label: 'Bins reales', value: d.bins_reales ?? d.bins_programados },
-                                        { label: 'Gramaje', value: d.gramaje || '—' },
-                                      ].map((item, i) => (
-                                        <div key={i}>
-                                          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
-                                          <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                            
-                                  {/* Card — Transportista */}
-                                  <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
-                                    <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Transportista</div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                                      {[
-                                        { label: 'Nombre', value: d.transportistas?.chofer_nombre || '—' },
-                                        { label: 'Placa', value: d.transportistas?.placa || '—' },
-                                        { label: 'Cédula', value: d.transportistas?.chofer_cedula || '—' },
-                                        { label: 'Celular', value: d.transportistas?.chofer_celular || '—' },
-                                      ].map((item, i) => (
-                                        <div key={i}>
-                                          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
-                                          <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                            
-                                  {/* Card — Gabarra */}
-                                  <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
-                                    <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Transporte marítimo</div>
-                                    <div style={{ marginBottom: '8px' }}>
-                                      <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Gabarra</div>
-                                      <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{d.gabarras?.nombre || '—'}</div>
-                                    </div>
-                                    {d.observacion && (
-                                      <div>
-                                        <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Observación</div>
-                                        <div style={{ fontSize: '12px', color: '#374151' }}>{d.observacion}</div>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                            
-                                {/* Materiales */}
-                                <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px', marginBottom: '14px' }}>
-                                  <div style={{ fontSize: '10px', fontWeight: '600', color: '#3B6D11', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>Materiales</div>
-                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0', borderTop: '0.5px solid #f3f4f6', borderLeft: '0.5px solid #f3f4f6' }}>
-                                    {[
-                                      { label: 'Sacos hielo', value: d.sacos_hielo ?? 0 },
-                                      { label: 'Tipo sello', value: d.sello_tipo ? d.sello_tipo.charAt(0).toUpperCase() + d.sello_tipo.slice(1) : '—' },
-                                      { label: 'Cant. sellos', value: d.sello_cantidad ?? 0 },
-                                      { label: 'Fajas', value: d.faja_cantidad ?? 0 },
-                                      { label: 'Kavetas caladas', value: d.kavetas_caladas ?? 0 },
-                                      { label: 'Kavetas cónicas', value: d.kavetas_conicas ?? 0 },
-                                      { label: 'Meta entregado', value: `${d.meta_entregado ?? 0} kg` },
-                                      { label: 'Meta devuelto', value: `${d.meta_devuelto ?? 0} kg` },
-                                      { label: 'Sal entregada', value: `${d.sal_entregada ?? 0} kg` },
-                                      { label: 'Sal devuelta', value: `${d.sal_devuelta ?? 0} kg` },
-                                    ].map((item, i) => (
-                                      <div key={i} style={{ padding: '10px 14px', borderBottom: '0.5px solid #f3f4f6', borderRight: '0.5px solid #f3f4f6' }}>
-                                        <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>{item.label}</div>
-                                        <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                            
-                                <button onClick={() => abrirEdicion(d)}
-                                  style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 18px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
-                                  Editar despacho
-                                </button>
-                              </>
-                            ) : (
+                              {!enEdicion ? (
                                 <>
-                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '12px' }}>
-                                    <div><label style={lbl}>Número de guía</label><input style={inp} value={editValues.numero_guia} onChange={e => setEditValues(v => ({ ...v, numero_guia: e.target.value }))} /></div>
-                                    <div><label style={lbl}>Lbs recibidas</label><input type="number" style={inp} value={editValues.lbs_recibidas} onChange={e => setEditValues(v => ({ ...v, lbs_recibidas: e.target.value }))} /></div>
-                                    <div><label style={lbl}>Bins reales</label><input type="number" style={inp} value={editValues.bins_reales} onChange={e => setEditValues(v => ({ ...v, bins_reales: e.target.value }))} /></div>
-                                    <div><label style={lbl}>Gramaje</label><input type="number" style={inp} value={editValues.gramaje} onChange={e => setEditValues(v => ({ ...v, gramaje: e.target.value }))} /></div>
-                                    <div><label style={lbl}>Gabarra</label>
-                                      <select style={inp} value={editValues.gabarra_id} onChange={e => setEditValues(v => ({ ...v, gabarra_id: e.target.value }))}>
-                                        <option value="">Sin gabarra</option>
-                                        {gabarras.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
-                                      </select>
+                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                                    <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                                      <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Llegada a planta</div>
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                                        {[
+                                          { label: 'Número de guía', value: d.numero_guia || 'Sin guía' },
+                                          { label: 'Lbs recibidas', value: d.lbs_recibidas?.toLocaleString() || 'Pendiente' },
+                                          { label: 'Bins reales', value: d.bins_reales ?? d.bins_programados },
+                                          { label: 'Gramaje', value: d.gramaje || '—' },
+                                        ].map((item, i) => (
+                                          <div key={i}>
+                                            <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
+                                            <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
+                                          </div>
+                                        ))}
+                                      </div>
                                     </div>
-                                    <div><label style={lbl}>Transportista</label>
-                                      <select style={inp} value={editValues.transportista_id} onChange={e => setEditValues(v => ({ ...v, transportista_id: e.target.value }))}>
-                                        <option value="">Sin transportista</option>
-                                        {transportistas.map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
-                                      </select>
+                                    <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                                      <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Transportista</div>
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                                        {[
+                                          { label: 'Nombre', value: d.transportistas?.chofer_nombre || '—' },
+                                          { label: 'Placa', value: d.transportistas?.placa || '—' },
+                                          { label: 'Cédula', value: d.transportistas?.chofer_cedula || '—' },
+                                          { label: 'Celular', value: d.transportistas?.chofer_celular || '—' },
+                                        ].map((item, i) => (
+                                          <div key={i}>
+                                            <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
+                                            <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
+                                          </div>
+                                        ))}
+                                      </div>
                                     </div>
-                                    <div><label style={lbl}>Cliente</label>
-                                      <select style={inp} value={editValues.cliente_id} onChange={e => setEditValues(v => ({ ...v, cliente_id: e.target.value }))}>
-                                        <option value="">Sin cliente</option>
-                                        {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                                      </select>
+                                    <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                                      <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Transporte marítimo</div>
+                                      <div style={{ marginBottom: '8px' }}>
+                                        <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Gabarra</div>
+                                        <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{d.gabarras?.nombre || '—'}</div>
+                                      </div>
+                                      {d.observacion && (
+                                        <div>
+                                          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Observación</div>
+                                          <div style={{ fontSize: '12px', color: '#374151' }}>{d.observacion}</div>
+                                        </div>
+                                      )}
                                     </div>
                                   </div>
 
-                                  <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '12px', marginBottom: '12px' }}>
-                                    <div style={{ fontSize: '11px', fontWeight: '500', color: '#3B6D11', marginBottom: '8px' }}>Materiales</div>
+                                  <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px', marginBottom: '14px' }}>
+                                    <div style={{ fontSize: '10px', fontWeight: '600', color: '#3B6D11', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>Materiales</div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0', borderTop: '0.5px solid #f3f4f6', borderLeft: '0.5px solid #f3f4f6' }}>
+                                      {[
+                                        { label: 'Sacos hielo', value: d.sacos_hielo ?? 0 },
+                                        { label: 'Tipo sello', value: d.sello_tipo ? d.sello_tipo.charAt(0).toUpperCase() + d.sello_tipo.slice(1) : '—' },
+                                        { label: 'Cant. sellos', value: d.sello_cantidad ?? 0 },
+                                        { label: 'Fajas', value: d.faja_cantidad ?? 0 },
+                                        { label: 'Kavetas caladas', value: d.kavetas_caladas ?? 0 },
+                                        { label: 'Kavetas cónicas', value: d.kavetas_conicas ?? 0 },
+                                        { label: 'Meta entregado', value: `${d.meta_entregado ?? 0} kg` },
+                                        { label: 'Meta devuelto', value: `${d.meta_devuelto ?? 0} kg` },
+                                        { label: 'Sal entregada', value: `${d.sal_entregada ?? 0} kg` },
+                                        { label: 'Sal devuelta', value: `${d.sal_devuelta ?? 0} kg` },
+                                      ].map((item, i) => (
+                                        <div key={i} style={{ padding: '10px 14px', borderBottom: '0.5px solid #f3f4f6', borderRight: '0.5px solid #f3f4f6' }}>
+                                          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>{item.label}</div>
+                                          <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  <button onClick={() => abrirEdicion(d)}
+                                    style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 18px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
+                                    Editar despacho
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '16px', marginBottom: '12px' }}>
+                                    <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '14px' }}>Llegada a planta</div>
+                                    <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '8px', fontWeight: '500' }}>Datos de llegada</div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                                      <div>
+                                        <label style={{ ...lbl, fontSize: '12px', marginBottom: '6px' }}>Número de guía</label>
+                                        <input style={{ ...inp, padding: '12px', fontSize: '16px', borderRadius: '10px' }}
+                                          value={editValues.numero_guia}
+                                          onChange={e => setEditValues(v => ({ ...v, numero_guia: e.target.value }))}
+                                          placeholder="Ingresa el número de guía" />
+                                      </div>
+                                      <div>
+                                        <label style={{ ...lbl, fontSize: '12px', marginBottom: '6px' }}>Lbs recibidas</label>
+                                        <input type="number" inputMode="numeric" style={{ ...inp, padding: '12px', fontSize: '16px', borderRadius: '10px' }}
+                                          value={editValues.lbs_recibidas}
+                                          onChange={e => setEditValues(v => ({ ...v, lbs_recibidas: e.target.value }))}
+                                          placeholder="0" />
+                                      </div>
+                                      <div>
+                                        <label style={{ ...lbl, fontSize: '12px', marginBottom: '6px' }}>Bins reales</label>
+                                        <input type="number" inputMode="numeric" style={{ ...inp, padding: '12px', fontSize: '16px', borderRadius: '10px' }}
+                                          value={editValues.bins_reales}
+                                          onChange={e => setEditValues(v => ({ ...v, bins_reales: e.target.value }))}
+                                          placeholder="0" />
+                                      </div>
+                                    </div>
+                                    <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '8px', fontWeight: '500' }}>Devoluciones</div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '16px' }}>
+                                      {[
+                                        { label: 'Bins devueltos', field: 'bins_devueltos' },
+                                        { label: 'Kavetas caladas dev.', field: 'kavetas_caladas_devueltas' },
+                                        { label: 'Kavetas cónicas dev.', field: 'kavetas_conicas_devueltas' },
+                                        { label: 'Sellos devueltos', field: 'sellos_devueltos' },
+                                        { label: 'Fajas devueltas', field: 'fajas_devueltas' },
+                                        { label: 'Sacos hielo dev.', field: 'sacos_hielo_devueltos' },
+                                        { label: 'Meta devuelto (kg)', field: 'meta_devuelto' },
+                                        { label: 'Sal devuelta (kg)', field: 'sal_devuelta' },
+                                      ].map(({ label, field }) => (
+                                        <div key={field}>
+                                          <label style={lbl}>{label}</label>
+                                          <input type="number" inputMode="numeric" style={{ ...inp, padding: '10px', fontSize: '14px' }}
+                                            value={editValues[field]}
+                                            onChange={e => setEditValues(v => ({ ...v, [field]: e.target.value }))}
+                                            placeholder="0" />
+                                        </div>
+                                      ))}
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '8px' }}>
+                                      <button onClick={() => guardarEdicion(d)}
+                                        style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '8px', fontSize: '14px', cursor: 'pointer', fontWeight: '500' }}>
+                                        Guardar llegada
+                                      </button>
+                                      <button onClick={() => setEditando(null)}
+                                        style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '12px 16px', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>
+                                        Cancelar
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  <EditSeccion titulo="Transportista y cliente" color="#6b7280">
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+                                      <div>
+                                        <label style={lbl}>Transportista</label>
+                                        <select style={inp} value={editValues.transportista_id} onChange={e => setEditValues(v => ({ ...v, transportista_id: e.target.value }))}>
+                                          <option value="">Sin transportista</option>
+                                          {transportistas.map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
+                                        </select>
+                                      </div>
+                                      <div>
+                                        <label style={lbl}>Gabarra</label>
+                                        <select style={inp} value={editValues.gabarra_id} onChange={e => setEditValues(v => ({ ...v, gabarra_id: e.target.value }))}>
+                                          <option value="">Sin gabarra</option>
+                                          {gabarras.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
+                                        </select>
+                                      </div>
+                                      <div>
+                                        <label style={lbl}>Cliente</label>
+                                        <select style={inp} value={editValues.cliente_id} onChange={e => setEditValues(v => ({ ...v, cliente_id: e.target.value }))}>
+                                          <option value="">Sin cliente</option>
+                                          {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                                        </select>
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <label style={lbl}>Observacion</label>
+                                      <textarea style={{ ...inp, height: '60px', resize: 'vertical' }} value={editValues.observacion} onChange={e => setEditValues(v => ({ ...v, observacion: e.target.value }))} />
+                                    </div>
+                                    <button onClick={() => guardarEdicion(d)}
+                                      style={{ marginTop: '12px', background: '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>
+                                      Guardar cambios
+                                    </button>
+                                  </EditSeccion>
+
+                                  <EditSeccion titulo="Materiales y insumos" color="#3B6D11">
                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
-                                      <div><label style={lbl}>Sacos hielo</label><input type="number" style={inp} value={editValues.sacos_hielo} onChange={e => setEditValues(v => ({ ...v, sacos_hielo: e.target.value }))} /></div>
+                                      <div><label style={lbl}>Sacos hielo</label><input type="number" inputMode="numeric" style={inp} value={editValues.sacos_hielo} onChange={e => setEditValues(v => ({ ...v, sacos_hielo: e.target.value }))} /></div>
                                       <div><label style={lbl}>Tipo sello</label>
                                         <select style={inp} value={editValues.sello_tipo} onChange={e => setEditValues(v => ({ ...v, sello_tipo: e.target.value }))}>
                                           <option value="cable">Cable</option>
@@ -400,26 +480,18 @@ export default function Despachos() {
                                           <option value="botella">Botella</option>
                                         </select>
                                       </div>
-                                      <div><label style={lbl}>Cantidad sellos</label><input type="number" style={inp} value={editValues.sello_cantidad} onChange={e => setEditValues(v => ({ ...v, sello_cantidad: e.target.value }))} /></div>
-                                      <div><label style={lbl}>Fajas</label><input type="number" style={inp} value={editValues.faja_cantidad} onChange={e => setEditValues(v => ({ ...v, faja_cantidad: e.target.value }))} /></div>
-                                      <div><label style={lbl}>Kavetas caladas</label><input type="number" style={inp} value={editValues.kavetas_caladas} onChange={e => setEditValues(v => ({ ...v, kavetas_caladas: e.target.value }))} /></div>
-                                      <div><label style={lbl}>Kavetas conicas</label><input type="number" style={inp} value={editValues.kavetas_conicas} onChange={e => setEditValues(v => ({ ...v, kavetas_conicas: e.target.value }))} /></div>
-                                      <div><label style={lbl}>Meta entregado (kg)</label><input type="number" style={inp} value={editValues.meta_entregado} onChange={e => setEditValues(v => ({ ...v, meta_entregado: e.target.value }))} /></div>
-                                      <div><label style={lbl}>Meta devuelto (kg)</label><input type="number" style={inp} value={editValues.meta_devuelto} onChange={e => setEditValues(v => ({ ...v, meta_devuelto: e.target.value }))} /></div>
-                                      <div><label style={lbl}>Sal entregada (kg)</label><input type="number" style={inp} value={editValues.sal_entregada} onChange={e => setEditValues(v => ({ ...v, sal_entregada: e.target.value }))} /></div>
-                                      <div><label style={lbl}>Sal devuelta (kg)</label><input type="number" style={inp} value={editValues.sal_devuelta} onChange={e => setEditValues(v => ({ ...v, sal_devuelta: e.target.value }))} /></div>
+                                      <div><label style={lbl}>Cant. sellos</label><input type="number" inputMode="numeric" style={inp} value={editValues.sello_cantidad} onChange={e => setEditValues(v => ({ ...v, sello_cantidad: e.target.value }))} /></div>
+                                      <div><label style={lbl}>Fajas</label><input type="number" inputMode="numeric" style={inp} value={editValues.faja_cantidad} onChange={e => setEditValues(v => ({ ...v, faja_cantidad: e.target.value }))} /></div>
+                                      <div><label style={lbl}>Kavetas caladas</label><input type="number" inputMode="numeric" style={inp} value={editValues.kavetas_caladas} onChange={e => setEditValues(v => ({ ...v, kavetas_caladas: e.target.value }))} /></div>
+                                      <div><label style={lbl}>Kavetas conicas</label><input type="number" inputMode="numeric" style={inp} value={editValues.kavetas_conicas} onChange={e => setEditValues(v => ({ ...v, kavetas_conicas: e.target.value }))} /></div>
+                                      <div><label style={lbl}>Meta entregado (kg)</label><input type="number" inputMode="numeric" style={inp} value={editValues.meta_entregado} onChange={e => setEditValues(v => ({ ...v, meta_entregado: e.target.value }))} /></div>
+                                      <div><label style={lbl}>Sal entregada (kg)</label><input type="number" inputMode="numeric" style={inp} value={editValues.sal_entregada} onChange={e => setEditValues(v => ({ ...v, sal_entregada: e.target.value }))} /></div>
                                     </div>
-                                  </div>
-
-                                  <div style={{ marginBottom: '12px' }}>
-                                    <label style={lbl}>Observacion</label>
-                                    <textarea style={{ ...inp, height: '60px', resize: 'vertical' }} value={editValues.observacion} onChange={e => setEditValues(v => ({ ...v, observacion: e.target.value }))} />
-                                  </div>
-
-                                  <div style={{ display: 'flex', gap: '8px' }}>
-                                    <button onClick={() => guardarEdicion(d)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '7px 18px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>Guardar cambios</button>
-                                    <button onClick={() => setEditando(null)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
-                                  </div>
+                                    <button onClick={() => guardarEdicion(d)}
+                                      style={{ marginTop: '12px', background: '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>
+                                      Guardar cambios
+                                    </button>
+                                  </EditSeccion>
                                 </>
                               )}
                             </div>
