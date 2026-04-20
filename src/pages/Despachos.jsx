@@ -15,11 +15,10 @@ export default function Despachos() {
   useEffect(() => { cargarAguajeActivo() }, [])
 
   async function cargarAguajeActivo() {
-    const { data, error } = await supabaseCL
+    const { data } = await supabaseCL
       .from('aguajes').select('*')
       .in('estado', ['borrador', 'reabierto'])
       .order('created_at', { ascending: false }).limit(1)
-    if (error) { setLoading(false); return }
     const aguaje = data?.[0] || null
     setAguajeActivo(aguaje)
     if (aguaje) cargarDespachos(aguaje.id)
@@ -27,11 +26,12 @@ export default function Despachos() {
   }
 
   async function cargarDespachos(aguajeId) {
-    const { data } = await supabaseCL
+    const { data, error } = await supabaseCL
       .from('despachos')
-      .select(`*, clientes(nombre), fincas(nombre), piscinas(numero), transportistas(placa, chofer_nombre)`)
+      .select(`*, clientes(nombre), fincas(nombre), piscinas(numero), transportistas(placa, chofer_nombre, chofer_cedula, chofer_celular), gabarras(nombre)`)
       .eq('aguaje_id', aguajeId)
       .order('created_at', { ascending: false })
+    if (error) console.error(error)
     setDespachos(data || [])
     setLoading(false)
   }
@@ -53,32 +53,69 @@ export default function Despachos() {
     }
     const tieneGuia = !!updates.numero_guia
     const tieneLbs = updates.lbs_recibidas !== null
-    const nuevoEstado = tieneGuia && tieneLbs ? 'ejecutado' : (tieneGuia || tieneLbs ? 'incompleto' : 'programado')
-    updates.estado = nuevoEstado
+    updates.estado = tieneGuia && tieneLbs ? 'ejecutado' : (tieneGuia || tieneLbs ? 'incompleto' : 'programado')
 
-    const { error } = await supabaseCL.from('despachos').update(updates).eq('id', d.id)
-    if (!error) {
-      await supabaseCL.from('historial_cambios').insert([
-        { tabla: 'despachos', registro_id: d.id, campo: 'numero_guia', valor_anterior: d.numero_guia, valor_nuevo: updates.numero_guia, modificado_por: perfil?.id },
-        { tabla: 'despachos', registro_id: d.id, campo: 'lbs_recibidas', valor_anterior: String(d.lbs_recibidas), valor_nuevo: String(updates.lbs_recibidas), modificado_por: perfil?.id },
-        { tabla: 'despachos', registro_id: d.id, campo: 'bins_reales', valor_anterior: String(d.bins_reales), valor_nuevo: String(updates.bins_reales), modificado_por: perfil?.id },
-      ])
-      setEditando(null)
-      cargarDespachos(aguajeActivo.id)
-    }
+    await supabaseCL.from('despachos').update(updates).eq('id', d.id)
+    await supabaseCL.from('historial_cambios').insert([
+      { tabla: 'despachos', registro_id: d.id, campo: 'numero_guia', valor_anterior: d.numero_guia, valor_nuevo: updates.numero_guia, modificado_por: perfil?.id },
+      { tabla: 'despachos', registro_id: d.id, campo: 'lbs_recibidas', valor_anterior: String(d.lbs_recibidas ?? ''), valor_nuevo: String(updates.lbs_recibidas ?? ''), modificado_por: perfil?.id },
+    ])
+    setEditando(null)
+    cargarDespachos(aguajeActivo.id)
   }
 
-  function contarPendientes(d) {
-    let p = []
-    if (!d.numero_guia) p.push('guía')
-    if (d.lbs_recibidas === null) p.push('lbs')
-    if (!d.transportista_id) p.push('transp.')
-    return p
+  async function borrarDespacho(d) {
+    const tieneGuia = !!d.numero_guia
+    const tieneLbs = d.lbs_recibidas !== null
+
+    if (tieneGuia || tieneLbs) {
+      alert('Este despacho tiene datos de llegada (guia o lbs recibidas). Requiere aprobacion del jefe para borrar.')
+      return
+    }
+
+    const motivo = prompt('Motivo del borrado (obligatorio):')
+    if (!motivo || !motivo.trim()) {
+      alert('El motivo es obligatorio para borrar un despacho.')
+      return
+    }
+
+    const confirmar = window.confirm(`Confirmas borrar el despacho de ${d.clientes?.nombre}? Esta accion queda registrada.`)
+    if (!confirmar) return
+
+    await supabaseCL.from('historial_cambios').insert({
+      tabla: 'despachos', registro_id: d.id, campo: 'borrado',
+      valor_anterior: 'activo', valor_nuevo: 'borrado',
+      motivo: motivo.trim(), modificado_por: perfil?.id
+    })
+    await supabaseCL.from('despachos').delete().eq('id', d.id)
+    cargarDespachos(aguajeActivo.id)
+  }
+
+  function difColor(prog, rec) {
+    if (rec === null) return '#6b7280'
+    const dif = rec - prog
+    const pct = Math.abs(dif) / prog
+    if (pct <= 0.02) return '#15803d'
+    if (pct <= 0.1) return '#d97706'
+    return '#dc2626'
   }
 
   function estadoColor(estado) {
-    const e = { programado: { bg: '#E6F1FB', color: '#0C447C' }, incompleto: { bg: '#FAEEDA', color: '#633806' }, ejecutado: { bg: '#EAF3DE', color: '#27500A' } }
+    const e = {
+      programado: { bg: '#E6F1FB', color: '#0C447C' },
+      incompleto: { bg: '#FAEEDA', color: '#633806' },
+      ejecutado: { bg: '#EAF3DE', color: '#27500A' }
+    }
     return e[estado] || e.programado
+  }
+
+  function contarPendientes(d) {
+    const p = []
+    if (!d.numero_guia) p.push('guía')
+    if (d.lbs_recibidas === null) p.push('lbs')
+    if (!d.transportista_id) p.push('transp.')
+    if (!d.gabarra_id) p.push('gabarra')
+    return p
   }
 
   const totalPendientes = despachos.filter(d => contarPendientes(d).length > 0).length
@@ -104,13 +141,13 @@ export default function Despachos() {
         </div>
       </div>
 
-      <div style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
+      <div style={{ padding: '20px', maxWidth: '1400px', margin: '0 auto' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
           {[
             { label: 'Despachos', value: despachos.length },
+            { label: 'Lbs programadas', value: despachos.reduce((s, d) => s + (d.lbs_programadas || 0), 0).toLocaleString() },
             { label: 'Lbs recibidas', value: despachos.reduce((s, d) => s + (d.lbs_recibidas || 0), 0).toLocaleString() },
             { label: 'Pendientes', value: totalPendientes, danger: totalPendientes > 0 },
-            { label: 'Clientes', value: new Set(despachos.map(d => d.cliente_id)).size },
           ].map((m, i) => (
             <div key={i} style={{ background: '#fff', borderRadius: '10px', padding: '14px 16px', border: '0.5px solid #e5e7eb' }}>
               <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '4px' }}>{m.label}</div>
@@ -120,25 +157,28 @@ export default function Despachos() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-          <div style={{ fontSize: '13px', fontWeight: '500', color: '#374151' }}>Despachos del aguaje</div>
-          <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeActivo?.id}`)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
+          <div style={{ fontSize: '13px', fontWeight: '500', color: '#374151' }}>
+            Despachos del aguaje {aguajeActivo ? `#${aguajeActivo.numero}` : ''}
+          </div>
+          <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeActivo?.id}`)}
+            style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
             + Nuevo despacho
           </button>
         </div>
 
-        <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
+        <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'auto' }}>
           {loading ? (
             <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>Cargando...</div>
           ) : !aguajeActivo ? (
             <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No hay aguaje activo.</div>
           ) : despachos.length === 0 ? (
-            <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No hay despachos en este aguaje todavía.</div>
+            <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No hay despachos en este aguaje todavia.</div>
           ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
               <thead>
                 <tr style={{ background: '#f9fafb' }}>
-                  {['Cliente', 'Finca / Piscina', 'Lbs prog.', 'Guía', 'Lbs recibidas', 'Bins', 'Estado', 'Pendiente', ''].map(h => (
-                    <th key={h} style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
+                  {['Guía', 'Cliente', 'Finca', 'GR', 'Gabarra', 'Placa', 'Lbs prog.', 'Lbs recib.', 'Dif.', 'Estado', 'Pendiente', ''].map(h => (
+                    <th key={h} style={{ padding: '10px 10px', textAlign: 'left', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -147,50 +187,65 @@ export default function Despachos() {
                   const pendientes = contarPendientes(d)
                   const { bg, color } = estadoColor(d.estado)
                   const enEdicion = editando === d.id
+                  const dif = d.lbs_recibidas !== null ? d.lbs_recibidas - d.lbs_programadas : null
                   return (
                     <tr key={d.id} style={{ borderBottom: '0.5px solid #f3f4f6', background: enEdicion ? '#f0f9ff' : 'transparent' }}>
-                      <td style={{ padding: '10px 12px', fontWeight: '500' }}>{d.clientes?.nombre}</td>
-                      <td style={{ padding: '10px 12px', color: '#6b7280' }}>
-                        {d.fincas?.nombre}{d.piscinas?.numero ? ` PISC. ${d.piscinas.numero}` : ''}
-                      </td>
-                      <td style={{ padding: '10px 12px' }}>{d.lbs_programadas?.toLocaleString()}</td>
-                      <td style={{ padding: '10px 12px' }}>
+                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
                         {enEdicion
-                          ? <input style={inp} value={editValues.numero_guia} onChange={e => setEditValues(v => ({ ...v, numero_guia: e.target.value }))} placeholder="nro guía" />
-                          : <span style={{ color: d.numero_guia ? '#111827' : '#9ca3af', fontStyle: d.numero_guia ? 'normal' : 'italic' }}>{d.numero_guia || 'sin guía'}</span>
+                          ? <input style={inp} value={editValues.numero_guia} onChange={e => setEditValues(v => ({ ...v, numero_guia: e.target.value }))} placeholder="guía" />
+                          : <span style={{ color: d.numero_guia ? '#111827' : '#9ca3af', fontStyle: d.numero_guia ? 'normal' : 'italic', fontWeight: d.numero_guia ? '500' : '400' }}>{d.numero_guia || 'sin guía'}</span>
                         }
                       </td>
-                      <td style={{ padding: '10px 12px' }}>
+                      <td style={{ padding: '8px 10px', fontWeight: '500' }}>{d.clientes?.nombre}</td>
+                      <td style={{ padding: '8px 10px', color: '#374151' }}>
+                        {d.fincas?.nombre}{d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}
+                      </td>
+                      <td style={{ padding: '8px 10px', color: '#6b7280' }}>{d.gramaje || '—'}</td>
+                      <td style={{ padding: '8px 10px' }}>
+                        {d.gabarras?.nombre
+                          ? <span style={{ background: d.gabarras.nombre === 'PACIFIC' ? '#EAF3DE' : '#E6F1FB', color: d.gabarras.nombre === 'PACIFIC' ? '#27500A' : '#0C447C', fontSize: '11px', padding: '2px 7px', borderRadius: '20px', whiteSpace: 'nowrap' }}>
+                              {d.gabarras.nombre}
+                            </span>
+                          : <span style={{ color: '#9ca3af', fontSize: '11px' }}>sin gabarra</span>
+                        }
+                      </td>
+                      <td style={{ padding: '8px 10px', color: '#374151', fontFamily: 'monospace', fontSize: '11px' }}>
+                        {d.transportistas?.placa || <span style={{ color: '#9ca3af' }}>—</span>}
+                      </td>
+                      <td style={{ padding: '8px 10px' }}>{d.lbs_programadas?.toLocaleString()}</td>
+                      <td style={{ padding: '8px 10px' }}>
                         {enEdicion
                           ? <input style={inp} type="number" value={editValues.lbs_recibidas} onChange={e => setEditValues(v => ({ ...v, lbs_recibidas: e.target.value }))} placeholder="lbs" />
-                          : <span style={{ color: d.lbs_recibidas === null ? '#9ca3af' : '#111827', fontStyle: d.lbs_recibidas === null ? 'italic' : 'normal' }}>{d.lbs_recibidas !== null ? d.lbs_recibidas.toLocaleString() : 'pendiente'}</span>
+                          : <span style={{ color: d.lbs_recibidas === null ? '#9ca3af' : '#111827', fontStyle: d.lbs_recibidas === null ? 'italic' : 'normal' }}>
+                              {d.lbs_recibidas !== null ? d.lbs_recibidas.toLocaleString() : 'pendiente'}
+                            </span>
                         }
                       </td>
-                      <td style={{ padding: '10px 12px' }}>
-                        {enEdicion
-                          ? <input style={inp} type="number" value={editValues.bins_reales} onChange={e => setEditValues(v => ({ ...v, bins_reales: e.target.value }))} placeholder="bins" />
-                          : d.bins_reales ?? d.bins_programados
-                        }
+                      <td style={{ padding: '8px 10px', fontWeight: '500', color: dif !== null ? difColor(d.lbs_programadas, d.lbs_recibidas) : '#9ca3af' }}>
+                        {dif !== null ? (dif >= 0 ? '+' : '') + dif.toLocaleString() : '—'}
                       </td>
-                      <td style={{ padding: '10px 12px' }}>
-                        <span style={{ background: bg, color, display: 'inline-block', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500' }}>
-                          {d.estado}
+                      <td style={{ padding: '8px 10px' }}>
+                        <span style={{ background: bg, color, display: 'inline-block', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                          {d.estado.charAt(0).toUpperCase() + d.estado.slice(1)}
                         </span>
                       </td>
-                      <td style={{ padding: '10px 12px' }}>
+                      <td style={{ padding: '8px 10px' }}>
                         {pendientes.length > 0
-                          ? <span style={{ background: '#fef2f2', color: '#991b1b', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{pendientes.join(' · ')}</span>
+                          ? <span style={{ background: '#fef2f2', color: '#991b1b', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap' }}>{pendientes.join(' · ')}</span>
                           : '—'
                         }
                       </td>
-                      <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
                         {enEdicion ? (
-                          <div style={{ display: 'flex', gap: '6px' }}>
-                            <button onClick={() => guardarEdicion(d)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}>Guardar</button>
-                            <button onClick={() => setEditando(null)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 8px', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}>✕</button>
+                          <div style={{ display: 'flex', gap: '4px' }}>
+                            <button onClick={() => guardarEdicion(d)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Guardar</button>
+                            <button onClick={() => setEditando(null)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
                           </div>
                         ) : (
-                          <button onClick={() => abrirEdicion(d)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}>Editar</button>
+                          <div style={{ display: 'flex', gap: '4px' }}>
+                            <button onClick={() => abrirEdicion(d)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
+                            <button onClick={() => borrarDespacho(d)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                          </div>
                         )}
                       </td>
                     </tr>
