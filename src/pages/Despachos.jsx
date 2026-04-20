@@ -361,14 +361,18 @@ export default function Despachos() {
                                         { label: 'Meta devuelto', value: `${d.meta_devuelto ?? 0} kg` },
                                         { label: 'Sal entregada', value: `${d.sal_entregada ?? 0} kg` },
                                         { label: 'Sal devuelta', value: `${d.sal_devuelta ?? 0} kg` },
-                                      ].map((item, i) => (
-                                        <div key={i} style={{ padding: '10px 14px', borderBottom: '0.5px solid #f3f4f6', borderRight: '0.5px solid #f3f4f6' }}>
-                                          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>{item.label}</div>
-                                          <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
+                                        ].map((item, i) => (
+                                          <div key={i} style={{ padding: '10px 14px', borderBottom: '0.5px solid #f3f4f6', borderRight: '0.5px solid #f3f4f6' }}>
+                                            <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>{item.label}</div>
+                                            <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
+                                           </div>
+                                        ))}
+                                        {d.observacion && (
+                                           <div style={{ padding: '10px 14px', borderBottom: '0.5px solid #f3f4f6', borderRight: '0.5px solid #f3f4f6', gridColumn: 'span 5' }}>
+                                             <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>Observación</div>
+                                             <div style={{ fontSize: '13px', color: '#111827' }}>{d.observacion}</div>
+                                            </div>
+                                          )}
 
                                   <button onClick={() => abrirEdicion(d)}
                                     style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 18px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
@@ -486,6 +490,13 @@ export default function Despachos() {
                                       <div><label style={lbl}>Kavetas conicas</label><input type="number" inputMode="numeric" style={inp} value={editValues.kavetas_conicas} onChange={e => setEditValues(v => ({ ...v, kavetas_conicas: e.target.value }))} /></div>
                                       <div><label style={lbl}>Meta entregado (kg)</label><input type="number" inputMode="numeric" style={inp} value={editValues.meta_entregado} onChange={e => setEditValues(v => ({ ...v, meta_entregado: e.target.value }))} /></div>
                                       <div><label style={lbl}>Sal entregada (kg)</label><input type="number" inputMode="numeric" style={inp} value={editValues.sal_entregada} onChange={e => setEditValues(v => ({ ...v, sal_entregada: e.target.value }))} /></div>
+                                    </div>
+                                    <div style={{ marginTop: '10px', gridColumn: 'span 5' }}>
+                                      <label style={lbl}>Observacion de materiales</label>
+                                      <textarea style={{ ...inp, height: '60px', resize: 'vertical', width: '100%' }}
+                                        value={editValues.observacion}
+                                        onChange={e => setEditValues(v => ({ ...v, observacion: e.target.value }))}
+                                        placeholder="Notas sobre materiales..." />
                                     </div>
                                     <button onClick={() => guardarEdicion(d)}
                                       style={{ marginTop: '12px', background: '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>
