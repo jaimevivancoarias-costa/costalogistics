@@ -68,23 +68,30 @@ export default function NuevoDespacho() {
     else setPiscinas([])
   }, [form.finca_id])
 
-  async function cargarCatalogos() {
-    const [p, g, t, c, fi] = await Promise.all([
+async function cargarCatalogos() {
+  const [prog, g, t, c, fi] = await Promise.all([
     supabaseCL.from('programa_pesca')
-      .select('id, fecha, lbs_programadas, gramaje, finca_id, piscina_id, fincas(id, nombre)')
+      .select('id, fecha, lbs_programadas, gramaje, finca_id, piscina_id')
       .eq('aguaje_id', aguajeId)
       .order('fecha'),
-      supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
-      supabaseCL.from('transportistas').select('id, placa, chofer_nombre').eq('activo', true).order('placa'),
-      supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
-      supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
-    ])
-    setProgramas(p.data || [])
-    setGabarras(g.data || [])
-    setTransportistas(t.data || [])
-    setClientes(c.data || [])
-    setFincas(fi.data || [])
-  }
+    supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
+    supabaseCL.from('transportistas').select('id, placa, chofer_nombre').eq('activo', true).order('placa'),
+    supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
+    supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
+  ])
+
+  const fincasData = fi.data || []
+  const programasConFinca = (prog.data || []).map(p => ({
+    ...p,
+    finca_nombre: fincasData.find(f => f.id === p.finca_id)?.nombre || 'Sin finca'
+  }))
+
+  setProgramas(programasConFinca)
+  setGabarras(g.data || [])
+  setTransportistas(t.data || [])
+  setClientes(c.data || [])
+  setFincas(fincasData)
+}
 
   async function cargarPiscinas(fincaId) {
     const { data } = await supabaseCL
@@ -101,8 +108,8 @@ export default function NuevoDespacho() {
     setForm(f => ({
       ...f,
       programa_id: programaId,
-      finca_id: p.fincas?.id || '',
-      piscina_id: p.piscinas?.id || '',
+      finca_id: p.finca_id || '',
+      piscina_id: p.piscina_id || '',
       fecha: p.fecha,
       gramaje: p.gramaje || '',
       lbs_programadas: p.lbs_programadas,
@@ -201,14 +208,11 @@ export default function NuevoDespacho() {
                 onChange={e => seleccionarPrograma(e.target.value)}
                 disabled={noProgramado}>
                 <option value="">Seleccionar...</option>
-                {programas.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.fecha} — {p.fincas?.nombre} — {Number(p.lbs_programadas).toLocaleString()} lbs {p.gramaje ? `(GR ${p.gramaje})` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
+            {programas.map(p => (
+              <option key={p.id} value={p.id}>
+                {p.fecha} — {p.finca_nombre} — {Number(p.lbs_programadas).toLocaleString()} lbs {p.gramaje ? `(GR ${p.gramaje})` : ''}
+              </option>
+            ))}
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
               <input type="checkbox" id="noProg" checked={noProgramado} onChange={e => setNoProgramado(e.target.checked)} />
               <label htmlFor="noProg" style={{ fontSize: '13px', color: '#dc2626', cursor: 'pointer' }}>
