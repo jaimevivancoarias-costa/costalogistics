@@ -9,6 +9,22 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const accessToken = params.get('access_token')
+    const refreshToken = params.get('refresh_token')
+
+    if (accessToken && refreshToken) {
+      supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+        .then(({ data: { session } }) => {
+          if (session?.user) {
+            setUser(session.user)
+            cargarPerfil(session.user.id)
+            window.history.replaceState({}, '', window.location.pathname)
+          } else setLoading(false)
+        })
+      return
+    }
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null)
       if (session?.user) cargarPerfil(session.user.id)
@@ -18,10 +34,7 @@ export function AuthProvider({ children }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null)
       if (session?.user) cargarPerfil(session.user.id)
-      else {
-        setPerfil(null)
-        setLoading(false)
-      }
+      else { setPerfil(null); setLoading(false) }
     })
 
     return () => subscription.unsubscribe()
@@ -39,6 +52,7 @@ export function AuthProvider({ children }) {
 
   async function signOut() {
     await supabase.auth.signOut()
+    window.location.href = 'https://costamarket-hub.vercel.app'
   }
 
   return (
