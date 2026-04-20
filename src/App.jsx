@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import Login from './pages/Login'
 import Despachos from './pages/Despachos'
 import NuevoDespacho from './pages/NuevoDespacho'
+import Jefe from './pages/Jefe'
 
 function RutaProtegida({ children }) {
   const { user, loading } = useAuth()
