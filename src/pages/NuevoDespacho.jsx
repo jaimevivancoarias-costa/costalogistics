@@ -128,6 +128,7 @@ export default function NuevoDespacho() {
       sacos_hielo: b * multiplicador,
       sello_cantidad: b * 4,
     }))
+    if (p.finca_id) cargarPiscinas(p.finca_id)
   }
 
   function set(field, value) {
