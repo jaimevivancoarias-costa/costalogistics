@@ -5,4 +5,7 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
-export const supabaseCL = supabase.schema('costalogistics')
+export const supabaseCL = createClient(supabaseUrl, supabaseAnonKey, {
+  db: { schema: 'costalogistics' },
+  auth: { persistSession: false }
+})
