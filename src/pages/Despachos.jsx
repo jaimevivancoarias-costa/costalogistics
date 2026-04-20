@@ -201,6 +201,10 @@ export default function Despachos() {
               Aguaje #{aguajeActivo.numero} / {aguajeActivo.anio}
             </span>
           )}
+          <button onClick={() => window.location.href = 'https://costamarket-hub.vercel.app/hub'}
+            style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
+            ← Hub
+          </button>
           <button onClick={signOut} style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>Salir</button>
         </div>
       </div>
