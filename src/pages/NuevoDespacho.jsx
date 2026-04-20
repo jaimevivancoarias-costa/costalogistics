@@ -82,7 +82,7 @@ export default function NuevoDespacho() {
   
     const [g, t, c, fi] = await Promise.all([
       supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
-      supabaseCL.from('transportistas').select('id, placa, chofer_nombre').eq('activo', true).order('placa'),
+      supabaseCL.from('transportistas').select('id, placa, chofer_nombre').eq('activo', true).order('chofer_nombre'),
       supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
       supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
     ])
@@ -257,6 +257,14 @@ export default function NuevoDespacho() {
             <div style={{ fontSize: '12px', fontWeight: '500', color: '#0369a1' }}>Seccion A — Salida del camion</div>
           </div>
 
+          <div>
+            <label style={lbl}>Cliente *</label>
+            <select style={inp} value={form.cliente_id} onChange={e => set('cliente_id', e.target.value)}>
+              <option value="">Seleccionar...</option>
+              {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+          </div>
+
           <div style={{ padding: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
             <div>
               <label style={lbl}>Finca origen</label>
@@ -300,7 +308,7 @@ export default function NuevoDespacho() {
               <label style={lbl}>Transportista</label>
               <select style={inp} value={form.transportista_id} onChange={e => set('transportista_id', e.target.value)}>
                 <option value="">Completar despues</option>
-                {transportistas.map(t => <option key={t.id} value={t.id}>{t.placa}{t.chofer_nombre ? ` — ${t.chofer_nombre}` : ''}</option>)}
+                {transportistas.map(t => <option key={t.id} value={t.id}>{t.chofer_nombre ? `${t.chofer_nombre} — ` : ''}{t.placa}</option>)}
               </select>
             </div>
           </div>
