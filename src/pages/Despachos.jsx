@@ -277,62 +277,92 @@ export default function Despachos() {
                           <td colSpan={13} style={{ padding: '0', background: '#f8faff', borderBottom: '0.5px solid #e5e7eb' }}>
                             <div style={{ padding: '16px 20px' }}>
 
-                              {!enEdicion ? (
-                                <>
-                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', marginBottom: '14px' }}>
-                                    {[
-                                      { label: 'Número de guía', value: d.numero_guia || 'Sin guía' },
-                                      { label: 'Lbs recibidas', value: d.lbs_recibidas?.toLocaleString() || 'Pendiente' },
-                                      { label: 'Bins reales', value: d.bins_reales ?? d.bins_programados },
-                                      { label: 'Gramaje', value: d.gramaje || '—' },
-                                      { label: 'Gabarra', value: d.gabarras?.nombre || '—' },
-                                      { label: 'Transportista', value: d.transportistas ? `${d.transportistas.chofer_nombre || ''} — ${d.transportistas.placa}` : '—' },
-                                      { label: 'Cédula chofer', value: d.transportistas?.chofer_cedula || '—' },
-                                      { label: 'Celular chofer', value: d.transportistas?.chofer_celular || '—' },
-                                    ].map((item, i) => (
-                                      <div key={i}>
-                                        <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
-                                        <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
-                                      </div>
-                                    ))}
-                                  </div>
-
-                                  <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '12px', marginBottom: '12px' }}>
-                                    <div style={{ fontSize: '11px', fontWeight: '500', color: '#3B6D11', marginBottom: '8px' }}>Materiales</div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '12px' }}>
+                             {!enEdicion ? (
+                              <>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                                  
+                                  {/* Card — Llegada */}
+                                  <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                                    <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Llegada a planta</div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                                       {[
-                                        { label: 'Sacos hielo', value: d.sacos_hielo },
-                                        { label: 'Tipo sello', value: d.sello_tipo ? d.sello_tipo.charAt(0).toUpperCase() + d.sello_tipo.slice(1) : '—' },
-                                        { label: 'Cantidad sellos', value: d.sello_cantidad },
-                                        { label: 'Fajas', value: d.faja_cantidad },
-                                        { label: 'Kavetas caladas', value: d.kavetas_caladas },
-                                        { label: 'Kavetas cónicas', value: d.kavetas_conicas },
-                                        { label: 'Meta entregado (kg)', value: d.meta_entregado },
-                                        { label: 'Meta devuelto (kg)', value: d.meta_devuelto },
-                                        { label: 'Sal entregada (kg)', value: d.sal_entregada },
-                                        { label: 'Sal devuelta (kg)', value: d.sal_devuelta },
+                                        { label: 'Número de guía', value: d.numero_guia || 'Sin guía' },
+                                        { label: 'Lbs recibidas', value: d.lbs_recibidas?.toLocaleString() || 'Pendiente' },
+                                        { label: 'Bins reales', value: d.bins_reales ?? d.bins_programados },
+                                        { label: 'Gramaje', value: d.gramaje || '—' },
                                       ].map((item, i) => (
                                         <div key={i}>
                                           <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
-                                          <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value ?? 0}</div>
+                                          <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
                                         </div>
                                       ))}
                                     </div>
                                   </div>
-
-                                  {d.observacion && (
-                                    <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '10px', marginBottom: '12px' }}>
-                                      <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Observacion</div>
-                                      <div style={{ fontSize: '13px', color: '#374151' }}>{d.observacion}</div>
+                            
+                                  {/* Card — Transportista */}
+                                  <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                                    <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Transportista</div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                                      {[
+                                        { label: 'Nombre', value: d.transportistas?.chofer_nombre || '—' },
+                                        { label: 'Placa', value: d.transportistas?.placa || '—' },
+                                        { label: 'Cédula', value: d.transportistas?.chofer_cedula || '—' },
+                                        { label: 'Celular', value: d.transportistas?.chofer_celular || '—' },
+                                      ].map((item, i) => (
+                                        <div key={i}>
+                                          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
+                                          <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
+                                        </div>
+                                      ))}
                                     </div>
-                                  )}
-
-                                  <button onClick={() => abrirEdicion(d)}
-                                    style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '7px 16px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                                    Editar despacho
-                                  </button>
-                                </>
-                              ) : (
+                                  </div>
+                            
+                                  {/* Card — Gabarra */}
+                                  <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                                    <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Transporte marítimo</div>
+                                    <div style={{ marginBottom: '8px' }}>
+                                      <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Gabarra</div>
+                                      <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{d.gabarras?.nombre || '—'}</div>
+                                    </div>
+                                    {d.observacion && (
+                                      <div>
+                                        <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Observación</div>
+                                        <div style={{ fontSize: '12px', color: '#374151' }}>{d.observacion}</div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                            
+                                {/* Materiales */}
+                                <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px', marginBottom: '14px' }}>
+                                  <div style={{ fontSize: '10px', fontWeight: '600', color: '#3B6D11', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>Materiales</div>
+                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0', borderTop: '0.5px solid #f3f4f6', borderLeft: '0.5px solid #f3f4f6' }}>
+                                    {[
+                                      { label: 'Sacos hielo', value: d.sacos_hielo ?? 0 },
+                                      { label: 'Tipo sello', value: d.sello_tipo ? d.sello_tipo.charAt(0).toUpperCase() + d.sello_tipo.slice(1) : '—' },
+                                      { label: 'Cant. sellos', value: d.sello_cantidad ?? 0 },
+                                      { label: 'Fajas', value: d.faja_cantidad ?? 0 },
+                                      { label: 'Kavetas caladas', value: d.kavetas_caladas ?? 0 },
+                                      { label: 'Kavetas cónicas', value: d.kavetas_conicas ?? 0 },
+                                      { label: 'Meta entregado', value: `${d.meta_entregado ?? 0} kg` },
+                                      { label: 'Meta devuelto', value: `${d.meta_devuelto ?? 0} kg` },
+                                      { label: 'Sal entregada', value: `${d.sal_entregada ?? 0} kg` },
+                                      { label: 'Sal devuelta', value: `${d.sal_devuelta ?? 0} kg` },
+                                    ].map((item, i) => (
+                                      <div key={i} style={{ padding: '10px 14px', borderBottom: '0.5px solid #f3f4f6', borderRight: '0.5px solid #f3f4f6' }}>
+                                        <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>{item.label}</div>
+                                        <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                            
+                                <button onClick={() => abrirEdicion(d)}
+                                  style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 18px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
+                                  Editar despacho
+                                </button>
+                              </>
+                            ) : (
                                 <>
                                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '12px' }}>
                                     <div><label style={lbl}>Número de guía</label><input style={inp} value={editValues.numero_guia} onChange={e => setEditValues(v => ({ ...v, numero_guia: e.target.value }))} /></div>
