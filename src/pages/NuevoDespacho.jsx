@@ -69,21 +69,34 @@ export default function NuevoDespacho() {
   }, [form.finca_id])
 
   async function cargarCatalogos() {
-    const [prog, g, t, c, fi] = await Promise.all([
-      supabaseCL.from('programa_pesca')
-        .select('id, fecha, lbs_programadas, gramaje, finca_id, piscina_id')
-        .eq('aguaje_id', aguajeId)
-        .order('fecha'),
+    console.log('aguajeId:', aguajeId)
+    
+    const { data: progData, error: progError } = await supabaseCL
+      .from('programa_pesca')
+      .select('id, fecha, lbs_programadas, gramaje, finca_id, piscina_id')
+      .eq('aguaje_id', aguajeId)
+      .order('fecha')
+    
+    console.log('programa data:', progData)
+    console.log('programa error:', progError)
+  
+    const [g, t, c, fi] = await Promise.all([
       supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
       supabaseCL.from('transportistas').select('id, placa, chofer_nombre').eq('activo', true).order('placa'),
       supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
       supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
     ])
+  
+    console.log('gabarras:', g.data?.length, g.error)
+    console.log('transportistas:', t.data?.length, t.error)
+    console.log('fincas:', fi.data?.length, fi.error)
+  
     const fincasData = fi.data || []
-    const programasConFinca = (prog.data || []).map(p => ({
+    const programasConFinca = (progData || []).map(p => ({
       ...p,
       finca_nombre: fincasData.find(f => f.id === p.finca_id)?.nombre || 'Sin finca'
     }))
+  
     setProgramas(programasConFinca)
     setGabarras(g.data || [])
     setTransportistas(t.data || [])
