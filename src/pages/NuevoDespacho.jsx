@@ -70,10 +70,10 @@ export default function NuevoDespacho() {
 
   async function cargarCatalogos() {
     const [p, g, t, c, fi] = await Promise.all([
-      supabaseCL.from('programa_pesca')
-        .select('id, fecha, lbs_programadas, gramaje, fincas(id, nombre), piscinas(id, numero)')
-        .eq('aguaje_id', aguajeId)
-        .order('fecha'),
+    supabaseCL.from('programa_pesca')
+      .select('id, fecha, lbs_programadas, gramaje, finca_id, piscina_id, fincas(id, nombre)')
+      .eq('aguaje_id', aguajeId)
+      .order('fecha'),
       supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
       supabaseCL.from('transportistas').select('id, placa, chofer_nombre').eq('activo', true).order('placa'),
       supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
@@ -189,8 +189,8 @@ export default function NuevoDespacho() {
 
           {/* Selector de programa */}
           <div style={{ background: '#064979', padding: '12px 16px' }}>
-            <div style={{ color: '#fff', fontSize: '13px', fontWeight: '500' }}>Paso 1 — Selecciona del programa de pesca</div>
-            <div style={{ color: '#85B7EB', fontSize: '11px' }}>El supervisor selecciona lo que esta programado para hoy</div>
+            <div style={{ color: '#fff', fontSize: '13px', fontWeight: '500' }}>Selecciona el despacho programado</div>
+            <div style={{ color: '#85B7EB', fontSize: '11px' }}>Elige la finca y fecha del programa de pesca del aguaje</div>
           </div>
 
           <div style={{ padding: '16px' }}>
