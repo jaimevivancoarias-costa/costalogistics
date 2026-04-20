@@ -176,7 +176,7 @@ export default function NuevoDespacho() {
           <img src="/logo-costalogistics.png" alt="CostaLogistics" style={{ height: '32px', width: 'auto', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '3px 8px' }} />
           <div>
             <div style={{ color: '#fff', fontSize: '14px', fontWeight: '500' }}>Nuevo despacho</div>
-            <div style={{ color: '#85B7EB', fontSize: '12px' }}>Temporada {multiplicador === 24 ? 'caliente' : 'fria'} — hielo x{multiplicador}</div>
+            <div style={{ color: '#85B7EB', fontSize: '12px' }}>Temporada {multiplicador === 24 ? 'caliente' : 'fria'} — {new Date().toLocaleDateString('es-EC', {day:'numeric', month:'long', year:'numeric'})}</div>
           </div>
         </div>
         <button onClick={() => navigate('/')} style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
