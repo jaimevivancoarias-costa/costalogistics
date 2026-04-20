@@ -12,12 +12,12 @@ export default function NuevoDespacho() {
   const [programas, setProgramas] = useState([])
   const [gabarras, setGabarras] = useState([])
   const [transportistas, setTransportistas] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [multiplicador, setMultiplicador] = useState(22)
-  const [noProgramado, setNoProgramado] = useState(false)
   const [clientes, setClientes] = useState([])
   const [fincas, setFincas] = useState([])
   const [piscinas, setPiscinas] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [multiplicador, setMultiplicador] = useState(22)
+  const [noProgramado, setNoProgramado] = useState(false)
 
   const [form, setForm] = useState({
     programa_id: '',
@@ -68,30 +68,28 @@ export default function NuevoDespacho() {
     else setPiscinas([])
   }, [form.finca_id])
 
-async function cargarCatalogos() {
-  const [prog, g, t, c, fi] = await Promise.all([
-    supabaseCL.from('programa_pesca')
-      .select('id, fecha, lbs_programadas, gramaje, finca_id, piscina_id')
-      .eq('aguaje_id', aguajeId)
-      .order('fecha'),
-    supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
-    supabaseCL.from('transportistas').select('id, placa, chofer_nombre').eq('activo', true).order('placa'),
-    supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
-    supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
-  ])
-
-  const fincasData = fi.data || []
-  const programasConFinca = (prog.data || []).map(p => ({
-    ...p,
-    finca_nombre: fincasData.find(f => f.id === p.finca_id)?.nombre || 'Sin finca'
-  }))
-
-  setProgramas(programasConFinca)
-  setGabarras(g.data || [])
-  setTransportistas(t.data || [])
-  setClientes(c.data || [])
-  setFincas(fincasData)
-}
+  async function cargarCatalogos() {
+    const [prog, g, t, c, fi] = await Promise.all([
+      supabaseCL.from('programa_pesca')
+        .select('id, fecha, lbs_programadas, gramaje, finca_id, piscina_id')
+        .eq('aguaje_id', aguajeId)
+        .order('fecha'),
+      supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
+      supabaseCL.from('transportistas').select('id, placa, chofer_nombre').eq('activo', true).order('placa'),
+      supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
+      supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
+    ])
+    const fincasData = fi.data || []
+    const programasConFinca = (prog.data || []).map(p => ({
+      ...p,
+      finca_nombre: fincasData.find(f => f.id === p.finca_id)?.nombre || 'Sin finca'
+    }))
+    setProgramas(programasConFinca)
+    setGabarras(g.data || [])
+    setTransportistas(t.data || [])
+    setClientes(c.data || [])
+    setFincas(fincasData)
+  }
 
   async function cargarPiscinas(fincaId) {
     const { data } = await supabaseCL
@@ -175,6 +173,7 @@ async function cargarCatalogos() {
   const inp = { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '13px', background: '#fff', color: '#111827' }
   const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }
   const lblG = { ...lbl, color: '#3B6D11' }
+  const hoy = new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
     <div style={{ minHeight: '100vh', background: '#f5f5f5' }}>
@@ -183,7 +182,7 @@ async function cargarCatalogos() {
           <img src="/logo-costalogistics.png" alt="CostaLogistics" style={{ height: '32px', width: 'auto', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '3px 8px' }} />
           <div>
             <div style={{ color: '#fff', fontSize: '14px', fontWeight: '500' }}>Nuevo despacho</div>
-            <div style={{ color: '#85B7EB', fontSize: '12px' }}>Temporada {multiplicador === 24 ? 'caliente' : 'fria'} — {new Date().toLocaleDateString('es-EC', {day:'numeric', month:'long', year:'numeric'})}</div>
+            <div style={{ color: '#85B7EB', fontSize: '12px' }}>Temporada {multiplicador === 24 ? 'caliente' : 'fria'} — {hoy}</div>
           </div>
         </div>
         <button onClick={() => navigate('/')} style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
@@ -194,7 +193,6 @@ async function cargarCatalogos() {
       <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
         <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
 
-          {/* Selector de programa */}
           <div style={{ background: '#064979', padding: '12px 16px' }}>
             <div style={{ color: '#fff', fontSize: '13px', fontWeight: '500' }}>Selecciona el despacho programado</div>
             <div style={{ color: '#85B7EB', fontSize: '11px' }}>Elige la finca y fecha del programa de pesca del aguaje</div>
@@ -202,18 +200,22 @@ async function cargarCatalogos() {
 
           <div style={{ padding: '16px' }}>
             <div style={{ marginBottom: '12px' }}>
-              <label style={lbl}>Item del programa de pesca</label>
-              <select style={{ ...inp, opacity: noProgramado ? 0.5 : 1 }}
+              <label style={lbl}>Programa de pesca</label>
+              <select
+                style={{ ...inp, opacity: noProgramado ? 0.5 : 1 }}
                 value={form.programa_id}
                 onChange={e => seleccionarPrograma(e.target.value)}
                 disabled={noProgramado}>
                 <option value="">Seleccionar...</option>
-            {programas.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.fecha} — {p.finca_nombre} — {Number(p.lbs_programadas).toLocaleString()} lbs {p.gramaje ? `(GR ${p.gramaje})` : ''}
-              </option>
-            ))}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                {programas.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {p.fecha} — {p.finca_nombre} — {Number(p.lbs_programadas).toLocaleString()} lbs {p.gramaje ? `(GR ${p.gramaje})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <input type="checkbox" id="noProg" checked={noProgramado} onChange={e => setNoProgramado(e.target.checked)} />
               <label htmlFor="noProg" style={{ fontSize: '13px', color: '#dc2626', cursor: 'pointer' }}>
                 Despacho no programado — requiere justificacion y aprobacion del jefe
@@ -221,7 +223,7 @@ async function cargarCatalogos() {
             </div>
 
             {noProgramado && (
-              <div style={{ marginTop: '10px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={{ ...lbl, color: '#dc2626' }}>Cliente *</label>
                   <select style={inp} value={form.cliente_id} onChange={e => set('cliente_id', e.target.value)}>
@@ -237,7 +239,6 @@ async function cargarCatalogos() {
             )}
           </div>
 
-          {/* Seccion A */}
           <div style={{ background: '#f0f9ff', borderTop: '0.5px solid #bae6fd', padding: '10px 16px' }}>
             <div style={{ fontSize: '12px', fontWeight: '500', color: '#0369a1' }}>Seccion A — Salida del camion</div>
           </div>
@@ -290,7 +291,6 @@ async function cargarCatalogos() {
             </div>
           </div>
 
-          {/* Materiales */}
           <div style={{ margin: '0 16px 16px', background: '#EAF3DE', borderRadius: '8px', padding: '12px 14px' }}>
             <div style={{ fontSize: '11px', fontWeight: '500', color: '#27500A', marginBottom: '10px' }}>
               Materiales — calculados automaticamente, ajusta si es necesario
