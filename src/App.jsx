@@ -29,6 +29,11 @@ function App() {
             </RutaProtegida>
           } />
           <Route path="*" element={<Navigate to="/" />} />
+          <Route path="/jefe" element={
+            <RutaProtegida>
+              <Jefe />
+            </RutaProtegida>
+          } />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
