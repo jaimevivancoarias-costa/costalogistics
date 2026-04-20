@@ -199,6 +199,10 @@ export default function NuevoDespacho() {
             <div style={{ color: '#85B7EB', fontSize: '12px' }}>Temporada {multiplicador === 24 ? 'caliente' : 'fria'} — {hoy}</div>
           </div>
         </div>
+        <button onClick={() => window.location.href = 'https://costamarket-hub.vercel.app/hub'}
+          style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
+          ← Hub
+        </button>
         <button onClick={() => navigate('/')} style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
           Cancelar
         </button>
