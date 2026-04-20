@@ -193,7 +193,7 @@ export default function Despachos() {
                       <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
                         {enEdicion
                           ? <input style={inp} value={editValues.numero_guia} onChange={e => setEditValues(v => ({ ...v, numero_guia: e.target.value }))} placeholder="guía" />
-                          : <span style={{ color: d.numero_guia ? '#111827' : '#9ca3af', fontStyle: d.numero_guia ? 'normal' : 'italic', fontWeight: d.numero_guia ? '500' : '400' }}>{d.numero_guia || 'sin guía'}</span>
+                          : <span style={{ color: d.numero_guia ? '#111827' : '#9ca3af', fontStyle: d.numero_guia ? 'normal' : 'italic', fontWeight: d.numero_guia ? '500' : '400' }}>{d.numero_guia || 'Sin guía'}</span>
                         }
                       </td>
                       <td style={{ padding: '8px 10px', fontWeight: '500' }}>{d.clientes?.nombre}</td>
@@ -206,7 +206,7 @@ export default function Despachos() {
                           ? <span style={{ background: d.gabarras.nombre === 'PACIFIC' ? '#EAF3DE' : '#E6F1FB', color: d.gabarras.nombre === 'PACIFIC' ? '#27500A' : '#0C447C', fontSize: '11px', padding: '2px 7px', borderRadius: '20px', whiteSpace: 'nowrap' }}>
                               {d.gabarras.nombre}
                             </span>
-                          : <span style={{ color: '#9ca3af', fontSize: '11px' }}>sin gabarra</span>
+                          : <span style={{ color: '#9ca3af', fontSize: '11px' }}>Sin gabarra</span>
                         }
                       </td>
                       <td style={{ padding: '8px 10px', color: '#374151', fontFamily: 'monospace', fontSize: '11px' }}>
@@ -217,7 +217,7 @@ export default function Despachos() {
                         {enEdicion
                           ? <input style={inp} type="number" value={editValues.lbs_recibidas} onChange={e => setEditValues(v => ({ ...v, lbs_recibidas: e.target.value }))} placeholder="lbs" />
                           : <span style={{ color: d.lbs_recibidas === null ? '#9ca3af' : '#111827', fontStyle: d.lbs_recibidas === null ? 'italic' : 'normal' }}>
-                              {d.lbs_recibidas !== null ? d.lbs_recibidas.toLocaleString() : 'pendiente'}
+                              {d.lbs_recibidas !== null ? d.lbs_recibidas.toLocaleString() : 'Pendiente'}
                             </span>
                         }
                       </td>
@@ -231,7 +231,7 @@ export default function Despachos() {
                       </td>
                       <td style={{ padding: '8px 10px' }}>
                         {pendientes.length > 0
-                          ? <span style={{ background: '#fef2f2', color: '#991b1b', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap' }}>{pendientes.join(' · ')}</span>
+                          ? <span style={{ background: '#fef2f2', color: '#991b1b', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap' }}>{pendientes.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' · ')}</span>
                           : '—'
                         }
                       </td>
