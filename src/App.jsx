@@ -12,6 +12,13 @@ function RutaProtegida({ children }) {
   return children
 }
 
+function RutaRol() {
+  const { perfil, loading } = useAuth()
+  if (loading) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: '#6b7280' }}>Cargando...</div>
+  if (perfil?.rol === 'jefe' || perfil?.super_admin) return <Jefe />
+  return <Despachos />
+}
+
 function App() {
   return (
     <AuthProvider>
