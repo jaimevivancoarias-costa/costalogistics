@@ -1,18 +1,16 @@
 import { useState, useEffect } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
 
 export default function Jefe() {
   const { perfil, signOut } = useAuth()
-  const navigate = useNavigate()
   const [aguajeActivo, setAguajeActivo] = useState(null)
   const [liquidaciones, setLiquidaciones] = useState([])
   const [tarifas, setTarifas] = useState([])
   const [clientes, setClientes] = useState([])
   const [loading, setLoading] = useState(true)
-  const [vista, setVista] = useState('liquidacion')
+  const [vista, setVista] = useState('despachos')
   const [editandoTarifa, setEditandoTarifa] = useState(null)
   const [tarifaValues, setTarifaValues] = useState({})
 
@@ -47,16 +45,13 @@ export default function Jefe() {
       .select('*, clientes(nombre)')
       .eq('aguaje_id', aguajeId)
 
-    const { data: liquidT } = await supabaseCL
-      .from('liquidacion_transportista')
-      .select('*, despachos(cliente_id)')
-
     const tarifaMap = {}
     tarifasData?.forEach(t => { tarifaMap[t.cliente_id] = t })
 
     const porCliente = {}
     despachos?.forEach(d => {
       const cid = d.cliente_id
+      if (!cid) return
       if (!porCliente[cid]) porCliente[cid] = {
         cliente_id: cid,
         cliente: d.clientes?.nombre,
@@ -69,20 +64,11 @@ export default function Jefe() {
       porCliente[cid].lbs_recibidas += d.lbs_recibidas || 0
     })
 
-    const transporteMap = {}
-    liquidT?.forEach(lt => {
-      const cid = lt.despachos?.cliente_id
-      if (!cid) return
-      if (!transporteMap[cid]) transporteMap[cid] = 0
-      transporteMap[cid] += lt.total_a_pagar || 0
-    })
-
     const result = Object.values(porCliente).map(c => {
       const tarifa = tarifaMap[c.cliente_id]
       const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
       const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
       const ingreso_bruto = c.lbs_recibidas * tarifa_t
-      const costo_transporte = transporteMap[c.cliente_id] || 0
       const gastos_admin = ingreso_bruto * 0.01
 
       const lbs_maritimo_cm = c.despachos
@@ -94,24 +80,18 @@ export default function Jefe() {
 
       const ingreso_maritimo_cm = lbs_maritimo_cm * tarifa_m
       const ingreso_maritimo_pac = lbs_maritimo_pac * tarifa_m
-      const utilidad_neta = ingreso_bruto - costo_transporte - gastos_admin
+      const utilidad_neta = ingreso_bruto - gastos_admin
       const utilidad_cm = utilidad_neta * 0.5
       const utilidad_av = utilidad_neta * 0.5
 
       return {
         ...c,
-        tarifa_t,
-        tarifa_m,
-        ingreso_bruto,
-        costo_transporte,
-        gastos_admin,
-        utilidad_neta,
-        utilidad_cm,
-        utilidad_av,
-        ingreso_maritimo_cm,
-        ingreso_maritimo_pac,
+        tarifa_t, tarifa_m,
+        ingreso_bruto, gastos_admin,
+        utilidad_neta, utilidad_cm, utilidad_av,
+        ingreso_maritimo_cm, ingreso_maritimo_pac,
         total_cm: utilidad_cm + ingreso_maritimo_cm,
-        total_av: utilidad_av + costo_transporte,
+        total_av: utilidad_av,
         total_pac: ingreso_maritimo_pac,
         sin_tarifa: !tarifa,
       }
@@ -177,7 +157,6 @@ export default function Jefe() {
 
       <div style={{ padding: '20px', maxWidth: '1400px', margin: '0 auto' }}>
 
-        {/* Tabs */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
           {[
             { id: 'despachos', label: 'Despachos' },
@@ -191,10 +170,11 @@ export default function Jefe() {
           ))}
         </div>
 
-        {/* Vista Liquidacion */}
         {vista === 'despachos' && aguajeActivo && (
           <TablaDespachos aguajeId={aguajeActivo.id} />
         )}
+
+        {vista === 'liquidacion' && (
           <>
             {loading ? (
               <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>Cargando...</div>
@@ -202,7 +182,6 @@ export default function Jefe() {
               <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No hay despachos en este aguaje.</div>
             ) : (
               <>
-                {/* Resumen total */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
                   {[
                     { label: 'Ingreso bruto total', value: `$${fmt(liquidaciones.reduce((s, l) => s + l.ingreso_bruto, 0))}` },
@@ -217,12 +196,11 @@ export default function Jefe() {
                   ))}
                 </div>
 
-                {/* Tabla liquidacion */}
                 <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                     <thead>
                       <tr style={{ background: '#f9fafb' }}>
-                        {['Cliente', 'Lbs prog.', 'Lbs recib.', 'Tarifa T.', 'Ingreso bruto', 'Transp.', 'Admin 1%', 'Utilidad neta', 'CM 50%', 'AV 50%', 'Marít. CM', 'Marít. PAC', 'Total CM', 'Total AV', 'Total PAC'].map((h, i) => (
+                        {['Cliente', 'Lbs prog.', 'Lbs recib.', 'Tarifa T.', 'Ingreso bruto', 'Admin 1%', 'Utilidad neta', 'CM 50%', 'AV 50%', 'Marít. CM', 'Marít. PAC', 'Total CM', 'Total AV', 'Total PAC'].map((h, i) => (
                           <th key={i} style={{ padding: '10px 10px', textAlign: i === 0 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb', whiteSpace: 'nowrap' }}>{h}</th>
                         ))}
                       </tr>
@@ -239,7 +217,6 @@ export default function Jefe() {
                             l.lbs_recibidas.toLocaleString(),
                             `$${l.tarifa_t.toFixed(4)}`,
                             `$${fmt(l.ingreso_bruto)}`,
-                            `$${fmt(l.costo_transporte)}`,
                             `$${fmt(l.gastos_admin)}`,
                             `$${fmt(l.utilidad_neta)}`,
                             `$${fmt(l.utilidad_cm)}`,
@@ -254,7 +231,6 @@ export default function Jefe() {
                           ))}
                         </tr>
                       ))}
-                      {/* Totales */}
                       <tr style={{ background: '#f9fafb', fontWeight: '500' }}>
                         <td style={{ padding: '10px 10px' }}>Total</td>
                         {[
@@ -262,7 +238,6 @@ export default function Jefe() {
                           liquidaciones.reduce((s, l) => s + l.lbs_recibidas, 0).toLocaleString(),
                           '',
                           `$${fmt(liquidaciones.reduce((s, l) => s + l.ingreso_bruto, 0))}`,
-                          `$${fmt(liquidaciones.reduce((s, l) => s + l.costo_transporte, 0))}`,
                           `$${fmt(liquidaciones.reduce((s, l) => s + l.gastos_admin, 0))}`,
                           `$${fmt(liquidaciones.reduce((s, l) => s + l.utilidad_neta, 0))}`,
                           `$${fmt(liquidaciones.reduce((s, l) => s + l.utilidad_cm, 0))}`,
@@ -284,7 +259,6 @@ export default function Jefe() {
           </>
         )}
 
-        {/* Vista Tarifas */}
         {vista === 'tarifas' && (
           <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
             <div style={{ padding: '14px 16px', borderBottom: '0.5px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
