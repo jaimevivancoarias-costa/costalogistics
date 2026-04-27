@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
+import TablaDespachos from '../components/TablaDespachos'
 
 export default function Jefe() {
   const { perfil, signOut } = useAuth()
@@ -179,6 +180,7 @@ export default function Jefe() {
         {/* Tabs */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
           {[
+            { id: 'despachos', label: 'Despachos' },
             { id: 'liquidacion', label: 'Liquidación por cliente' },
             { id: 'tarifas', label: 'Tarifas' },
           ].map(tab => (
@@ -190,7 +192,9 @@ export default function Jefe() {
         </div>
 
         {/* Vista Liquidacion */}
-        {vista === 'liquidacion' && (
+        {vista === 'despachos' && aguajeActivo && (
+          <TablaDespachos aguajeId={aguajeActivo.id} />
+        )}
           <>
             {loading ? (
               <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>Cargando...</div>
