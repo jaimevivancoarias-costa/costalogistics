@@ -843,7 +843,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                                           <div style={{ fontSize: '11px', fontWeight: '600', color: '#713f12', textTransform: 'uppercase' }}>Liquidación transportista</div>
                                           <div style={{ display: 'flex', gap: '6px' }}>
-                                            {!soloLectura && !liq.aprobada && (
+                                            {!soloLectura && (
                                               <button onClick={() => setMostrandoLiq(mostrandoLiq === g.id ? null : g.id)}
                                                 style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
                                             )}
