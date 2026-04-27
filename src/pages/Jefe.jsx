@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import TablaDespachos from '../components/TablaDespachos'
 import { useNavigate } from 'react-router-dom'
+import TablaDespachos from '../components/TablaDespachos'
 
 export default function Jefe() {
   const { perfil, signOut } = useAuth()
@@ -15,6 +15,8 @@ export default function Jefe() {
   const [vista, setVista] = useState('despachos')
   const [editandoTarifa, setEditandoTarifa] = useState(null)
   const [tarifaValues, setTarifaValues] = useState({})
+  const [notificaciones, setNotificaciones] = useState([])
+  const [mostrandoNotif, setMostrandoNotif] = useState(false)
 
   useEffect(() => { cargarDatos() }, [])
 
@@ -29,11 +31,58 @@ export default function Jefe() {
       await Promise.all([
         cargarLiquidaciones(aguaje.id),
         cargarTarifas(aguaje.id),
+        cargarNotificaciones(aguaje.id),
       ])
     }
     const { data: cl } = await supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre')
     setClientes(cl || [])
     setLoading(false)
+  }
+
+  async function cargarNotificaciones(aguajeId) {
+    const { data: despachos } = await supabaseCL
+      .from('despachos')
+      .select('id, clientes(nombre), fecha')
+      .eq('aguaje_id', aguajeId)
+
+    if (!despachos?.length) { setNotificaciones([]); return }
+
+    const { data: guias } = await supabaseCL
+      .from('guias')
+      .select('id, numero_guia, despacho_id')
+      .in('despacho_id', despachos.map(d => d.id))
+
+    if (!guias?.length) { setNotificaciones([]); return }
+
+    const { data: liqs } = await supabaseCL
+      .from('liquidacion_guias')
+      .select('id, guia_id, total_pagar, aprobada')
+      .in('guia_id', guias.map(g => g.id))
+      .eq('aprobada', false)
+
+    if (!liqs?.length) { setNotificaciones([]); return }
+
+    const notifs = liqs.map(l => {
+      const guia = guias.find(g => g.id === l.guia_id)
+      const despacho = despachos.find(d => d.id === guia?.despacho_id)
+      return {
+        liq_id: l.id,
+        guia_numero: guia?.numero_guia,
+        cliente: despacho?.clientes?.nombre,
+        fecha: despacho?.fecha,
+        total_pagar: l.total_pagar,
+      }
+    })
+    setNotificaciones(notifs)
+  }
+
+  async function aprobarLiquidacion(liqId) {
+    await supabaseCL.from('liquidacion_guias').update({
+      aprobada: true,
+      aprobada_por: perfil?.id,
+      aprobada_at: new Date().toISOString(),
+    }).eq('id', liqId)
+    cargarNotificaciones(aguajeActivo.id)
   }
 
   async function cargarLiquidaciones(aguajeId) {
@@ -63,8 +112,21 @@ export default function Jefe() {
       }
       porCliente[cid].despachos.push(d)
       porCliente[cid].lbs_programadas += d.lbs_programadas || 0
-      porCliente[cid].lbs_recibidas += d.lbs_recibidas || 0
     })
+
+    if (despachos?.length) {
+      const { data: guias } = await supabaseCL
+        .from('guias')
+        .select('despacho_id, lbs_recibidas, cliente_id')
+        .in('despacho_id', despachos.map(d => d.id))
+
+      guias?.forEach(g => {
+        const d = despachos.find(x => x.id === g.despacho_id)
+        if (!d) return
+        const cid = d.cliente_id
+        if (porCliente[cid]) porCliente[cid].lbs_recibidas += g.lbs_recibidas || 0
+      })
+    }
 
     const result = Object.values(porCliente).map(c => {
       const tarifa = tarifaMap[c.cliente_id]
@@ -74,10 +136,10 @@ export default function Jefe() {
       const gastos_admin = ingreso_bruto * 0.01
 
       const lbs_maritimo_cm = c.despachos
-        .filter(d => d.gabarras?.nombre && d.gabarras.nombre !== 'PACIFIC')
+        .filter(d => d.gabarras?.nombre && !d.gabarras.nombre.includes('PACIFIC'))
         .reduce((s, d) => s + (d.lbs_recibidas || 0), 0)
       const lbs_maritimo_pac = c.despachos
-        .filter(d => d.gabarras?.nombre === 'PACIFIC')
+        .filter(d => d.gabarras?.nombre?.includes('PACIFIC'))
         .reduce((s, d) => s + (d.lbs_recibidas || 0), 0)
 
       const ingreso_maritimo_cm = lbs_maritimo_cm * tarifa_m
@@ -87,8 +149,7 @@ export default function Jefe() {
       const utilidad_av = utilidad_neta * 0.5
 
       return {
-        ...c,
-        tarifa_t, tarifa_m,
+        ...c, tarifa_t, tarifa_m,
         ingreso_bruto, gastos_admin,
         utilidad_neta, utilidad_cm, utilidad_av,
         ingreso_maritimo_cm, ingreso_maritimo_pac,
@@ -136,7 +197,8 @@ export default function Jefe() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#f5f5f5' }}>
-      <div style={{ background: '#022847', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      {/* Topbar */}
+      <div style={{ background: '#022847', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <img src="/logo-costalogistics.png" alt="CostaLogistics" style={{ height: '32px', width: 'auto', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '3px 8px' }} />
           <div>
@@ -144,12 +206,54 @@ export default function Jefe() {
             <div style={{ color: '#85B7EB', fontSize: '12px' }}>{perfil?.nombre}</div>
           </div>
         </div>
+
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           {aguajeActivo && (
             <span style={{ background: '#064979', color: '#B5D4F4', fontSize: '11px', padding: '4px 10px', borderRadius: '20px' }}>
               Aguaje #{aguajeActivo.numero} / {aguajeActivo.anio}
             </span>
           )}
+
+          {/* Notificaciones */}
+          <div style={{ position: 'relative' }}>
+            <button onClick={() => setMostrandoNotif(n => !n)}
+              style={{ background: notificaciones.length > 0 ? '#dc2626' : '#064979', border: 'none', color: '#fff', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              🔔
+              {notificaciones.length > 0 && (
+                <span style={{ background: '#fff', color: '#dc2626', borderRadius: '20px', padding: '1px 6px', fontSize: '11px', fontWeight: '700' }}>
+                  {notificaciones.length}
+                </span>
+              )}
+            </button>
+
+            {mostrandoNotif && (
+              <div style={{ position: 'absolute', right: 0, top: '40px', background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', boxShadow: '0 4px 20px rgba(0,0,0,0.12)', width: '340px', zIndex: 100 }}>
+                <div style={{ padding: '12px 16px', borderBottom: '0.5px solid #e5e7eb', fontWeight: '600', fontSize: '13px', color: '#111827' }}>
+                  Liquidaciones pendientes de aprobación
+                </div>
+                {notificaciones.length === 0 ? (
+                  <div style={{ padding: '20px', textAlign: 'center', color: '#6b7280', fontSize: '13px' }}>
+                    No hay liquidaciones pendientes
+                  </div>
+                ) : (
+                  notificaciones.map((n, i) => (
+                    <div key={i} style={{ padding: '12px 16px', borderBottom: '0.5px solid #f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div>
+                        <div style={{ fontSize: '13px', fontWeight: '500', color: '#111827' }}>Guía #{n.guia_numero}</div>
+                        <div style={{ fontSize: '11px', color: '#6b7280' }}>{n.cliente} · {n.fecha}</div>
+                        <div style={{ fontSize: '12px', color: '#15803d', fontWeight: '500' }}>${(n.total_pagar || 0).toFixed(2)}</div>
+                      </div>
+                      <button onClick={() => aprobarLiquidacion(n.liq_id)}
+                        style={{ background: '#15803d', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                        ✓ Aprobar
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
           <button onClick={() => window.location.href = 'https://costamarket-hub.vercel.app/hub'}
             style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>← Hub</button>
           <button onClick={signOut}
@@ -158,7 +262,6 @@ export default function Jefe() {
       </div>
 
       <div style={{ padding: '20px', maxWidth: '1400px', margin: '0 auto' }}>
-
         <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
           {[
             { id: 'despachos', label: 'Despachos' },
