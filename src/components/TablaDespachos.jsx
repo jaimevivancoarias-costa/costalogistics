@@ -386,6 +386,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   const { perfil } = useAuth()
   const [despachos, setDespachos] = useState([])
   const [transportistasPorDespacho, setTransportistasPorDespacho] = useState({})
+  const [maritimoPorDespacho, setMaritimoPorDespacho] = useState({})
+  const [agregandoMaritimo, setAgregandoMaritimo] = useState(null)
   const [liqPorDespacho, setLiqPorDespacho] = useState({})
   const [loading, setLoading] = useState(true)
   const [expandido, setExpandido] = useState(null)
@@ -434,17 +436,25 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
         .in('despacho_id', ids)
         .order('created_at')
 
-      const dtMap = {}
+      const maritimosMap = {}
+      const terrestresMap = {}
+      
       for (const dt of dts || []) {
-        if (!dtMap[dt.despacho_id]) dtMap[dt.despacho_id] = []
-        const { data: guias } = await supabaseCL
-          .from('guias')
-          .select(`*, fincas(nombre), piscinas(numero)`)
-          .eq('despacho_transportista_id', dt.id)
-          .order('created_at')
-        dtMap[dt.despacho_id].push({ ...dt, guias: guias || [] })
+        if (dt.tipo === 'maritimo') {
+          if (!maritimosMap[dt.despacho_id]) maritimosMap[dt.despacho_id] = []
+          maritimosMap[dt.despacho_id].push(dt)
+        } else {
+          if (!terrestresMap[dt.despacho_id]) terrestresMap[dt.despacho_id] = []
+          const { data: guias } = await supabaseCL
+            .from('guias')
+            .select(`*, fincas(nombre), piscinas(numero)`)
+            .eq('despacho_transportista_id', dt.id)
+            .order('created_at')
+          terrestresMap[dt.despacho_id].push({ ...dt, guias: guias || [] })
+        }
       }
-      setTransportistasPorDespacho(dtMap)
+      setTransportistasPorDespacho(terrestresMap)
+      setMaritimoPorDespacho(maritimosMap)
 
       const { data: liqs } = await supabaseCL
         .from('liquidacion_despacho')
@@ -662,21 +672,66 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                 </div>
                               </div>
 
-                              <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
-                                <div style={{ fontSize: '10px', fontWeight: '600', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Transportistas marítimos</div>
-                                {d.despacho_transportistas_maritimos?.length === 0 || !d.despacho_transportistas_maritimos
-                                  ? <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin transportistas marítimos</div>
-                                  : null
-                                }
-                                {d.observacion && (
-                                  <div style={{ marginTop: '8px' }}>
-                                    <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Observación</div>
-                                    <div style={{ fontSize: '12px', color: '#374151' }}>{d.observacion}</div>
-                                  </div>
+                             <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                              <div style={{ fontSize: '10px', fontWeight: '600', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <span>Transportistas marítimos</span>
+                                {!soloLectura && (
+                                  <button onClick={() => setAgregandoMaritimo(d.id)}
+                                    style={{ background: '#022847', color: '#fff', border: 'none', padding: '3px 10px', borderRadius: '6px', fontSize: '10px', cursor: 'pointer' }}>
+                                    + Agregar
+                                  </button>
                                 )}
                               </div>
-                            </div>
+                            
+                              {agregandoMaritimo === d.id && (
+                                <div style={{ marginBottom: '10px' }}>
+                                  <select style={inp} onChange={async e => {
+                                    if (!e.target.value) return
+                                    await supabaseCL.from('despacho_transportistas').insert({
+                                      despacho_id: d.id,
+                                      transportista_id: e.target.value,
+                                      tipo: 'maritimo'
+                                    })
+                                    setAgregandoMaritimo(null)
+                                    cargarDespachos()
+                                  }}>
+                                    <option value="">Seleccionar transportista...</option>
+                                    {transportistas
+                                      .filter(t => !(maritimoPorDespacho[d.id] || []).find(m => m.transportista_id === t.id))
+                                      .map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
+                                  </select>
+                                  <button onClick={() => setAgregandoMaritimo(null)}
+                                    style={{ marginTop: '6px', background: 'none', border: 'none', color: '#6b7280', fontSize: '11px', cursor: 'pointer' }}>Cancelar</button>
+                                </div>
+                              )}
 
+                              {(maritimoPorDespacho[d.id] || []).length === 0 && agregandoMaritimo !== d.id
+                                ? <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin transportistas marítimos</div>
+                                : (maritimoPorDespacho[d.id] || []).map((tm, i) => (
+                                  <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', padding: '8px', background: '#f0f4f8', borderRadius: '6px' }}>
+                                    <div>
+                                      <div style={{ fontSize: '12px', fontWeight: '500' }}>{tm.transportistas?.chofer_nombre}</div>
+                                      <div style={{ fontSize: '11px', color: '#6b7280' }}>{tm.transportistas?.placa} · {tm.transportistas?.chofer_celular}</div>
+                                    </div>
+                                    {!soloLectura && (
+                                      <button onClick={async () => {
+                                        await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id)
+                                        cargarDespachos()
+                                      }}
+                                        style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                                    )}
+                                  </div>
+                                ))
+                              }
+                            
+                              {d.observacion && (
+                                <div style={{ marginTop: '8px' }}>
+                                  <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Observación</div>
+                                  <div style={{ fontSize: '12px', color: '#374151' }}>{d.observacion}</div>
+                                </div>
+                              )}
+                            </div>
+                            </div>
                             {!soloLectura && (
                               <button onClick={() => abrirEdicionDespacho(d)}
                                 style={{ background: 'none', border: '1px solid #d1d5db', color: '#374151', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginBottom: '16px' }}>
