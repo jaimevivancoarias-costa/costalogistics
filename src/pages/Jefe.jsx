@@ -78,35 +78,40 @@ export default function Jefe() {
   }
 
   async function aprobarLiquidacion(liqId) {
+    // Aprobar la liquidacion
     await supabaseCL.from('liquidacion_guias').update({
       aprobada: true,
       aprobada_por: perfil?.id,
       aprobada_at: new Date().toISOString(),
     }).eq('id', liqId)
   
-    // Verificar si todas las liquidaciones del despacho están aprobadas
-    const liq = notificaciones.find(n => n.liq_id === liqId)
-    if (liq) {
-      const { data: pendientes } = await supabaseCL
-        .from('liquidacion_guias')
+    // Buscar el despacho_id desde notificaciones
+    const notif = notificaciones.find(n => n.liq_id === liqId)
+    if (notif?.despacho_id) {
+      // Buscar todas las guias del despacho
+      const { data: guiasDespacho } = await supabaseCL
+        .from('guias')
         .select('id')
-        .eq('aprobada', false)
-        .in('guia_id', await supabaseCL
-          .from('guias')
-          .select('id')
-          .eq('despacho_id', liq.despacho_id)
-          .then(r => r.data?.map(g => g.id) || [])
-        )
+        .eq('despacho_id', notif.despacho_id)
   
-      if (!pendientes?.length) {
-        await supabaseCL.from('despachos')
-          .update({ estado: 'finalizado' })
-          .eq('id', liq.despacho_id)
+      if (guiasDespacho?.length) {
+        // Verificar si quedan liquidaciones sin aprobar
+        const { data: pendientes } = await supabaseCL
+          .from('liquidacion_guias')
+          .select('id')
+          .in('guia_id', guiasDespacho.map(g => g.id))
+          .eq('aprobada', false)
+  
+        if (!pendientes?.length) {
+          await supabaseCL.from('despachos')
+            .update({ estado: 'finalizado' })
+            .eq('id', notif.despacho_id)
+        }
       }
     }
   
-    cargarNotificaciones(aguajeActivo.id)
-    cargarDatos()
+    await cargarNotificaciones(aguajeActivo.id)
+    await cargarDatos()
   }
 
   async function cargarLiquidaciones(aguajeId) {
