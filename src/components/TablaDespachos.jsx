@@ -52,6 +52,16 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     })
   }, [guias])
 
+    useEffect(() => {
+    if (binsTotal > 0) {
+      setMateriales(m => ({
+        ...m,
+        sacos_hielo: binsTotal * multiplicador,
+        sellos_cable: m.sellos_plastico > 0 ? 0 : binsTotal * 4,
+      }))
+    }
+  }, [binsTotal])
+
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
 
   function setGuia(i, f, v) {
@@ -91,15 +101,15 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         ...materiales,
         bins_total: binsTotal,
       }).select().single()
-
-      transportistaExistente = dt
-    }
+      
+      const dtId = dt?.id
 
     // Insertar guías
+    const idParaGuias = transportistaExistente?.id || dtId
     await supabaseCL.from('guias').insert(
       guias.map(g => ({
         despacho_id: despacho.id,
-        despacho_transportista_id: transportistaExistente.id,
+        despacho_transportista_id: idParaGuias,
         transportista_id: transportistaId,
         cliente_id: despacho.cliente_id,
         finca_id: g.finca_id || despacho.finca_id || null,
@@ -331,7 +341,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas, liq
   return (
     <div style={{ background: '#fefce8', border: '0.5px solid #fde047', borderRadius: '10px', padding: '16px', marginBottom: '12px' }}>
       <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-        Momento 3 — Liquidación transportistas
+        Liquidación transportistas
       </div>
 
       {rows.map((r, i) => {
@@ -799,7 +809,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                         <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                             <div style={{ fontSize: '12px', fontWeight: '600', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                              Transportistas — Momento 2 ({dts.length})
+                              Transportistas terrestres ({dts.length})
                             </div>
                             {!soloLectura && mostrandoFormTransp !== d.id && (
                               <button onClick={() => { setMostrandoFormTransp(d.id); setEditandoTransp(null) }}
