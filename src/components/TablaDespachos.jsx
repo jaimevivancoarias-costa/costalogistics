@@ -16,6 +16,65 @@ function EditSeccion({ titulo, color, children }) {
   )
 }
 
+function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, onGuardado, onCancelar }) {
+  const [form, setForm] = useState({ gabarra_id: '', lbs_programadas: '', observacion: '' })
+  const [loading, setLoading] = useState(false)
+
+  async function guardar() {
+    if (!form.gabarra_id) { alert('Selecciona la gabarra'); return }
+    setLoading(true)
+    await supabaseCL.from('despacho_transportistas').insert({
+      despacho_id: despachoId,
+      gabarra_id: form.gabarra_id,
+      tipo: 'maritimo',
+      lbs_programadas: parseFloat(form.lbs_programadas) || 0,
+      observacion: form.observacion || null,
+    })
+    setLoading(false)
+    onGuardado()
+  }
+
+  const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }
+  const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
+
+  return (
+    <div style={{ background: '#f0f4f8', borderRadius: '8px', padding: '12px', marginBottom: '10px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+        <div>
+          <label style={lbl}>Gabarra / bote *</label>
+          <select style={inp} value={form.gabarra_id} onChange={e => setForm(f => ({ ...f, gabarra_id: e.target.value }))}>
+            <option value="">Seleccionar...</option>
+            {gabarras
+              .filter(g => !maritimosExistentes.find(m => m.gabarra_id === g.id))
+              .map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
+          </select>
+        </div>
+        <div>
+          <label style={lbl}>Lbs programadas</label>
+          <input type="number" inputMode="numeric" style={inp} value={form.lbs_programadas}
+            onChange={e => setForm(f => ({ ...f, lbs_programadas: e.target.value }))} placeholder="0" />
+        </div>
+      </div>
+      <div style={{ marginBottom: '10px' }}>
+        <label style={lbl}>Observación</label>
+        <input type="text" style={inp} value={form.observacion}
+          onChange={e => setForm(f => ({ ...f, observacion: e.target.value }))}
+          placeholder="ej. Esto pesca en la madrugada del lunes" />
+      </div>
+      <div style={{ display: 'flex', gap: '6px' }}>
+        <button onClick={guardar} disabled={loading}
+          style={{ background: loading ? '#93c5fd' : '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+          {loading ? 'Guardando...' : 'Agregar gabarra'}
+        </button>
+        <button onClick={onCancelar}
+          style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function FormTransportista({ despacho, transportistaExistente = null, transportistas, fincas, onGuardado, onCancelar }) {
   const multiplicador = new Date().getMonth() + 1 >= 2 && new Date().getMonth() + 1 <= 5 ? 24 : 22
   const [transportistaId, setTransportistaId] = useState(transportistaExistente?.transportista_id || '')
@@ -435,7 +494,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
       const ids = data.map(d => d.id)
       const { data: dts } = await supabaseCL
         .from('despacho_transportistas')
-        .select(`*, transportistas(placa, chofer_nombre, chofer_cedula, chofer_celular)`)
+        .select(`*, transportistas(placa, chofer_nombre, chofer_cedula, chofer_celular), gabarras(nombre)`)
         .in('despacho_id', ids)
         .order('created_at')
 
@@ -684,33 +743,22 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                   )}
                                 </div>
                                 {agregandoMaritimo === d.id && (
-                                  <div style={{ marginBottom: '10px' }}>
-                                    <select style={inp} onChange={async e => {
-                                      if (!e.target.value) return
-                                      await supabaseCL.from('despacho_transportistas').insert({
-                                        despacho_id: d.id,
-                                        transportista_id: e.target.value,
-                                        tipo: 'maritimo'
-                                      })
-                                      setAgregandoMaritimo(null)
-                                      cargarDespachos()
-                                    }}>
-                                      <option value="">Seleccionar...</option>
-                                      {transportistas
-                                        .filter(t => !(maritimoPorDespacho[d.id] || []).find(m => m.transportista_id === t.id))
-                                        .map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
-                                    </select>
-                                    <button onClick={() => setAgregandoMaritimo(null)}
-                                      style={{ marginTop: '6px', background: 'none', border: 'none', color: '#6b7280', fontSize: '11px', cursor: 'pointer' }}>Cancelar</button>
-                                  </div>
+                                  <FormMaritimoInline
+                                    despachoId={d.id}
+                                    gabarras={gabarras}
+                                    maritimosExistentes={maritimoPorDespacho[d.id] || []}
+                                    onGuardado={() => { setAgregandoMaritimo(null); cargarDespachos() }}
+                                    onCancelar={() => setAgregandoMaritimo(null)}
+                                  />
                                 )}
                                 {(maritimoPorDespacho[d.id] || []).length === 0 && agregandoMaritimo !== d.id
                                   ? <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin transportistas marítimos</div>
                                   : (maritimoPorDespacho[d.id] || []).map((tm, i) => (
                                     <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', padding: '8px', background: '#f0f4f8', borderRadius: '6px' }}>
                                       <div>
-                                        <div style={{ fontSize: '12px', fontWeight: '500' }}>{tm.transportistas?.chofer_nombre}</div>
-                                        <div style={{ fontSize: '11px', color: '#6b7280' }}>{tm.transportistas?.placa} · {tm.transportistas?.chofer_celular}</div>
+                                        <div style={{ fontSize: '12px', fontWeight: '500' }}>{tm.gabarras?.nombre || tm.transportistas?.chofer_nombre}</div>
+                                        {tm.lbs_programadas > 0 && <div style={{ fontSize: '11px', color: '#374151' }}>{tm.lbs_programadas?.toLocaleString()} lbs</div>}
+                                        {tm.observacion && <div style={{ fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {tm.observacion}</div>}
                                       </div>
                                       {!soloLectura && (
                                         <button onClick={async () => {
