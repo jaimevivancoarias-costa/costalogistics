@@ -39,20 +39,36 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     sacos_hielo_devueltos: transportistaExistente?.sacos_hielo_devueltos || 0,
     observacion: transportistaExistente?.observacion || '',
   })
-  const [guias, setGuias] = useState(transportistaExistente?.guias || [{ numero_guia: '', finca_id: '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }])
+  const [guias, setGuias] = useState(
+    transportistaExistente?.guias?.length > 0
+      ? transportistaExistente.guias.map(g => ({
+          numero_guia: g.numero_guia || '',
+          finca_id: g.finca_id || '',
+          piscina_id: g.piscina_id || '',
+          lbs_programadas: g.lbs_programadas || '',
+          lbs_recibidas: g.lbs_recibidas ?? '',
+          bins: g.bins || '',
+        }))
+      : [{ numero_guia: '', finca_id: '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }]
+  )
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
   const [loading, setLoading] = useState(false)
 
+  const binsTotal = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+
   useEffect(() => {
-    guias.forEach((g, i) => {
+    guias.forEach(g => {
       if (g.finca_id && !piscinasPorFinca[g.finca_id]) {
         supabaseCL.from('piscinas').select('id, numero').eq('finca_id', g.finca_id).eq('activa', true)
-          .then(({ data }) => setPiscinasPorFinca(p => ({ ...p, [g.finca_id]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
+          .then(({ data }) => setPiscinasPorFinca(p => ({
+            ...p,
+            [g.finca_id]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero))
+          })))
       }
     })
   }, [guias])
 
-    useEffect(() => {
+  useEffect(() => {
     if (binsTotal > 0) {
       setMateriales(m => ({
         ...m,
@@ -63,37 +79,24 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   }, [binsTotal])
 
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
-
-  function setGuia(i, f, v) {
-    setGuias(prev => prev.map((g, idx) => idx === i ? { ...g, [f]: v } : g))
-  }
-
-  function agregarGuia() {
-    setGuias(prev => [...prev, { numero_guia: '', finca_id: '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }])
-  }
-
-  function quitarGuia(i) {
-    setGuias(prev => prev.filter((_, idx) => idx !== i))
-  }
-
-  const binsTotal = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+  function setGuia(i, f, v) { setGuias(prev => prev.map((g, idx) => idx === i ? { ...g, [f]: v } : g)) }
+  function agregarGuia() { setGuias(prev => [...prev, { numero_guia: '', finca_id: '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }]) }
+  function quitarGuia(i) { setGuias(prev => prev.filter((_, idx) => idx !== i)) }
 
   async function guardar() {
-    if (!transportistaId) { alert('Selecciona el transportista'); return }
+    if (!transportistaId && !transportistaExistente) { alert('Selecciona el transportista'); return }
     if (guias.some(g => !g.numero_guia)) { alert('Todas las guías deben tener número'); return }
     setLoading(true)
 
+    let dtId = transportistaExistente?.id
+
     if (transportistaExistente?.id) {
-      // Actualizar transportista existente
       await supabaseCL.from('despacho_transportistas').update({
         ...materiales,
         bins_total: binsTotal,
       }).eq('id', transportistaExistente.id)
-
-      // Borrar guías existentes y recrear
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
     } else {
-      // Crear nuevo registro de transportista
       const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({
         despacho_id: despacho.id,
         transportista_id: transportistaId,
@@ -101,30 +104,27 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         ...materiales,
         bins_total: binsTotal,
       }).select().single()
-      
-      const dtId = dt?.id
-           }
+      dtId = dt?.id
+    }
 
-    // Insertar guías
-    const idParaGuias = transportistaExistente?.id || dtId
     await supabaseCL.from('guias').insert(
       guias.map(g => ({
         despacho_id: despacho.id,
-        despacho_transportista_id: idParaGuias,
-        transportista_id: transportistaId,
+        despacho_transportista_id: dtId,
+        transportista_id: transportistaExistente?.transportista_id || transportistaId,
         cliente_id: despacho.cliente_id,
         finca_id: g.finca_id || despacho.finca_id || null,
         piscina_id: g.piscina_id || null,
         numero_guia: g.numero_guia,
-        lbs_programadas: parseFloat(g.lbs_programadas) || 0,
-        lbs_recibidas: g.lbs_recibidas !== '' ? parseFloat(g.lbs_recibidas) : null,
+        lbs_programadas: parseFloat(g.lbs_programadas) || despacho.lbs_programadas || 0,
+        lbs_recibidas: g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined ? parseFloat(g.lbs_recibidas) : null,
         bins: parseInt(g.bins) || 0,
-        estado: g.lbs_recibidas !== '' ? 'recibido' : 'pendiente',
+        estado: g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined ? 'recibido' : 'pendiente',
       }))
     )
 
-    // Actualizar estado despacho
-    await supabaseCL.from('despachos').update({ estado: 'despachado' }).eq('id', despacho.id).eq('estado', 'planificado')
+    await supabaseCL.from('despachos').update({ estado: 'despachado' })
+      .eq('id', despacho.id).eq('estado', 'planificado')
 
     setLoading(false)
     onGuardado()
@@ -140,15 +140,13 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   return (
     <div style={{ background: '#f0f9ff', border: '0.5px solid #bae6fd', borderRadius: '10px', padding: '16px', marginBottom: '12px' }}>
       <div style={{ fontSize: '12px', fontWeight: '600', color: '#0369a1', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-        {transportistaExistente ? 'Editar transportista' : 'Nuevo transportista — Momento 2'}
+        {transportistaExistente ? 'Editar transportista' : 'Agregar transportista terrestre'}
       </div>
 
-      {/* Info auto-llenada */}
       <div style={{ background: '#e0f2fe', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', fontSize: '12px', color: '#0369a1' }}>
         Cliente destino: <strong>{despacho.clientes?.nombre}</strong>
       </div>
 
-      {/* Transportista */}
       {!transportistaExistente && (
         <div style={{ marginBottom: '14px' }}>
           <label style={lblV}>Transportista *</label>
@@ -156,6 +154,13 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
             <option value="">Seleccionar...</option>
             {transportistas.map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
           </select>
+        </div>
+      )}
+
+      {transportistaExistente && (
+        <div style={{ marginBottom: '14px', padding: '8px 12px', background: '#f0f4f8', borderRadius: '8px' }}>
+          <span style={{ fontWeight: '600' }}>{transportistaExistente.transportistas?.chofer_nombre}</span>
+          <span style={{ marginLeft: '8px', color: '#6b7280', fontFamily: 'monospace' }}>{transportistaExistente.transportistas?.placa}</span>
         </div>
       )}
 
@@ -181,22 +186,10 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
               )}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr 1fr', gap: '10px' }}>
-              <div>
-                <label style={lblV}>No. Guía *</label>
-                <input style={inpG} value={g.numero_guia} onChange={e => setGuia(i, 'numero_guia', e.target.value)} placeholder="ej. 3022" />
-              </div>
-              <div>
-                <label style={lblV}>Lbs recibidas</label>
-                <input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => setGuia(i, 'lbs_recibidas', e.target.value)} placeholder="0" />
-              </div>
-              <div>
-                <label style={lblV}>Bins</label>
-                <input type="number" inputMode="numeric" style={inpG} value={g.bins} onChange={e => setGuia(i, 'bins', e.target.value)} placeholder="0" />
-              </div>
-              <div>
-                <label style={lbl}>Lbs programadas</label>
-                <input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setGuia(i, 'lbs_programadas', e.target.value)} placeholder="0" />
-              </div>
+              <div><label style={lblV}>No. Guía *</label><input style={inpG} value={g.numero_guia} onChange={e => setGuia(i, 'numero_guia', e.target.value)} placeholder="ej. 3022" /></div>
+              <div><label style={lblV}>Lbs recibidas</label><input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => setGuia(i, 'lbs_recibidas', e.target.value)} placeholder="0" /></div>
+              <div><label style={lblV}>Bins</label><input type="number" inputMode="numeric" style={inpG} value={g.bins} onChange={e => setGuia(i, 'bins', e.target.value)} placeholder="0" /></div>
+              <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setGuia(i, 'lbs_programadas', e.target.value)} placeholder="0" /></div>
               <div>
                 <label style={lbl}>Finca origen</label>
                 <select style={inp} value={g.finca_id} onChange={e => setGuia(i, 'finca_id', e.target.value)}>
@@ -221,16 +214,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase' }}>Materiales usados</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
           <div><label style={lblG}>Sacos hielo (×{multiplicador})</label><input type="number" inputMode="numeric" style={inp} value={materiales.sacos_hielo} onChange={e => setMat('sacos_hielo', e.target.value)} /></div>
-          <div>
-            <label style={lblG}>Sellos cable</label>
-            <input type="number" inputMode="numeric" style={inp} value={materiales.sellos_cable}
-              onChange={e => { setMat('sellos_cable', e.target.value); if (parseInt(e.target.value) > 0) setMat('sellos_plastico', 0) }} />
-          </div>
-          <div>
-            <label style={lblG}>Sellos plástico</label>
-            <input type="number" inputMode="numeric" style={inp} value={materiales.sellos_plastico}
-              onChange={e => { setMat('sellos_plastico', e.target.value); if (parseInt(e.target.value) > 0) setMat('sellos_cable', 0) }} />
-          </div>
+          <div><label style={lblG}>Sellos cable</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_cable} onChange={e => { setMat('sellos_cable', e.target.value); if (parseInt(e.target.value) > 0) setMat('sellos_plastico', 0) }} /></div>
+          <div><label style={lblG}>Sellos plástico</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_plastico} onChange={e => { setMat('sellos_plastico', e.target.value); if (parseInt(e.target.value) > 0) setMat('sellos_cable', 0) }} /></div>
           <div><label style={lblG}>Sellos botella</label><input type="number" inputMode="numeric" style={inp} value={materiales.sello_botella} onChange={e => setMat('sello_botella', e.target.value)} /></div>
           <div><label style={lblG}>Fajas</label><input type="number" inputMode="numeric" style={inp} value={materiales.fajas} onChange={e => setMat('fajas', e.target.value)} /></div>
           <div><label style={lblG}>Kavetas caladas</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_caladas} onChange={e => setMat('kavetas_caladas', e.target.value)} /></div>
@@ -240,7 +225,6 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         </div>
       </div>
 
-      {/* Devoluciones */}
       <EditSeccion titulo="Devoluciones" color="#dc2626">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
           <div><label style={lblR}>Bins devueltos</label><input type="number" inputMode="numeric" style={inp} value={materiales.bins_devueltos} onChange={e => setMat('bins_devueltos', e.target.value)} /></div>
@@ -274,9 +258,9 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   )
 }
 
-function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas, liq = null, onGuardado, onCancelar }) {
+function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado, onCancelar }) {
   const [rows, setRows] = useState(
-    liq ? [liq] : transportistasDespacho.map(dt => ({
+    transportistasDespacho.map(dt => ({
       transportista_id: dt.transportista_id,
       transportista_nombre: dt.transportistas?.chofer_nombre,
       transportista_placa: dt.transportistas?.placa,
@@ -440,7 +424,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
 
     if (data?.length) {
       const ids = data.map(d => d.id)
-
       const { data: dts } = await supabaseCL
         .from('despacho_transportistas')
         .select(`*, transportistas(placa, chofer_nombre, chofer_cedula, chofer_celular)`)
@@ -449,7 +432,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
 
       const maritimosMap = {}
       const terrestresMap = {}
-      
       for (const dt of dts || []) {
         if (dt.tipo === 'maritimo') {
           if (!maritimosMap[dt.despacho_id]) maritimosMap[dt.despacho_id] = []
@@ -638,7 +620,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                     <td colSpan={11} style={{ padding: '0', background: '#f8faff', borderBottom: '0.5px solid #e5e7eb' }}>
                       <div style={{ padding: '16px 20px' }}>
 
-                        {/* Cards planificacion */}
                         {!enEdicion ? (
                           <>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px' }}>
@@ -683,66 +664,64 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                 </div>
                               </div>
 
-                             <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
-                              <div style={{ fontSize: '10px', fontWeight: '600', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                <span>Transportistas marítimos</span>
-                                {!soloLectura && (
-                                  <button onClick={() => setAgregandoMaritimo(d.id)}
-                                    style={{ background: '#022847', color: '#fff', border: 'none', padding: '3px 10px', borderRadius: '6px', fontSize: '10px', cursor: 'pointer' }}>
-                                    + Agregar
-                                  </button>
+                              <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                                <div style={{ fontSize: '10px', fontWeight: '600', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                  <span>Transportistas marítimos</span>
+                                  {!soloLectura && (
+                                    <button onClick={e => { e.stopPropagation(); setAgregandoMaritimo(d.id) }}
+                                      style={{ background: '#022847', color: '#fff', border: 'none', padding: '3px 10px', borderRadius: '6px', fontSize: '10px', cursor: 'pointer' }}>
+                                      + Agregar
+                                    </button>
+                                  )}
+                                </div>
+                                {agregandoMaritimo === d.id && (
+                                  <div style={{ marginBottom: '10px' }}>
+                                    <select style={inp} onChange={async e => {
+                                      if (!e.target.value) return
+                                      await supabaseCL.from('despacho_transportistas').insert({
+                                        despacho_id: d.id,
+                                        transportista_id: e.target.value,
+                                        tipo: 'maritimo'
+                                      })
+                                      setAgregandoMaritimo(null)
+                                      cargarDespachos()
+                                    }}>
+                                      <option value="">Seleccionar...</option>
+                                      {transportistas
+                                        .filter(t => !(maritimoPorDespacho[d.id] || []).find(m => m.transportista_id === t.id))
+                                        .map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
+                                    </select>
+                                    <button onClick={() => setAgregandoMaritimo(null)}
+                                      style={{ marginTop: '6px', background: 'none', border: 'none', color: '#6b7280', fontSize: '11px', cursor: 'pointer' }}>Cancelar</button>
+                                  </div>
+                                )}
+                                {(maritimoPorDespacho[d.id] || []).length === 0 && agregandoMaritimo !== d.id
+                                  ? <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin transportistas marítimos</div>
+                                  : (maritimoPorDespacho[d.id] || []).map((tm, i) => (
+                                    <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', padding: '8px', background: '#f0f4f8', borderRadius: '6px' }}>
+                                      <div>
+                                        <div style={{ fontSize: '12px', fontWeight: '500' }}>{tm.transportistas?.chofer_nombre}</div>
+                                        <div style={{ fontSize: '11px', color: '#6b7280' }}>{tm.transportistas?.placa} · {tm.transportistas?.chofer_celular}</div>
+                                      </div>
+                                      {!soloLectura && (
+                                        <button onClick={async () => {
+                                          await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id)
+                                          cargarDespachos()
+                                        }}
+                                          style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                                      )}
+                                    </div>
+                                  ))
+                                }
+                                {d.observacion && (
+                                  <div style={{ marginTop: '8px' }}>
+                                    <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Observación</div>
+                                    <div style={{ fontSize: '12px', color: '#374151' }}>{d.observacion}</div>
+                                  </div>
                                 )}
                               </div>
-                            
-                              {agregandoMaritimo === d.id && (
-                                <div style={{ marginBottom: '10px' }}>
-                                  <select style={inp} onChange={async e => {
-                                    if (!e.target.value) return
-                                    await supabaseCL.from('despacho_transportistas').insert({
-                                      despacho_id: d.id,
-                                      transportista_id: e.target.value,
-                                      tipo: 'maritimo'
-                                    })
-                                    setAgregandoMaritimo(null)
-                                    cargarDespachos()
-                                  }}>
-                                    <option value="">Seleccionar transportista...</option>
-                                    {transportistas
-                                      .filter(t => !(maritimoPorDespacho[d.id] || []).find(m => m.transportista_id === t.id))
-                                      .map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
-                                  </select>
-                                  <button onClick={() => setAgregandoMaritimo(null)}
-                                    style={{ marginTop: '6px', background: 'none', border: 'none', color: '#6b7280', fontSize: '11px', cursor: 'pointer' }}>Cancelar</button>
-                                </div>
-                              )}
+                            </div>
 
-                              {(maritimoPorDespacho[d.id] || []).length === 0 && agregandoMaritimo !== d.id
-                                ? <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin transportistas marítimos</div>
-                                : (maritimoPorDespacho[d.id] || []).map((tm, i) => (
-                                  <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', padding: '8px', background: '#f0f4f8', borderRadius: '6px' }}>
-                                    <div>
-                                      <div style={{ fontSize: '12px', fontWeight: '500' }}>{tm.transportistas?.chofer_nombre}</div>
-                                      <div style={{ fontSize: '11px', color: '#6b7280' }}>{tm.transportistas?.placa} · {tm.transportistas?.chofer_celular}</div>
-                                    </div>
-                                    {!soloLectura && (
-                                      <button onClick={async () => {
-                                        await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id)
-                                        cargarDespachos()
-                                      }}
-                                        style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
-                                    )}
-                                  </div>
-                                ))
-                              }
-                            
-                              {d.observacion && (
-                                <div style={{ marginTop: '8px' }}>
-                                  <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Observación</div>
-                                  <div style={{ fontSize: '12px', color: '#374151' }}>{d.observacion}</div>
-                                </div>
-                              )}
-                            </div>
-                            </div>
                             {!soloLectura && (
                               <button onClick={() => abrirEdicionDespacho(d)}
                                 style={{ background: 'none', border: '1px solid #d1d5db', color: '#374151', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginBottom: '16px' }}>
@@ -806,7 +785,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                           </div>
                         )}
 
-                        {/* Transportistas Momento 2 */}
+                        {/* Transportistas terrestres */}
                         <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                             <div style={{ fontSize: '12px', fontWeight: '600', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -832,7 +811,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
 
                           {dts.length === 0 && mostrandoFormTransp !== d.id && (
                             <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic', marginBottom: '12px' }}>
-                              Sin transportistas — agregar cuando salgan los camiones
+                              Sin transportistas terrestres registrados
                             </div>
                           )}
 
@@ -862,8 +841,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                         style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
                                     )}
                                   </div>
-
-                                  {/* Guias de este transportista */}
                                   <div style={{ marginBottom: '10px' }}>
                                     {dt.guias?.map((g, gi) => (
                                       <div key={gi} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 10px', background: '#f8faff', borderRadius: '6px', marginBottom: '4px', fontSize: '12px' }}>
@@ -877,8 +854,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                       </div>
                                     ))}
                                   </div>
-
-                                  {/* Materiales resumen */}
                                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', fontSize: '11px' }}>
                                     {[
                                       { label: 'Sacos hielo', value: dt.sacos_hielo ?? 0 },
@@ -899,12 +874,12 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                           ))}
                         </div>
 
-                        {/* Liquidacion Momento 3 */}
+                        {/* Liquidacion */}
                         {dts.length > 0 && (
                           <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px', marginTop: '16px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                               <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                Liquidación — Momento 3
+                                Liquidación transportistas
                                 {todasAprobadas && <span style={{ marginLeft: '8px', background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span>}
                               </div>
                               {!soloLectura && !mostrandoLiq && !todasAprobadas && (
@@ -919,8 +894,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                               <FormLiquidacionDespacho
                                 despacho={d}
                                 transportistasDespacho={dts}
-                                fincas={fincas}
-                                liq={liqs.length > 0 ? liqs : null}
                                 onGuardado={() => { setMostrandoLiq(null); cargarDespachos() }}
                                 onCancelar={() => setMostrandoLiq(null)}
                               />
