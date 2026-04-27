@@ -94,10 +94,6 @@ export default function Jefe() {
     await cargarNotificaciones(aguajeActivo.id)
     await cargarDatos()
   }
-  
-    await cargarNotificaciones(aguajeActivo.id)
-    await cargarDatos()
-  }
 
   async function cargarLiquidaciones(aguajeId) {
     const { data: despachos } = await supabaseCL
