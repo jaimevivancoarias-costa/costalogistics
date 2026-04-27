@@ -44,31 +44,23 @@ export default function Jefe() {
       .from('despachos')
       .select('id, clientes(nombre), fecha')
       .eq('aguaje_id', aguajeId)
-
+  
     if (!despachos?.length) { setNotificaciones([]); return }
-
-    const { data: guias } = await supabaseCL
-      .from('guias')
-      .select('id, numero_guia, despacho_id')
-      .in('despacho_id', despachos.map(d => d.id))
-
-    if (!guias?.length) { setNotificaciones([]); return }
-
+  
     const { data: liqs } = await supabaseCL
-      .from('liquidacion_guias')
-      .select('id, guia_id, total_pagar, aprobada')
-      .in('guia_id', guias.map(g => g.id))
+      .from('liquidacion_despacho')
+      .select('id, despacho_id, total_pagar, aprobada, transportistas(chofer_nombre, placa)')
+      .in('despacho_id', despachos.map(d => d.id))
       .eq('aprobada', false)
-
+  
     if (!liqs?.length) { setNotificaciones([]); return }
-
+  
     const notifs = liqs.map(l => {
-      const guia = guias.find(g => g.id === l.guia_id)
-      const despacho = despachos.find(d => d.id === guia?.despacho_id)
+      const despacho = despachos.find(d => d.id === l.despacho_id)
       return {
         liq_id: l.id,
-        despacho_id: guia?.despacho_id,
-        guia_numero: guia?.numero_guia,
+        despacho_id: l.despacho_id,
+        transportista: `${l.transportistas?.chofer_nombre} — ${l.transportistas?.placa}`,
         cliente: despacho?.clientes?.nombre,
         fecha: despacho?.fecha,
         total_pagar: l.total_pagar,
@@ -268,7 +260,7 @@ export default function Jefe() {
                   notificaciones.map((n, i) => (
                     <div key={i} style={{ padding: '12px 16px', borderBottom: '0.5px solid #f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <div>
-                        <div style={{ fontSize: '13px', fontWeight: '500', color: '#111827' }}>Guía #{n.guia_numero}</div>
+                        <div style={{ fontSize: '13px', fontWeight: '500', color: '#111827' }}>{n.transportista}</div>
                         <div style={{ fontSize: '11px', color: '#6b7280' }}>{n.cliente} · {n.fecha}</div>
                         <div style={{ fontSize: '12px', color: '#15803d', fontWeight: '500' }}>${(n.total_pagar || 0).toFixed(2)}</div>
                       </div>
