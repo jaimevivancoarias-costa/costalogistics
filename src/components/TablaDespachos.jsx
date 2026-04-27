@@ -107,8 +107,17 @@ function FormGuia({ despacho, onGuardado, onCancelar, transportistas, fincas, gu
       await supabaseCL.from('guias').update(payload).eq('id', guia.id)
     } else {
       await supabaseCL.from('guias').insert(payload)
-      // Actualizar estado despacho a despachado
-      await supabaseCL.from('despachos').update({ estado: 'despachado' }).eq('id', despacho.id)
+    }
+    // Siempre actualizar estado si tiene guías
+    const { data: guiasExistentes } = await supabaseCL
+      .from('guias')
+      .select('id')
+      .eq('despacho_id', despacho.id)
+    if (guiasExistentes?.length > 0) {
+      await supabaseCL.from('despachos')
+        .update({ estado: 'despachado' })
+        .eq('id', despacho.id)
+        .eq('estado', 'planificado')
     }
     setLoading(false)
     onGuardado()
