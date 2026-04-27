@@ -2,9 +2,11 @@ import { useState, useEffect } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import TablaDespachos from '../components/TablaDespachos'
+import { useNavigate } from 'react-router-dom'
 
 export default function Jefe() {
   const { perfil, signOut } = useAuth()
+  const navigate = useNavigate()
   const [aguajeActivo, setAguajeActivo] = useState(null)
   const [liquidaciones, setLiquidaciones] = useState([])
   const [tarifas, setTarifas] = useState([])
@@ -173,7 +175,7 @@ export default function Jefe() {
         {vista === 'despachos' && aguajeActivo && (
           <>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
-              <button onClick={() => { window.location.href = `${window.location.origin}/nuevo-despacho?aguaje=${aguajeActivo.id}` }}
+              <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeActivo.id}`)}
                 style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
                 + Nuevo despacho
               </button>
