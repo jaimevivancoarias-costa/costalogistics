@@ -21,6 +21,8 @@ export default function NuevoDespacho() {
 
   // Transportistas maritimos seleccionados
   const [transportistasSeleccionados, setTransportistasSeleccionados] = useState([])
+  const [agregandoBote, setAgregandoBote] = useState(false)
+  const [boteForm, setBoteForm] = useState({ gabarra_id: '', lbs_programadas: '', observacion: '' })
 
   const [form, setForm] = useState({
     programa_id: '',
@@ -125,14 +127,22 @@ export default function NuevoDespacho() {
     setForm(f => ({ ...f, [field]: value }))
   }
 
-  function agregarTransportista(id) {
-    if (!id || transportistasSeleccionados.find(t => t.id === id)) return
-    const t = transportistas.find(x => x.id === id)
-    if (t) setTransportistasSeleccionados(prev => [...prev, t])
+  function agregarBote() {
+    if (!boteForm.gabarra_id) { alert('Selecciona una gabarra'); return }
+    const g = gabarras.find(x => x.id === boteForm.gabarra_id)
+    if (!g) return
+    setTransportistasSeleccionados(prev => [...prev, {
+      gabarra_id: boteForm.gabarra_id,
+      nombre: g.nombre,
+      lbs_programadas: parseFloat(boteForm.lbs_programadas) || 0,
+      observacion: boteForm.observacion || '',
+    }])
+    setBoteForm({ gabarra_id: '', lbs_programadas: '', observacion: '' })
+    setAgregandoBote(false)
   }
-
-  function quitarTransportista(id) {
-    setTransportistasSeleccionados(prev => prev.filter(t => t.id !== id))
+  
+  function quitarTransportista(i) {
+    setTransportistasSeleccionados(prev => prev.filter((_, idx) => idx !== i))
   }
 
   async function guardar() {
@@ -317,33 +327,59 @@ export default function NuevoDespacho() {
           {/* Transportistas maritimos */}
           <div style={{ margin: '0 16px 16px', background: '#f0f4f8', borderRadius: '8px', padding: '12px 14px' }}>
             <div style={{ fontSize: '11px', fontWeight: '600', color: '#022847', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Transportistas marítimos
+              Gabarras / botes marítimos
             </div>
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-              <select style={{ ...inp, flex: 1 }}
-                onChange={e => { agregarTransportista(e.target.value); e.target.value = '' }}
-                defaultValue="">
-                <option value="">+ Agregar transportista...</option>
-                {transportistas
-                  .filter(t => !transportistasSeleccionados.find(s => s.id === t.id))
-                  .map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
-              </select>
-            </div>
-            {transportistasSeleccionados.length === 0 ? (
-              <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>No hay transportistas agregados</div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {transportistasSeleccionados.map(t => (
-                  <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#fff', borderRadius: '6px', padding: '8px 10px', border: '0.5px solid #e5e7eb' }}>
-                    <div>
-                      <div style={{ fontSize: '12px', fontWeight: '500', color: '#111827' }}>{t.chofer_nombre}</div>
-                      <div style={{ fontSize: '11px', color: '#6b7280' }}>{t.placa} {t.chofer_cedula ? `· ${t.chofer_cedula}` : ''} {t.chofer_celular ? `· ${t.chofer_celular}` : ''}</div>
-                    </div>
-                    <button onClick={() => quitarTransportista(t.id)}
-                      style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
-                  </div>
-                ))}
+          
+            {transportistasSeleccionados.map((t, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', background: '#fff', borderRadius: '6px', padding: '8px 10px', border: '0.5px solid #e5e7eb', marginBottom: '6px' }}>
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: '500', color: '#111827' }}>{t.nombre}</div>
+                  {t.lbs_programadas > 0 && <div style={{ fontSize: '11px', color: '#374151' }}>{Number(t.lbs_programadas).toLocaleString()} lbs</div>}
+                  {t.observacion && <div style={{ fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {t.observacion}</div>}
+                </div>
+                <button onClick={() => quitarTransportista(i)}
+                  style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
               </div>
+            ))}
+          
+            {agregandoBote ? (
+              <div style={{ background: '#fff', borderRadius: '8px', padding: '12px', border: '0.5px solid #e5e7eb', marginTop: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }}>Gabarra / bote *</label>
+                    <select style={inp} value={boteForm.gabarra_id} onChange={e => setBoteForm(f => ({ ...f, gabarra_id: e.target.value }))}>
+                      <option value="">Seleccionar...</option>
+                      {gabarras.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }}>Lbs programadas</label>
+                    <input type="number" inputMode="numeric" style={inp} value={boteForm.lbs_programadas}
+                      onChange={e => setBoteForm(f => ({ ...f, lbs_programadas: e.target.value }))} placeholder="0" />
+                  </div>
+                </div>
+                <div style={{ marginBottom: '10px' }}>
+                  <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }}>Observación</label>
+                  <input type="text" style={inp} value={boteForm.observacion}
+                    onChange={e => setBoteForm(f => ({ ...f, observacion: e.target.value }))}
+                    placeholder="ej. Esto pesca en la madrugada del lunes" />
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button onClick={agregarBote}
+                    style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+                    Agregar gabarra
+                  </button>
+                  <button onClick={() => setAgregandoBote(false)}
+                    style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button onClick={() => setAgregandoBote(true)}
+                style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '6px' }}>
+                + Agregar gabarra
+              </button>
             )}
           </div>
 
