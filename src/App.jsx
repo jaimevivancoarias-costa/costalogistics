@@ -33,8 +33,8 @@ export default function NuevoDespacho() {
     lbs_programadas: '',
     bins_programados: '',
     sacos_hielo: '',
-    sello_tipo: 'cable',
-    sello_cantidad: '',
+    sellos_cable: '',
+    sellos_plastico: '',
     sello_botella_cantidad: 0,
     faja_cantidad: 0,
     kavetas_caladas: 0,
@@ -61,7 +61,8 @@ export default function NuevoDespacho() {
       setForm(f => ({
         ...f,
         sacos_hielo: b * multiplicador,
-        sello_cantidad: b * 4,
+        sellos_cable: b * 4,
+        sellos_plastico: 0,
       }))
     }
   }, [form.bins_programados, form.lbs_programadas, multiplicador])
@@ -165,8 +166,8 @@ export default function NuevoDespacho() {
       lbs_programadas: parseFloat(form.lbs_programadas),
       bins_programados: bins,
       sacos_hielo: parseInt(form.sacos_hielo) || 0,
-      sello_tipo: form.sello_tipo || null,
-      sello_cantidad: parseInt(form.sello_cantidad) || 0,
+      sellos_cable: parseInt(form.sellos_cable) || 0,
+      sellos_plastico: parseInt(form.sellos_plastico) || 0,
       sello_botella_cantidad: parseInt(form.sello_botella_cantidad) || 0,
       faja_cantidad: parseInt(form.faja_cantidad) || 0,
       kavetas_caladas: parseInt(form.kavetas_caladas) || 0,
@@ -357,18 +358,15 @@ export default function NuevoDespacho() {
                 <input type="number" inputMode="numeric" style={inp} value={form.sacos_hielo} onChange={e => set('sacos_hielo', e.target.value)} placeholder="0" />
               </div>
               <div>
-                <label style={lblG}>Tipo de sello</label>
-                <select style={inp} value={form.sello_tipo} onChange={e => set('sello_tipo', e.target.value)}>
-                  <option value="cable">Cable</option>
-                  <option value="plastico">Plástico</option>
-                </select>
+                <label style={lblG}>Sellos cable (×4 bins)</label>
+                <input type="number" inputMode="numeric" style={inp} value={form.sellos_cable} onChange={e => set('sellos_cable', e.target.value)} placeholder="0" />
               </div>
               <div>
-                <label style={lblG}>Sellos cable/plástico (×4 bins)</label>
-                <input type="number" inputMode="numeric" style={inp} value={form.sello_cantidad} onChange={e => set('sello_cantidad', e.target.value)} placeholder="0" />
+                <label style={lblG}>Sellos plástico (×4 bins)</label>
+                <input type="number" inputMode="numeric" style={inp} value={form.sellos_plastico} onChange={e => set('sellos_plastico', e.target.value)} placeholder="0" />
               </div>
               <div>
-                <label style={lblG}>Sellos botella (1 por guía)</label>
+                <label style={lblG}>Sellos botella</label>
                 <input type="number" inputMode="numeric" style={inp} value={form.sello_botella_cantidad} onChange={e => set('sello_botella_cantidad', e.target.value)} placeholder="0" />
               </div>
               <div>
