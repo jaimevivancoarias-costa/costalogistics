@@ -171,7 +171,15 @@ export default function Jefe() {
         </div>
 
         {vista === 'despachos' && aguajeActivo && (
-          <TablaDespachos aguajeId={aguajeActivo.id} />
+          <>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
+              <button onClick={() => window.location.href = `/nuevo-despacho?aguaje=${aguajeActivo.id}`}
+                style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                + Nuevo despacho
+              </button>
+            </div>
+            <TablaDespachos aguajeId={aguajeActivo.id} />
+          </>
         )}
 
         {vista === 'liquidacion' && (
