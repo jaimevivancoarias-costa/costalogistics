@@ -41,12 +41,29 @@ export function AuthProvider({ children }) {
   }, [])
 
   async function cargarPerfil(userId) {
-    const { data } = await supabase
+    // Cargar datos del usuario
+    const { data: usuario } = await supabase
       .from('usuarios')
       .select('*')
       .eq('id', userId)
       .single()
-    setPerfil(data)
+
+    if (!usuario) { setLoading(false); return }
+
+    // Leer rol específico para CostaLogistics
+    const { data: unidad } = await supabase
+      .from('usuario_unidades')
+      .select('rol')
+      .eq('usuario_id', userId)
+      .eq('unidad_id', 'coastalogistics')
+      .eq('activo', true)
+      .single()
+
+    // El rol de CostaLogistics tiene prioridad sobre el rol global
+    setPerfil({
+      ...usuario,
+      rol: unidad?.rol || usuario.rol,
+    })
     setLoading(false)
   }
 
