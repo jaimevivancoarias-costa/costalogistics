@@ -67,6 +67,7 @@ export default function Jefe() {
       const despacho = despachos.find(d => d.id === guia?.despacho_id)
       return {
         liq_id: l.id,
+        despacho_id: guia?.despacho_id,
         guia_numero: guia?.numero_guia,
         cliente: despacho?.clientes?.nombre,
         fecha: despacho?.fecha,
@@ -82,7 +83,30 @@ export default function Jefe() {
       aprobada_por: perfil?.id,
       aprobada_at: new Date().toISOString(),
     }).eq('id', liqId)
+  
+    // Verificar si todas las liquidaciones del despacho están aprobadas
+    const liq = notificaciones.find(n => n.liq_id === liqId)
+    if (liq) {
+      const { data: pendientes } = await supabaseCL
+        .from('liquidacion_guias')
+        .select('id')
+        .eq('aprobada', false)
+        .in('guia_id', await supabaseCL
+          .from('guias')
+          .select('id')
+          .eq('despacho_id', liq.despacho_id)
+          .then(r => r.data?.map(g => g.id) || [])
+        )
+  
+      if (!pendientes?.length) {
+        await supabaseCL.from('despachos')
+          .update({ estado: 'finalizado' })
+          .eq('id', liq.despacho_id)
+      }
+    }
+  
     cargarNotificaciones(aguajeActivo.id)
+    cargarDatos()
   }
 
   async function cargarLiquidaciones(aguajeId) {
