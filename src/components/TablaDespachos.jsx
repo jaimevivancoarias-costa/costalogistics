@@ -114,7 +114,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       dtId = dt?.id
     }
 
-    await supabaseCL.from('guias').insert(
+    const { error: guiasError } = await supabaseCL.from('guias').insert(
       guias.map(g => ({
         despacho_id: despacho.id,
         despacho_transportista_id: dtId,
@@ -129,7 +129,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         estado: g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined ? 'recibido' : 'pendiente',
       }))
     )
-
+    if (guiasError) { alert('Error guardando guías: ' + guiasError.message); setLoading(false); return }
     await supabaseCL.from('despachos').update({ estado: 'despachado' })
       .eq('id', despacho.id).eq('estado', 'planificado')
 
