@@ -173,7 +173,7 @@ export default function Jefe() {
         {vista === 'despachos' && aguajeActivo && (
           <>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
-              <button onClick={() => window.location.href = `/nuevo-despacho?aguaje=${aguajeActivo.id}`}
+              <button onClick={() => { window.location.href = `${window.location.origin}/nuevo-despacho?aguaje=${aguajeActivo.id}` }}
                 style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
                 + Nuevo despacho
               </button>
