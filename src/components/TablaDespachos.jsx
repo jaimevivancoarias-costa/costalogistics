@@ -43,13 +43,20 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     transportistaExistente?.guias?.length > 0
       ? transportistaExistente.guias.map(g => ({
           numero_guia: g.numero_guia || '',
-          finca_id: g.finca_id || '',
-          piscina_id: g.piscina_id || '',
-          lbs_programadas: g.lbs_programadas || '',
+          finca_id: g.finca_id || despacho.finca_id || '',
+          piscina_id: g.piscina_id || despacho.piscina_id || '',
+          lbs_programadas: g.lbs_programadas || despacho.lbs_programadas || '',
           lbs_recibidas: g.lbs_recibidas ?? '',
           bins: g.bins || '',
         }))
-      : [{ numero_guia: '', finca_id: '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }]
+      : [{ 
+          numero_guia: '', 
+          finca_id: despacho.finca_id || '', 
+          piscina_id: despacho.piscina_id || '', 
+          lbs_programadas: despacho.lbs_programadas || '', 
+          lbs_recibidas: '', 
+          bins: '' 
+        }]
   )
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
   const [loading, setLoading] = useState(false)
@@ -117,7 +124,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         piscina_id: g.piscina_id || null,
         numero_guia: g.numero_guia,
         lbs_programadas: parseFloat(g.lbs_programadas) || despacho.lbs_programadas || 0,
-        lbs_recibidas: g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined ? parseFloat(g.lbs_recibidas) : null,
+        lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
         bins: parseInt(g.bins) || 0,
         estado: g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined ? 'recibido' : 'pendiente',
       }))
@@ -144,7 +151,9 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       </div>
 
       <div style={{ background: '#e0f2fe', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', fontSize: '12px', color: '#0369a1' }}>
-        Cliente destino: <strong>{despacho.clientes?.nombre}</strong>
+        Cliente: <strong>{despacho.clientes?.nombre}</strong>
+        {despacho.fincas?.nombre && <> · Finca: <strong>{despacho.fincas.nombre}{despacho.piscinas?.numero ? ` P.${despacho.piscinas.numero}` : ''}</strong></>}
+        · Lbs prog.: <strong>{despacho.lbs_programadas?.toLocaleString()}</strong>
       </div>
 
       {!transportistaExistente && (
