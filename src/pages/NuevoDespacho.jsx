@@ -308,13 +308,6 @@ export default function NuevoDespacho() {
               <input type="number" style={inp} value={form.gramaje} onChange={e => set('gramaje', e.target.value)} placeholder="ej. 30" />
             </div>
             <div>
-              <label style={lbl}>Gabarra / bote</label>
-              <select style={inp} value={form.gabarra_id} onChange={e => set('gabarra_id', e.target.value)}>
-                <option value="">Seleccionar...</option>
-                {gabarras.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
-              </select>
-            </div>
-            <div>
               <label style={lbl}>Lbs programadas</label>
               <input type="number" style={inp} value={form.lbs_programadas} onChange={e => set('lbs_programadas', e.target.value)} placeholder="ej. 10000" />
             </div>
