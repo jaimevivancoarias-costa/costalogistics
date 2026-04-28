@@ -283,7 +283,7 @@ export default function NuevoDespacho() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <input type="checkbox" id="noProg" checked={noProgramado} onChange={e => setNoProgramado(e.target.checked)} />
               <label htmlFor="noProg" style={{ fontSize: '13px', color: '#dc2626', cursor: 'pointer' }}>
-                Despacho no programado — requiere justificacion del jefe
+                Despacho no programado
               </label>
             </div>
             {noProgramado && (
