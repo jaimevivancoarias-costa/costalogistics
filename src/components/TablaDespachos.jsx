@@ -558,7 +558,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                   <td style={{ padding: '8px 10px', color: '#9ca3af', fontSize: '11px' }}>{abierto ? '▼' : '▶'}</td>
                   <td style={{ padding: '8px 10px', color: '#6b7280', whiteSpace: 'nowrap' }}>{d.fecha}</td>
                   <td style={{ padding: '8px 10px', fontWeight: '500' }}>{d.clientes?.nombre || <span style={{ color: '#9ca3af' }}>—</span>}</td>
-                  <td style={{ padding: '8px 10px', color: '#374151' }}>{d.fincas?.nombre}{d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}</td>
+                  <td style={{ padding: '8px 10px', color: '#374151' }}>   {[     d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null,     ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${f.piscina_numero ? ` P.${f.piscina_numero}` : ''}`))   ].filter(Boolean).join(' / ') || '—'} </td>
                   <td style={{ padding: '8px 10px' }}>
                     {labelGabarra
                       ? <span style={{ background: esPacific ? '#EAF3DE' : '#E6F1FB', color: esPacific ? '#27500A' : '#0C447C', fontSize: '11px', padding: '2px 7px', borderRadius: '20px' }}>{labelGabarra}</span>
