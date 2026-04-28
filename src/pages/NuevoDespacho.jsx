@@ -313,9 +313,16 @@ export default function NuevoDespacho() {
             </div>
             <div>
               <label style={lbl}>Finca origen (principal)</label>
-              <input type="text" style={{ ...inp, background: '#f9fafb' }}
-                value={fincas.find(f => f.id === form.finca_id)?.nombre || ''}
-                readOnly placeholder="Se llena desde el programa" />
+              {noProgramado ? (
+                <select style={inp} value={form.finca_id} onChange={e => set('finca_id', e.target.value)}>
+                  <option value="">Seleccionar...</option>
+                  {fincas.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+                </select>
+              ) : (
+                <input type="text" style={{ ...inp, background: '#f9fafb' }}
+                  value={fincas.find(f => f.id === form.finca_id)?.nombre || ''}
+                  readOnly placeholder="Se llena desde el programa" />
+              )}
             </div>
             <div>
               <label style={lbl}>Piscina</label>
