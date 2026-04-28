@@ -277,6 +277,7 @@ export default function Jefe() {
             { id: 'despachos', label: 'Despachos' },
             { id: 'liquidacion', label: 'Liquidación por cliente' },
             { id: 'tarifas', label: 'Tarifas' },
+            { id: 'catalogos', label: 'Catalogos' },
           ].map(tab => (
             <button key={tab.id} onClick={() => setVista(tab.id)}
               style={{ padding: '8px 16px', borderRadius: '8px', border: '0.5px solid #e5e7eb', fontSize: '13px', cursor: 'pointer', fontWeight: vista === tab.id ? '500' : '400', background: vista === tab.id ? '#022847' : '#fff', color: vista === tab.id ? '#fff' : '#374151' }}>
@@ -417,6 +418,15 @@ export default function Jefe() {
                       style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '8px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>✕</button>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {vista === 'catalogos' && (
+              <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '40px' }}>
+                <button onClick={() => navigate('/catalogos')}
+                  style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '10px', fontSize: '14px', cursor: 'pointer', fontWeight: '500' }}>
+                  Ir a Catalogos →
+                </button>
               </div>
             )}
 
