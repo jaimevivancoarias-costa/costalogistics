@@ -81,19 +81,29 @@ export default function NuevoDespacho() {
     }
   }, [boteForm.finca_id])
 
-  async function cargarCatalogos() {
-    const [prog, g, t, c, fi] = await Promise.all([
-      supabaseCL.from('programa_pesca').select('id, fecha, lbs_programadas, gramaje, finca_id, piscina_id').eq('aguaje_id', aguajeId).order('fecha'),
+   async function cargarCatalogos() {
+    const [g, t, c, fi] = await Promise.all([
       supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
       supabaseCL.from('transportistas').select('id, placa, chofer_nombre, chofer_cedula, chofer_celular').eq('activo', true).order('chofer_nombre'),
       supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
       supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
     ])
+  
+    // Traer programa y filtrar los ya usados
+    const { data: progData } = await supabaseCL.from('programa_pesca')
+      .select('id, fecha, lbs_programadas, gramaje, finca_id, piscina_id')
+      .eq('aguaje_id', aguajeId).order('fecha')
+  
+    const { data: despachosExistentes } = await supabaseCL.from('despachos')
+      .select('programa_id').eq('aguaje_id', aguajeId).not('programa_id', 'is', null)
+  
+    const usados = new Set(despachosExistentes?.map(d => d.programa_id) || [])
     const fincasData = fi.data || []
-    const programasConFinca = (prog.data || []).map(p => ({
-      ...p,
-      finca_nombre: fincasData.find(f => f.id === p.finca_id)?.nombre || 'Sin finca'
-    }))
+  
+    const programasConFinca = (progData || [])
+      .filter(p => !usados.has(p.id))
+      .map(p => ({ ...p, finca_nombre: fincasData.find(f => f.id === p.finca_id)?.nombre || 'Sin finca' }))
+  
     setProgramas(programasConFinca)
     setGabarras(g.data || [])
     setTransportistas(t.data || [])
