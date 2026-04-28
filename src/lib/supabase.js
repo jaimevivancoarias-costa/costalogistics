@@ -7,5 +7,5 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
 export const supabaseCL = createClient(supabaseUrl, supabaseAnonKey, {
   db: { schema: 'costalogistics' },
-  auth: { persistSession: false }
+  auth: { persistSession: true }
 })
