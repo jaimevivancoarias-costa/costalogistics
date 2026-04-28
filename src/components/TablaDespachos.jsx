@@ -1093,13 +1093,13 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                         <span style={{ color: '#6b7280' }}>{item.label}: </span>
                                         <span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span>
                                       </div>
-                                      {dt.observacion && (
-                                        <div style={{ marginTop: '8px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>
-                                          ⚠ {dt.observacion}
-                                        </div>
-                                      )}
                                     ))}
                                   </div>
+                                  {dt.observacion && (
+                                    <div style={{ marginTop: '8px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>
+                                      ⚠ {dt.observacion}
+                                    </div>
+                                   )}
                                 </>
                               )}
                             </div>
