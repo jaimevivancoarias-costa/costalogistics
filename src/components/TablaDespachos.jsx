@@ -692,7 +692,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   function abrirEdicionDespacho(d) {
     setEditandoDespacho(d.id)
     setEditValues({
-      cliente_id: d.cliente_id || '', gramaje: d.gramaje || '', lbs_programadas: d.lbs_programadas || '',
+      cliente_id: d.cliente_id || '', finca_id: d.finca_id || '', fincas_adicionales: d.fincas_adicionales || [],
+      gramaje: d.gramaje || '', lbs_programadas: d.lbs_programadas || '',
       bins_programados: d.bins_programados || '', sacos_hielo: d.sacos_hielo ?? 0, sellos_cable: d.sellos_cable ?? 0,
       sellos_plastico: d.sellos_plastico ?? 0, sello_botella_cantidad: d.sello_botella_cantidad ?? 0,
       faja_cantidad: d.faja_cantidad ?? 0, kavetas_caladas: d.kavetas_caladas ?? 0, kavetas_conicas: d.kavetas_conicas ?? 0,
@@ -702,13 +703,22 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
 
   async function guardarEdicionDespacho(d) {
     await supabaseCL.from('despachos').update({
-      cliente_id: editValues.cliente_id || null, gramaje: editValues.gramaje || null,
-      lbs_programadas: parseFloat(editValues.lbs_programadas) || 0, bins_programados: parseInt(editValues.bins_programados) || 0,
-      sacos_hielo: parseInt(editValues.sacos_hielo) || 0, sellos_cable: parseInt(editValues.sellos_cable) || 0,
-      sellos_plastico: parseInt(editValues.sellos_plastico) || 0, sello_botella_cantidad: parseInt(editValues.sello_botella_cantidad) || 0,
-      faja_cantidad: parseInt(editValues.faja_cantidad) || 0, kavetas_caladas: parseInt(editValues.kavetas_caladas) || 0,
-      kavetas_conicas: parseInt(editValues.kavetas_conicas) || 0, meta_entregado: parseFloat(editValues.meta_entregado) || 0,
-      sal_entregada: parseFloat(editValues.sal_entregada) || 0, observacion: editValues.observacion || null,
+      cliente_id: editValues.cliente_id || null,
+      finca_id: editValues.finca_id || null,
+      fincas_adicionales: editValues.fincas_adicionales || [],
+      gramaje: editValues.gramaje || null,
+      lbs_programadas: parseFloat(editValues.lbs_programadas) || 0,
+      bins_programados: parseInt(editValues.bins_programados) || 0,
+      sacos_hielo: parseInt(editValues.sacos_hielo) || 0,
+      sellos_cable: parseInt(editValues.sellos_cable) || 0,
+      sellos_plastico: parseInt(editValues.sellos_plastico) || 0,
+      sello_botella_cantidad: parseInt(editValues.sello_botella_cantidad) || 0,
+      faja_cantidad: parseInt(editValues.faja_cantidad) || 0,
+      kavetas_caladas: parseInt(editValues.kavetas_caladas) || 0,
+      kavetas_conicas: parseInt(editValues.kavetas_conicas) || 0,
+      meta_entregado: parseFloat(editValues.meta_entregado) || 0,
+      sal_entregada: parseFloat(editValues.sal_entregada) || 0,
+      observacion: editValues.observacion || null,
     }).eq('id', d.id)
     setEditandoDespacho(null)
     setExpandido(null)
@@ -830,7 +840,10 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                     { label: 'Fecha', value: d.fecha || '—' },
                                     { label: 'Lbs programadas', value: d.lbs_programadas?.toLocaleString() || '—' },
                                     { label: 'Bins', value: d.bins_programados || '—' },
-                                    { label: 'Finca', value: d.fincas?.nombre || '—' },
+                                    { label: 'Finca', value: [
+                                      d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null,
+                                      ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${f.piscina_numero ? ` P.${f.piscina_numero}` : ''}`))
+                                    ].filter(Boolean).join(' / ') || '—' },
                                   ].map((item, i) => (
                                     <div key={i}>
                                       <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
@@ -956,6 +969,13 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                               </div>
                               <div><label style={lbl}>Bins</label>
                                 <input type="number" inputMode="numeric" style={inp} value={editValues.bins_programados} onChange={e => setEditValues(v => ({ ...v, bins_programados: e.target.value }))} />
+                              </div>
+                              <div>
+                                <label style={lbl}>Finca principal</label>
+                                <select style={inp} value={editValues.finca_id || ''} onChange={e => setEditValues(v => ({ ...v, finca_id: e.target.value }))}>
+                                  <option value="">Sin finca</option>
+                                  {fincas.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+                                </select>
                               </div>
                             </div>
                             <EditSeccion titulo="Materiales" color="#3B6D11">
