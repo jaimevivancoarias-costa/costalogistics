@@ -974,9 +974,19 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                           {dts.map(dt => (
                             <div key={dt.id} style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px', marginBottom: '10px' }}>
                               {editandoTransp === dt.id ? (
-                                <FormTransportista despacho={d} transportistaExistente={dt} transportistas={transportistas} fincas={fincas}
-                                  onGuardado={() => { setEditandoTransp(null); cargarDespachos() }}
-                                  onCancelar={() => setEditandoTransp(null)} />
+                                dt.tipo === 'logistica_propia_chofer' ? (
+                                  <FormLogisticaPropia
+                                    despacho={d}
+                                    transportistas={transportistas}
+                                    fincas={fincas}
+                                    onGuardado={() => { setEditandoTransp(null); cargarDespachos() }}
+                                    onCancelar={() => setEditandoTransp(null)}
+                                  />
+                                ) : (
+                                  <FormTransportista despacho={d} transportistaExistente={dt} transportistas={transportistas} fincas={fincas}
+                                    onGuardado={() => { setEditandoTransp(null); cargarDespachos() }}
+                                    onCancelar={() => setEditandoTransp(null)} />
+                                )
                               ) : (
                                 <>
                                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
@@ -988,8 +998,24 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                         <span style={{ marginLeft: '6px', background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>
                                       )}
                                     </div>
-                                    {!soloLectura && dt.tipo !== 'logistica_propia_chofer' && (
-                                      <button onClick={() => setEditandoTransp(dt.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
+                                    {!soloLectura && (
+                                      <div style={{ display: 'flex', gap: '6px' }}>
+                                        <button onClick={() => setEditandoTransp(dt.id)}
+                                          style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
+                                          Editar
+                                        </button>
+                                        <button onClick={async () => {
+                                          if (!window.confirm(`Eliminar a ${dt.transportistas?.chofer_nombre}? Se borrarán sus guias.`)) return
+                                          await supabaseCL.from('guias').delete().eq('despacho_transportista_id', dt.id)
+                                          await supabaseCL.from('liquidacion_despacho').delete()
+                                            .eq('despacho_id', d.id).eq('transportista_id', dt.transportista_id)
+                                          await supabaseCL.from('despacho_transportistas').delete().eq('id', dt.id)
+                                          cargarDespachos()
+                                        }}
+                                          style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
+                                          ✕
+                                        </button>
+                                      </div>
                                     )}
                                   </div>
                                   <div style={{ marginBottom: '10px' }}>
