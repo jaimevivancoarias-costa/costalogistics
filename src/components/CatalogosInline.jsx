@@ -49,7 +49,7 @@ export default function CatalogosInline() {
         activo: true,
       })
     }
-    setFormTransp({ placa: '', chofer_nombre: '', chofer_cedula: '', chofer_celular: '', tipo: 'externo', activo: true })
+    setFormTransp({ placa: '', chofer_nombre: '', chofer_cedula: '', chofer_celular: '', tipo: 'interno', activo: true })
     setEditandoTransp(null)
     setMostrandoFormTransp(false)
     setSaving(false)
@@ -142,8 +142,8 @@ export default function CatalogosInline() {
                 <div>
                   <label style={lbl}>Tipo</label>
                   <select style={inp} value={formTransp.tipo} onChange={e => setFormTransp(f => ({ ...f, tipo: e.target.value }))}>
-                    <option value="externo">Externo (se liquida)</option>
-                    <option value="interno">Interno (CostaMarket)</option>
+                    <option value="interno">Interno — CostaMarket (se liquida)</option>
+                    <option value="externo">Externo — del cliente (no se liquida)</option>
                   </select>
                 </div>
                 {editandoTransp && (
