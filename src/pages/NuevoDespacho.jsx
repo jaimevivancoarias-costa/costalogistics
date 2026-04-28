@@ -17,7 +17,7 @@ export default function NuevoDespacho() {
   const [piscinas, setPiscinas] = useState([])
   const [loading, setLoading] = useState(false)
   const mesActual = new Date().getMonth() + 1
-  const [multiplicador, setMultiplicador] = useState(mesActual >= 2 && mesActual <= 5 ? 24 : 20)
+  const [multiplicador, setMultiplicador] = useState(mesActual >= 2 && mesActual <= 5 ? 23 : 22)
   const [noProgramado, setNoProgramado] = useState(false)
 
   const [gabarrasSeleccionadas, setGabarrasSeleccionadas] = useState([])
@@ -60,7 +60,7 @@ export default function NuevoDespacho() {
 
   useEffect(() => {
     const mes = new Date().getMonth() + 1
-    setMultiplicador(mes >= 2 && mes <= 5 ? 24 : 22)
+    setMultiplicador(mes >= 2 && mes <= 5 ? 23 : 22)
     cargarCatalogos()
   }, [])
 
@@ -528,11 +528,11 @@ export default function NuevoDespacho() {
               <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
               <button onClick={() => setMultiplicador(20)}
                 style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 20 ? '#022847' : '#e5e7eb', color: multiplicador === 20 ? '#fff' : '#374151' }}>
-                Fria (x20)
+                Fria (x22)
               </button>
               <button onClick={() => setMultiplicador(24)}
                 style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 24 ? '#022847' : '#e5e7eb', color: multiplicador === 24 ? '#fff' : '#374151' }}>
-                Caliente (x24)
+                Caliente (x23)
               </button>
               {bins > 0 && <span style={{ fontSize: '11px', color: '#6b7280' }}>= {bins * multiplicador} sacos para {bins} bins</span>}
             </div>
