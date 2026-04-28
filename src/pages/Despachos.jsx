@@ -3,6 +3,7 @@ import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
+import CatalogosInline from '../components/CatalogosInline'
 
 export default function Despachos() {
   const { perfil, signOut } = useAuth()
@@ -109,15 +110,7 @@ export default function Despachos() {
             )}
           </>
         )}
-
-        {vista === 'catalogos' && (
-          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '40px' }}>
-            <button onClick={() => navigate('/catalogos')}
-              style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '10px', fontSize: '14px', cursor: 'pointer', fontWeight: '500' }}>
-              Ir a Base de datos →
-            </button>
-          </div>
-        )}
+        {vista === 'catalogos' && <CatalogosInline />}
       </div>
     </div>
   )
