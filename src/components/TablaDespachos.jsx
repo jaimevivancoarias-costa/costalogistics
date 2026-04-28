@@ -521,13 +521,16 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
   )
 }
 function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado, onCancelar }) {
-  const [rows, setRows] = useState(
-    transportistasDespacho.map(dt => ({
-      transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre,
-      transportista_placa: dt.transportistas?.placa, bins_transportados: dt.bins_total || 0,
-      tarifa_bin: 28.84, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, descuento_kavetas: 0, observacion: '',
-    }))
-  )
+  const esExpotuna = despacho.clientes?.nombre?.toUpperCase().includes('EXPOTUNA')
+    const [rows, setRows] = useState(
+      transportistasDespacho.map(dt => ({
+        transportista_id: dt.transportista_id,
+        transportista_nombre: dt.transportistas?.chofer_nombre,
+        transportista_placa: dt.transportistas?.placa,
+        bins_transportados: dt.bins_total || 0,
+        tarifa_bin: esExpotuna ? 32.46 : 28.84, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, descuento_kavetas: 0, observacion: '',
+      }))
+    )
   const [loading, setLoading] = useState(false)
   function setRow(i, f, v) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, [f]: v } : r)) }
   function calcTotales(r) {
