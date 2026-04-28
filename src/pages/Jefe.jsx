@@ -277,7 +277,7 @@ export default function Jefe() {
             { id: 'despachos', label: 'Despachos' },
             { id: 'liquidacion', label: 'Liquidación por cliente' },
             { id: 'tarifas', label: 'Tarifas' },
-            { id: 'catalogos', label: 'Catalogos' },
+            { id: 'catalogos', label: 'Base de datos' },
           ].map(tab => (
             <button key={tab.id} onClick={() => setVista(tab.id)}
               style={{ padding: '8px 16px', borderRadius: '8px', border: '0.5px solid #e5e7eb', fontSize: '13px', cursor: 'pointer', fontWeight: vista === tab.id ? '500' : '400', background: vista === tab.id ? '#022847' : '#fff', color: vista === tab.id ? '#fff' : '#374151' }}>
