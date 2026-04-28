@@ -285,31 +285,57 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   )
 }
 
-function FormLogisticaPropia({ despacho, transportistas, fincas, onGuardado, onCancelar }) {
+function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes, choferesExistentes, onGuardado, onCancelar }) {
   const mesActual = new Date().getMonth() + 1
   const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 24 : 20
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
-  const [choferes, setChoferes] = useState([])
+  const [choferes, setChoferes] = useState(
+    choferesExistentes?.map(dt => dt.transportistas) || []
+  )
   const [materiales, setMateriales] = useState({
-    sacos_hielo: 0, sellos_cable: 0, sellos_plastico: 0, sello_botella: 0,
-    fajas: 0, kavetas_caladas: 0, kavetas_conicas: 0, meta_entregado: 0, sal_entregada: 0, observacion: '',
+    sacos_hielo: datosExistentes?.sacos_hielo || 0,
+    sellos_cable: datosExistentes?.sellos_cable || 0,
+    sellos_plastico: datosExistentes?.sellos_plastico || 0,
+    sello_botella: datosExistentes?.sello_botella || 0,
+    fajas: datosExistentes?.fajas || 0,
+    kavetas_caladas: datosExistentes?.kavetas_caladas || 0,
+    kavetas_conicas: datosExistentes?.kavetas_conicas || 0,
+    meta_entregado: datosExistentes?.meta_entregado || 0,
+    sal_entregada: datosExistentes?.sal_entregada || 0,
+    observacion: datosExistentes?.observacion || '',
   })
-  const [guiasPorChofer, setGuiasPorChofer] = useState({})
+  const [guiasPorChofer, setGuiasPorChofer] = useState(() => {
+    const map = {}
+    choferesExistentes?.forEach(dt => {
+      map[dt.transportistas?.id] = (dt.guias || []).map(g => ({
+        numero_guia: g.numero_guia || '',
+        finca_id: g.finca_id || despacho.finca_id || '',
+        piscina_id: g.piscina_id || '',
+        lbs_programadas: g.lbs_programadas || '',
+        lbs_recibidas: g.lbs_recibidas ?? '',
+        bins: g.bins || '',
+      }))
+      if (!map[dt.transportistas?.id]?.length) {
+        map[dt.transportistas?.id] = [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }]
+      }
+    })
+    return map
+  })
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
   const [loading, setLoading] = useState(false)
 
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
 
   function agregarChofer(id) {
-    if (!id || choferes.find(c => c.id === id)) return
+    if (!id || choferes.find(c => c?.id === id)) return
     const t = transportistas.find(x => x.id === id)
     if (!t) return
     setChoferes(prev => [...prev, t])
-    setGuiasPorChofer(prev => ({ ...prev, [id]: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || '', lbs_programadas: '', lbs_recibidas: '', bins: '' }] }))
+    setGuiasPorChofer(prev => ({ ...prev, [id]: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }] }))
   }
 
   function quitarChofer(id) {
-    setChoferes(prev => prev.filter(c => c.id !== id))
+    setChoferes(prev => prev.filter(c => c?.id !== id))
     setGuiasPorChofer(prev => { const n = { ...prev }; delete n[id]; return n })
   }
 
@@ -342,14 +368,21 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, onGuardado, onC
     const todasGuias = Object.values(guiasPorChofer).flat()
     if (todasGuias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
     setLoading(true)
+
     await supabaseCL.from('despacho_transportistas').delete().eq('despacho_id', despacho.id).eq('tipo', 'logistica_propia')
     await supabaseCL.from('despacho_transportistas').delete().eq('despacho_id', despacho.id).eq('tipo', 'logistica_propia_chofer')
-    await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, tipo: 'logistica_propia', bins_total: binsTotal, ...materiales })
+
+    await supabaseCL.from('despacho_transportistas').insert({
+      despacho_id: despacho.id, tipo: 'logistica_propia', bins_total: binsTotal, ...materiales,
+    })
+
     for (const chofer of choferes) {
+      if (!chofer?.id) continue
       const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({
         despacho_id: despacho.id, transportista_id: chofer.id, tipo: 'logistica_propia_chofer',
         bins_total: (guiasPorChofer[chofer.id] || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0),
       }).select().single()
+
       const guias = guiasPorChofer[chofer.id] || []
       if (guias.length && dt?.id) {
         await supabaseCL.from('guias').insert(guias.map(g => ({
@@ -362,7 +395,11 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, onGuardado, onC
         })))
       }
     }
-    await supabaseCL.from('despachos').update({ estado: 'finalizado', lbs_recibidas_propias: lbsRecibidasTotal || null }).eq('id', despacho.id)
+
+    await supabaseCL.from('despachos').update({
+      estado: 'finalizado', lbs_recibidas_propias: lbsRecibidasTotal || null,
+    }).eq('id', despacho.id)
+
     setLoading(false)
     onGuardado()
   }
@@ -375,21 +412,26 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, onGuardado, onC
 
   return (
     <div style={{ background: '#f0fdf4', border: '0.5px solid #bbf7d0', borderRadius: '10px', padding: '16px', marginBottom: '12px' }}>
-      <div style={{ fontSize: '12px', fontWeight: '600', color: '#15803d', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Logistica propia del cliente</div>
+      <div style={{ fontSize: '12px', fontWeight: '600', color: '#15803d', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        {datosExistentes ? 'Editar logistica propia' : 'Logistica propia del cliente'}
+      </div>
       <div style={{ background: '#e0f2fe', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', fontSize: '12px', color: '#0369a1' }}>
         Cliente: <strong>{despacho.clientes?.nombre}</strong> · Lbs prog.: <strong>{despacho.lbs_programadas?.toLocaleString()}</strong>
         {lbsRecibidasTotal > 0 && <> · Lbs recibidas: <strong style={{ color: lbsRecibidasTotal >= despacho.lbs_programadas ? '#15803d' : '#dc2626' }}>{lbsRecibidasTotal.toLocaleString()}</strong></>}
         {binsTotal > 0 && <> · Bins total: <strong>{binsTotal}</strong></>}
       </div>
+
       <div style={{ marginBottom: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
           <label style={{ ...lbl, fontSize: '12px', fontWeight: '600', color: '#15803d', textTransform: 'uppercase' }}>Choferes y guias</label>
         </div>
         <select style={inp} onChange={e => { agregarChofer(e.target.value); e.target.value = '' }} defaultValue="">
           <option value="">+ Agregar chofer...</option>
-          {transportistas.filter(t => !choferes.find(c => c.id === t.id)).map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
+          {transportistas.filter(t => !choferes.find(c => c?.id === t.id)).map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
         </select>
+
         {choferes.map(chofer => {
+          if (!chofer?.id) return null
           const guias = guiasPorChofer[chofer.id] || []
           const binsCamion = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
           return (
@@ -437,6 +479,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, onGuardado, onC
           )
         })}
       </div>
+
       <div style={{ background: '#EAF3DE', borderRadius: '8px', padding: '12px', marginBottom: '12px' }}>
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase' }}>Materiales usados</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '8px 10px', background: '#fff', borderRadius: '8px' }}>
@@ -467,6 +510,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, onGuardado, onC
           <textarea style={{ ...inp, height: '60px', resize: 'vertical', width: '100%' }} value={materiales.observacion} onChange={e => setMat('observacion', e.target.value)} />
         </div>
       </div>
+
       <div style={{ display: 'flex', gap: '8px' }}>
         <button onClick={guardar} disabled={loading} style={{ background: loading ? '#86efac' : '#15803d', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>
           {loading ? 'Guardando...' : 'Guardar y finalizar'}
@@ -476,7 +520,6 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, onGuardado, onC
     </div>
   )
 }
-
 function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado, onCancelar }) {
   const [rows, setRows] = useState(
     transportistasDespacho.map(dt => ({
@@ -564,6 +607,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   const [editandoTransp, setEditandoTransp] = useState(null)
   const [mostrandoLiq, setMostrandoLiq] = useState(null)
   const [mostrandoLogisticaPropia, setMostrandoLogisticaPropia] = useState(null)
+  const [logisticaPropiaData, setLogisticaPropiaData] = useState({})
   const [gabarras, setGabarras] = useState([])
   const [transportistas, setTransportistas] = useState([])
   const [clientes, setClientes] = useState([])
@@ -611,6 +655,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
         } else if (dt.tipo === 'maritimo_chofer') {
           if (!choferesMap[dt.despacho_id]) choferesMap[dt.despacho_id] = []
           choferesMap[dt.despacho_id].push(dt)
+          } else if (dt.tipo === 'logistica_propia') {
+            setLogisticaPropiaData(prev => ({ ...prev, [dt.despacho_id]: dt }))
         } else if (dt.tipo === 'logistica_propia_chofer' || dt.tipo === 'terrestre') {
           if (!terrestresMap[dt.despacho_id]) terrestresMap[dt.despacho_id] = []
           const { data: guias } = await supabaseCL
@@ -1056,9 +1102,15 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                         </div>
 
                         {mostrandoLogisticaPropia === d.id && (
-                          <FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas}
+                          <FormLogisticaPropia
+                            despacho={d}
+                            transportistas={transportistas}
+                            fincas={fincas}
+                            datosExistentes={logisticaPropiaData[d.id] || null}
+                            choferesExistentes={dts.filter(dt => dt.tipo === 'logistica_propia_chofer')}
                             onGuardado={() => { setMostrandoLogisticaPropia(null); cargarDespachos() }}
-                            onCancelar={() => setMostrandoLogisticaPropia(null)} />
+                            onCancelar={() => setMostrandoLogisticaPropia(null)}
+                          />
                         )}
 
                         {/* Liquidacion */}
