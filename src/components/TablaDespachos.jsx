@@ -141,6 +141,31 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     if (transportistaExistente?.id) {
       await supabaseCL.from('despacho_transportistas').update({ ...materiales, bins_total: binsTotal }).eq('id', transportistaExistente.id)
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
+      
+      // Actualizar bins en liquidacion sin borrar otros datos
+      const { data: liqExistente } = await supabaseCL
+        .from('liquidacion_despacho')
+        .select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas')
+        .eq('despacho_id', despacho.id)
+        .eq('transportista_id', transportistaExistente.transportista_id)
+        .single()
+    
+      if (liqExistente) {
+        const tarifa = parseFloat(liqExistente.tarifa_bin) || 28.84
+        const total_bruto = binsTotal * tarifa
+          + (parseFloat(liqExistente.trasbordo) || 0)
+          + (parseFloat(liqExistente.bins_adicionales) || 0) * tarifa
+          + (parseFloat(liqExistente.standby) || 0)
+        const total_descuentos = (parseFloat(liqExistente.bins_no_devueltos) || 0) * tarifa
+          + (parseFloat(liqExistente.descuento_kavetas) || 0)
+        const total_pagar = total_bruto + (parseFloat(liqExistente.viatico) || 0) - total_descuentos
+    
+        await supabaseCL.from('liquidacion_despacho').update({
+          bins_transportados: binsTotal,
+          total_pagar,
+          total_descuentos,
+        }).eq('id', liqExistente.id)
+      }
     } else {
       const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({
         despacho_id: despacho.id, transportista_id: transportistaId, tipo: 'terrestre', ...materiales, bins_total: binsTotal,
