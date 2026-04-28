@@ -236,11 +236,11 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         {/* Selector temporada */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '8px 10px', background: '#fff', borderRadius: '8px' }}>
           <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
-          <button onClick={() => { setMultiplicador(20); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 20 })) }}
+          <button onClick={() => { setMultiplicador(22); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 22 })) }}
             style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 20 ? '#022847' : '#e5e7eb', color: multiplicador === 20 ? '#fff' : '#374151' }}>
             Fria (x22)
           </button>
-          <button onClick={() => { setMultiplicador(24); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 24 })) }}
+          <button onClick={() => { setMultiplicador(23); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 23 })) }}
             style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 24 ? '#022847' : '#e5e7eb', color: multiplicador === 24 ? '#fff' : '#374151' }}>
             Caliente (x23)
           </button>
@@ -484,11 +484,11 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase' }}>Materiales usados</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '8px 10px', background: '#fff', borderRadius: '8px' }}>
           <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
-          <button onClick={() => { setMultiplicador(20); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 20 })) }}
+          <button onClick={() => { setMultiplicador(22); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 22 })) }}
             style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 20 ? '#022847' : '#e5e7eb', color: multiplicador === 20 ? '#fff' : '#374151' }}>
             Fria (x22)
           </button>
-          <button onClick={() => { setMultiplicador(24); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 24 })) }}
+          <button onClick={() => { setMultiplicador(23); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 23 })) }}
             style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 24 ? '#022847' : '#e5e7eb', color: multiplicador === 24 ? '#fff' : '#374151' }}>
             Caliente (x23)
           </button>
