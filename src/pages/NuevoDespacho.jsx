@@ -16,7 +16,8 @@ export default function NuevoDespacho() {
   const [fincas, setFincas] = useState([])
   const [piscinas, setPiscinas] = useState([])
   const [loading, setLoading] = useState(false)
-  const [multiplicador, setMultiplicador] = useState(22)
+  const mesActual = new Date().getMonth() + 1
+  const [multiplicador, setMultiplicador] = useState(mesActual >= 2 && mesActual <= 5 ? 24 : 20)
   const [noProgramado, setNoProgramado] = useState(false)
 
   const [gabarrasSeleccionadas, setGabarrasSeleccionadas] = useState([])
@@ -523,9 +524,21 @@ export default function NuevoDespacho() {
             <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Materiales
             </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '8px 10px', background: '#fff', borderRadius: '8px' }}>
+              <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
+              <button onClick={() => setMultiplicador(20)}
+                style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 20 ? '#022847' : '#e5e7eb', color: multiplicador === 20 ? '#fff' : '#374151' }}>
+                Fria (x20)
+              </button>
+              <button onClick={() => setMultiplicador(24)}
+                style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 24 ? '#022847' : '#e5e7eb', color: multiplicador === 24 ? '#fff' : '#374151' }}>
+                Caliente (x24)
+              </button>
+              {bins > 0 && <span style={{ fontSize: '11px', color: '#6b7280' }}>= {bins * multiplicador} sacos para {bins} bins</span>}
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '10px' }}>
               <div>
-                <label style={lblG}>Sacos de hielo (x{multiplicador})</label>
+                <label style={lblG}>Sacos de hielo</label>
                 <input type="number" inputMode="numeric" style={inp} value={form.sacos_hielo} onChange={e => set('sacos_hielo', e.target.value)} placeholder="0" />
               </div>
               <div>
