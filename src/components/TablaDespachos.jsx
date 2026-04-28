@@ -290,7 +290,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
   const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
   const [choferes, setChoferes] = useState(
-    choferesExistentes?.map(dt => dt.transportistas) || []
+    choferesExistentes?.map(dt => ({ ...dt.transportistas, id: dt.transportista_id })) || []
   )
   const [materiales, setMateriales] = useState({
     sacos_hielo: datosExistentes?.sacos_hielo || 0,
@@ -307,7 +307,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
   const [guiasPorChofer, setGuiasPorChofer] = useState(() => {
     const map = {}
     choferesExistentes?.forEach(dt => {
-      map[dt.transportistas?.id] = (dt.guias || []).map(g => ({
+      map[dt.transportista_id] = (dt.guias || []).map(g => ({
         numero_guia: g.numero_guia || '',
         finca_id: g.finca_id || despacho.finca_id || '',
         piscina_id: g.piscina_id || '',
@@ -315,8 +315,8 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
         lbs_recibidas: g.lbs_recibidas ?? '',
         bins: g.bins || '',
       }))
-      if (!map[dt.transportistas?.id]?.length) {
-        map[dt.transportistas?.id] = [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }]
+      if (!map[dt.transportista_id]?.length) {
+        map[dt.transportista_id] = [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }]
       }
     })
     return map
@@ -485,11 +485,11 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '8px 10px', background: '#fff', borderRadius: '8px' }}>
           <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
           <button onClick={() => { setMultiplicador(22); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 22 })) }}
-            style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 20 ? '#022847' : '#e5e7eb', color: multiplicador === 20 ? '#fff' : '#374151' }}>
+            style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 22 ? '#022847' : '#e5e7eb', color: multiplicador === 22 ? '#fff' : '#374151' }}>
             Fria (x22)
           </button>
           <button onClick={() => { setMultiplicador(23); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 23 })) }}
-            style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 24 ? '#022847' : '#e5e7eb', color: multiplicador === 24 ? '#fff' : '#374151' }}>
+            style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 23 ? '#022847' : '#e5e7eb', color: multiplicador === 23 ? '#fff' : '#374151' }}>
             Caliente (x23)
           </button>
           {binsTotal > 0 && <span style={{ fontSize: '11px', color: '#6b7280' }}>= {binsTotal * multiplicador} sacos para {binsTotal} bins</span>}
@@ -1129,28 +1129,53 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                     ))}
                                   </div>
                                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px' }}>
-                                    {[
-                                      { label: 'Sacos hielo', value: dt.sacos_hielo },
-                                      { label: 'Sellos cable', value: dt.sellos_cable },
-                                      { label: 'Sellos plastico', value: dt.sellos_plastico },
-                                      { label: 'Sellos botella', value: dt.sello_botella },
-                                      { label: 'Fajas', value: dt.fajas },
-                                      { label: 'Kavetas cal.', value: dt.kavetas_caladas },
-                                      { label: 'Kavetas con.', value: dt.kavetas_conicas },
-                                      { label: 'Metabisulfito', value: dt.meta_entregado },
-                                      { label: 'Sal (kg)', value: dt.sal_entregada },
-                                    ].filter(item => item.value > 0).map((item, i) => (
-                                      <div key={i} style={{ background: '#f0f4f8', padding: '3px 8px', borderRadius: '20px' }}>
-                                        <span style={{ color: '#6b7280' }}>{item.label}: </span>
-                                        <span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                  {dt.observacion && (
-                                    <div style={{ marginTop: '8px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>
-                                      ⚠ {dt.observacion}
-                                    </div>
-                                   )}
+  {[
+    { label: 'Sacos hielo', value: dt.sacos_hielo },
+    { label: 'Sellos cable', value: dt.sellos_cable },
+    { label: 'Sellos plastico', value: dt.sellos_plastico },
+    { label: 'Sellos botella', value: dt.sello_botella },
+    { label: 'Fajas', value: dt.fajas },
+    { label: 'Kavetas cal.', value: dt.kavetas_caladas },
+    { label: 'Kavetas con.', value: dt.kavetas_conicas },
+    { label: 'Metabisulfito', value: dt.meta_entregado },
+    { label: 'Sal (kg)', value: dt.sal_entregada },
+  ].filter(item => item.value > 0).map((item, i) => (
+    <div key={i} style={{ background: '#f0f4f8', padding: '3px 8px', borderRadius: '20px' }}>
+      <span style={{ color: '#6b7280' }}>{item.label}: </span>
+      <span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span>
+    </div>
+  ))}
+</div>
+{dt.tipo === 'logistica_propia_chofer' && logisticaPropiaData[d.id] && (
+  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px', marginTop: '6px' }}>
+    {[
+      { label: 'Sacos hielo', value: logisticaPropiaData[d.id]?.sacos_hielo },
+      { label: 'Sellos cable', value: logisticaPropiaData[d.id]?.sellos_cable },
+      { label: 'Sellos plastico', value: logisticaPropiaData[d.id]?.sellos_plastico },
+      { label: 'Sellos botella', value: logisticaPropiaData[d.id]?.sello_botella },
+      { label: 'Fajas', value: logisticaPropiaData[d.id]?.fajas },
+      { label: 'Kavetas cal.', value: logisticaPropiaData[d.id]?.kavetas_caladas },
+      { label: 'Kavetas con.', value: logisticaPropiaData[d.id]?.kavetas_conicas },
+      { label: 'Metabisulfito', value: logisticaPropiaData[d.id]?.meta_entregado },
+      { label: 'Sal (kg)', value: logisticaPropiaData[d.id]?.sal_entregada },
+    ].filter(item => item.value > 0).map((item, i) => (
+      <div key={i} style={{ background: '#EAF3DE', padding: '3px 8px', borderRadius: '20px' }}>
+        <span style={{ color: '#3B6D11' }}>{item.label}: </span>
+        <span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span>
+      </div>
+    ))}
+    {logisticaPropiaData[d.id]?.observacion && (
+      <div style={{ width: '100%', marginTop: '4px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>
+        ⚠ {logisticaPropiaData[d.id].observacion}
+      </div>
+    )}
+  </div>
+)}
+{dt.observacion && (
+  <div style={{ marginTop: '8px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>
+    ⚠ {dt.observacion}
+  </div>
+)}
                                 </>
                               )}
                             </div>
