@@ -4,6 +4,7 @@ import Login from './pages/Login'
 import Despachos from './pages/Despachos'
 import NuevoDespacho from './pages/NuevoDespacho'
 import Jefe from './pages/Jefe'
+import Catalogos from './pages/Catalogos'
 
 function RutaProtegida({ children }) {
   const { user, loading } = useAuth()
@@ -33,6 +34,11 @@ function App() {
           <Route path="/nuevo-despacho" element={
             <RutaProtegida>
               <NuevoDespacho />
+            </RutaProtegida>
+          } />
+          <Route path="/catalogos" element={
+            <RutaProtegida>
+              <Catalogos />
             </RutaProtegida>
           } />
           <Route path="*" element={<Navigate to="/" />} />
