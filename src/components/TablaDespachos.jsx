@@ -534,6 +534,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   const [mostrandoFormTransp, setMostrandoFormTransp] = useState(null)
   const [editandoTransp, setEditandoTransp] = useState(null)
   const [mostrandoLiq, setMostrandoLiq] = useState(null)
+  const [mostrandoLogisticaPropia, setMostrandoLogisticaPropia] = useState(null)
   const [gabarras, setGabarras] = useState([])
   const [transportistas, setTransportistas] = useState([])
   const [clientes, setClientes] = useState([])
@@ -937,13 +938,15 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                   + Agregar transportista
                                 </button>
                                 {d.estado !== 'finalizado' && (
-                                  <button onClick={async () => {
-                                    if (!window.confirm('Confirmas que el cliente envió su propia logística? El despacho pasará a Finalizado.')) return
-                                    await supabaseCL.from('despachos').update({ estado: 'finalizado' }).eq('id', d.id)
-                                    cargarDespachos()
-                                  }}
+                                  <button onClick={() => setMostrandoLogisticaPropia(d.id)}
                                     style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                                    🚚 Logística propia del cliente
+                                    🚚 Logistica propia del cliente
+                                  </button>
+                                )}
+                                {d.estado === 'finalizado' && !dts.length && (
+                                  <button onClick={() => setMostrandoLogisticaPropia(d.id)}
+                                    style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+                                    Editar logistica propia
                                   </button>
                                 )}
                               </div>
@@ -1010,6 +1013,14 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                             </div>
                           ))}
                         </div>
+                        {mostrandoLogisticaPropia === d.id && (
+                          <FormLogisticaPropia
+                            despacho={d}
+                            transportistas={transportistas}
+                            onGuardado={() => { setMostrandoLogisticaPropia(null); cargarDespachos() }}
+                            onCancelar={() => setMostrandoLogisticaPropia(null)}
+                          />
+                        )}
 
                         {/* Liquidacion */}
                         {dts.length > 0 && (
