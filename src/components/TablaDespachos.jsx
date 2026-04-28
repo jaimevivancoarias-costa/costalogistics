@@ -977,6 +977,32 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                   {fincas.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
                                 </select>
                               </div>
+                              <div style={{ gridColumn: 'span 3' }}>
+                                <label style={lbl}>Fincas adicionales</label>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+                                  {(editValues.fincas_adicionales || []).map((f, i) => (
+                                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#f0f4f8', padding: '4px 10px', borderRadius: '20px', fontSize: '12px' }}>
+                                      <span>{f.finca_nombre}{f.piscina_numero ? ` P.${f.piscina_numero}` : ''}</span>
+                                      <button onClick={() => setEditValues(v => ({ ...v, fincas_adicionales: v.fincas_adicionales.filter((_, idx) => idx !== i) }))}
+                                        style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: '12px', padding: '0' }}>✕</button>
+                                    </div>
+                                  ))}
+                                </div>
+                                <select style={{ ...inp, width: 'auto' }}
+                                  onChange={e => {
+                                    if (!e.target.value) return
+                                    const f = fincas.find(x => x.id === e.target.value)
+                                    if (!f) return
+                                    if ((editValues.fincas_adicionales || []).find(x => x.finca_id === f.id)) return
+                                    setEditValues(v => ({ ...v, fincas_adicionales: [...(v.fincas_adicionales || []), { finca_id: f.id, finca_nombre: f.nombre, piscina_id: null, piscina_numero: null }] }))
+                                    e.target.value = ''
+                                  }}>
+                                  <option value="">+ Agregar finca adicional...</option>
+                                  {fincas.filter(f => f.id !== editValues.finca_id && !(editValues.fincas_adicionales || []).find(fa => fa.finca_id === f.id))
+                                    .map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+                                </select>
+                              </div>
+                                                 
                             </div>
                             <EditSeccion titulo="Materiales" color="#3B6D11">
                               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
