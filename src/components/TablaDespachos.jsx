@@ -65,7 +65,7 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, onGuard
 
 function FormTransportista({ despacho, transportistaExistente = null, transportistas, fincas, onGuardado, onCancelar }) {
   const mesActual = new Date().getMonth() + 1
-  const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 24 : 20
+  const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 23
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
   const [transportistaId, setTransportistaId] = useState(transportistaExistente?.transportista_id || '')
   const [materiales, setMateriales] = useState({
@@ -238,11 +238,11 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
           <button onClick={() => { setMultiplicador(20); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 20 })) }}
             style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 20 ? '#022847' : '#e5e7eb', color: multiplicador === 20 ? '#fff' : '#374151' }}>
-            Fria (x20)
+            Fria (x22)
           </button>
           <button onClick={() => { setMultiplicador(24); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 24 })) }}
             style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 24 ? '#022847' : '#e5e7eb', color: multiplicador === 24 ? '#fff' : '#374151' }}>
-            Caliente (x24)
+            Caliente (x23)
           </button>
           {binsTotal > 0 && <span style={{ fontSize: '11px', color: '#6b7280' }}>= {binsTotal * multiplicador} sacos para {binsTotal} bins</span>}
         </div>
@@ -287,7 +287,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
 
 function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes, choferesExistentes, onGuardado, onCancelar }) {
   const mesActual = new Date().getMonth() + 1
-  const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 24 : 20
+  const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
   const [choferes, setChoferes] = useState(
     choferesExistentes?.map(dt => dt.transportistas) || []
@@ -486,11 +486,11 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
           <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
           <button onClick={() => { setMultiplicador(20); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 20 })) }}
             style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 20 ? '#022847' : '#e5e7eb', color: multiplicador === 20 ? '#fff' : '#374151' }}>
-            Fria (x20)
+            Fria (x22)
           </button>
           <button onClick={() => { setMultiplicador(24); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 24 })) }}
             style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 24 ? '#022847' : '#e5e7eb', color: multiplicador === 24 ? '#fff' : '#374151' }}>
-            Caliente (x24)
+            Caliente (x23)
           </button>
           {binsTotal > 0 && <span style={{ fontSize: '11px', color: '#6b7280' }}>= {binsTotal * multiplicador} sacos para {binsTotal} bins</span>}
         </div>
