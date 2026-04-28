@@ -784,10 +784,22 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                               Transportistas terrestres ({dts.length})
                             </div>
                             {!soloLectura && mostrandoFormTransp !== d.id && (
-                              <button onClick={() => { setMostrandoFormTransp(d.id); setEditandoTransp(null) }}
-                                style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                                + Agregar transportista
-                              </button>
+                              <div style={{ display: 'flex', gap: '8px' }}>
+                                <button onClick={() => { setMostrandoFormTransp(d.id); setEditandoTransp(null) }}
+                                  style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+                                  + Agregar transportista
+                                </button>
+                                {d.estado !== 'finalizado' && (
+                                  <button onClick={async () => {
+                                    if (!window.confirm('Confirmas que el cliente envió su propia logística? El despacho pasará a Finalizado.')) return
+                                    await supabaseCL.from('despachos').update({ estado: 'finalizado' }).eq('id', d.id)
+                                    cargarDespachos()
+                                  }}
+                                    style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+                                    🚚 Logística propia del cliente
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
 
