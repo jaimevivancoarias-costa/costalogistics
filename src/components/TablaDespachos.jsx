@@ -1074,6 +1074,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                     despacho={d}
                                     transportistas={transportistas}
                                     fincas={fincas}
+                                    datosExistentes={logisticaPropiaData[d.id] || null}
+                                    choferesExistentes={dts.filter(x => x.tipo === 'logistica_propia_chofer')}
                                     onGuardado={() => { setEditandoTransp(null); cargarDespachos() }}
                                     onCancelar={() => setEditandoTransp(null)}
                                   />
