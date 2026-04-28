@@ -1072,6 +1072,9 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                       <span style={{ fontWeight: '600', fontSize: '14px', color: '#022847' }}>{dt.transportistas?.chofer_nombre}</span>
                                       <span style={{ marginLeft: '8px', fontSize: '12px', color: '#6b7280', fontFamily: 'monospace' }}>{dt.transportistas?.placa}</span>
                                       <span style={{ marginLeft: '8px', background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{dt.bins_total || 0} bins total</span>
+                                      {dt.tipo === 'logistica_propia_chofer' && (
+                                        <span style={{ marginLeft: '6px', background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>Externo / cliente</span>
+                                      )}
                                     </div>
                                     {!soloLectura && (
                                       <button onClick={() => setEditandoTransp(dt.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
@@ -1090,17 +1093,21 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                       </div>
                                     ))}
                                   </div>
-                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', fontSize: '11px' }}>
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '11px' }}>
                                     {[
-                                      { label: 'Sacos hielo', value: dt.sacos_hielo ?? 0 },
-                                      { label: 'Sellos cable', value: dt.sellos_cable ?? 0 },
-                                      { label: 'Sellos plastico', value: dt.sellos_plastico ?? 0 },
-                                      { label: 'Sellos botella', value: dt.sello_botella ?? 0 },
-                                      { label: 'Kavetas cal.', value: dt.kavetas_caladas ?? 0 },
-                                    ].map((item, i) => (
-                                      <div key={i}>
-                                        <div style={{ fontSize: '10px', color: '#9ca3af' }}>{item.label}</div>
-                                        <div style={{ fontWeight: '500' }}>{item.value}</div>
+                                      { label: 'Sacos hielo', value: dt.sacos_hielo },
+                                      { label: 'Sellos cable', value: dt.sellos_cable },
+                                      { label: 'Sellos plastico', value: dt.sellos_plastico },
+                                      { label: 'Sellos botella', value: dt.sello_botella },
+                                      { label: 'Fajas', value: dt.fajas },
+                                      { label: 'Kavetas cal.', value: dt.kavetas_caladas },
+                                      { label: 'Kavetas con.', value: dt.kavetas_conicas },
+                                      { label: 'Metabisulfito', value: dt.meta_entregado },
+                                      { label: 'Sal (kg)', value: dt.sal_entregada },
+                                    ].filter(item => item.value > 0).map((item, i) => (
+                                      <div key={i} style={{ background: '#f0f4f8', padding: '4px 10px', borderRadius: '20px' }}>
+                                        <span style={{ color: '#6b7280' }}>{item.label}: </span>
+                                        <span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span>
                                       </div>
                                     ))}
                                   </div>
