@@ -673,6 +673,12 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
         } else if (dt.tipo === 'maritimo_chofer') {
           if (!choferesMap[dt.despacho_id]) choferesMap[dt.despacho_id] = []
           choferesMap[dt.despacho_id].push(dt)
+        } else if (dt.tipo === 'logistica_propia_chofer') {
+          if (!terrestresMap[dt.despacho_id]) terrestresMap[dt.despacho_id] = []
+          const { data: guias } = await supabaseCL
+            .from('guias').select(`*, fincas(nombre), piscinas(numero)`)
+            .eq('despacho_transportista_id', dt.id).order('created_at')
+          terrestresMap[dt.despacho_id].push({ ...dt, guias: guias || [] })
         } else if (dt.tipo === 'terrestre') {
           if (!terrestresMap[dt.despacho_id]) terrestresMap[dt.despacho_id] = []
           const { data: guias } = await supabaseCL
