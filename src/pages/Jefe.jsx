@@ -421,14 +421,7 @@ export default function Jefe() {
               </div>
             )}
 
-            {vista === 'catalogos' && (
-              <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '40px' }}>
-                <button onClick={() => navigate('/catalogos')}
-                  style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '10px', fontSize: '14px', cursor: 'pointer', fontWeight: '500' }}>
-                  Ir a Catalogos →
-                </button>
-              </div>
-            )}
+            {vista === 'catalogos' && <CatalogosInline />}
 
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
