@@ -58,6 +58,7 @@ export default function CatalogosInline() {
 
   async function guardarGabarra() {
     if (!formGabarra.nombre) { alert('Nombre es obligatorio'); return }
+    console.log('editandoGabarra:', editandoGabarra, 'form:', formGabarra)
     setSaving(true)
     if (editandoGabarra) {
       await supabaseCL.from('gabarras').update({
