@@ -3,6 +3,7 @@ import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
+import CatalogosInline from '../components/CatalogosInline'
 
 export default function Jefe() {
   const { perfil, signOut } = useAuth()
