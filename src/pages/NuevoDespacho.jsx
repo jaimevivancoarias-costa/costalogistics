@@ -180,12 +180,31 @@ export default function NuevoDespacho() {
 
   function quitarTransportistaMaritimo(id) { setTransportistasMaritimos(prev => prev.filter(t => t.id !== id)) }
 
+  const [piscinasSeleccionadasFinca, setPiscinasSeleccionadasFinca] = useState([])
+
+  function agregarPiscinaFinca(piscinaId) {
+    if (!piscinaId || piscinasSeleccionadasFinca.find(p => p.id === piscinaId)) return
+    const p = piscinasFinca.find(x => x.id === piscinaId)
+    if (p) setPiscinasSeleccionadasFinca(prev => [...prev, { id: p.id, numero: parseInt(p.numero) }].sort((a, b) => a.numero - b.numero))
+  }
+  
+  function quitarPiscinaFinca(piscinaId) {
+    setPiscinasSeleccionadasFinca(prev => prev.filter(p => p.id !== piscinaId))
+  }
+  
   function agregarFinca() {
     if (!fincaForm.finca_id) { alert('Selecciona una finca'); return }
     const f = fincas.find(x => x.id === fincaForm.finca_id)
-    const p = piscinasFinca.find(x => x.id === fincaForm.piscina_id)
-    setFincasAdicionales(prev => [...prev, { finca_id: fincaForm.finca_id, finca_nombre: f?.nombre, piscina_id: fincaForm.piscina_id || null, piscina_numero: p?.numero || null }])
+    setFincasAdicionales(prev => [...prev, {
+      finca_id: fincaForm.finca_id,
+      finca_nombre: f?.nombre,
+      piscinas: piscinasSeleccionadasFinca,
+      // backward compat
+      piscina_id: piscinasSeleccionadasFinca[0]?.id || null,
+      piscina_numero: piscinasSeleccionadasFinca[0]?.numero || null,
+    }])
     setFincaForm({ finca_id: '', piscina_id: '' })
+    setPiscinasSeleccionadasFinca([])
     setAgregandoFinca(false)
   }
 
@@ -225,7 +244,20 @@ export default function NuevoDespacho() {
   const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }
   const lblG = { ...lbl, color: '#3B6D11' }
   const hoy = new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' })
-
+  function formatPiscinas(fa) {
+    const nums = fa.piscinas?.length > 0
+      ? fa.piscinas.map(p => parseInt(p.numero)).sort((a, b) => a - b)
+      : fa.piscina_numero ? [parseInt(fa.piscina_numero)] : []
+    if (nums.length === 0) return ''
+    const grupos = []
+    let inicio = nums[0], fin = nums[0]
+    for (let i = 1; i < nums.length; i++) {
+      if (nums[i] === fin + 1) { fin = nums[i] }
+      else { grupos.push(inicio === fin ? `P.${inicio}` : `P.${inicio}-P.${fin}`); inicio = nums[i]; fin = nums[i] }
+    }
+    grupos.push(inicio === fin ? `P.${inicio}` : `P.${inicio}-P.${fin}`)
+    return grupos.join('/')
+  }
   return (
     <div style={{ minHeight: '100vh', background: '#f5f5f5' }}>
       <div style={{ background: '#022847', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -297,8 +329,25 @@ export default function NuevoDespacho() {
               )}
             </div>
             <div>
-              <label style={lbl}>Piscina</label>
-              <SearchSelect options={piscinas} value={form.piscina_id} onChange={v => set('piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+              <label style={lbl}>Piscinas</label>
+              <SearchSelect
+                options={piscinasFinca.filter(p => !piscinasSeleccionadasFinca.find(s => s.id === p.id))}
+                value=""
+                onChange={v => agregarPiscinaFinca(v)}
+                placeholder="Agregar piscina..."
+                renderOption={p => `P.${p.numero}`}
+                renderValue={p => `P.${p.numero}`}
+              />
+              {piscinasSeleccionadasFinca.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
+                  {piscinasSeleccionadasFinca.map(p => (
+                    <div key={p.id} style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      P.{p.numero}
+                      <button onClick={() => quitarPiscinaFinca(p.id)} style={{ background: 'none', border: 'none', color: '#0C447C', cursor: 'pointer', fontSize: '11px', padding: '0', lineHeight: 1 }}>✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div>
               <label style={lbl}>Fecha</label>
@@ -319,7 +368,7 @@ export default function NuevoDespacho() {
             <div style={{ fontSize: '11px', fontWeight: '600', color: '#022847', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Fincas adicionales</div>
             {fincasAdicionales.map((f, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#fff', borderRadius: '6px', padding: '8px 10px', border: '0.5px solid #e5e7eb', marginBottom: '6px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '500' }}>{f.finca_nombre}{f.piscina_numero ? ` P.${f.piscina_numero}` : ''}</div>
+                <div style={{ fontSize: '12px', fontWeight: '500' }}>{f.finca_nombre}{formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}</div>
                 <button onClick={() => quitarFinca(i)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
               </div>
             ))}
