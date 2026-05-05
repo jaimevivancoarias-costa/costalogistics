@@ -1171,13 +1171,13 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                 {d.estado !== 'finalizado' && (
                                   <button onClick={() => setMostrandoLogisticaPropia(d.id)}
                                     style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                                    🚚 Logistica propia
+                                    🚚 Logistica cliente
                                   </button>
                                 )}
                                 {d.estado === 'finalizado' && !dts.filter(dt => dt.tipo === 'terrestre').length && (
                                   <button onClick={() => setMostrandoLogisticaPropia(d.id)}
                                     style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                                    Editar logistica propia
+                                    Editar logistica cliente
                                   </button>
                                 )}
                               </div>
