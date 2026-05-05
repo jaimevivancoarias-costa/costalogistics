@@ -510,6 +510,20 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }
   const lbl = { display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px', fontWeight: '500' }
   const fmt = n => `$${(n || 0).toFixed(2)}`
+  function formatPiscinas(fa) {
+    const nums = fa.piscinas?.length > 0
+      ? fa.piscinas.map(p => parseInt(p.numero)).sort((a, b) => a - b)
+      : fa.piscina_numero ? [parseInt(fa.piscina_numero)] : []
+    if (nums.length === 0) return ''
+    const grupos = []
+    let inicio = nums[0], fin = nums[0]
+    for (let i = 1; i < nums.length; i++) {
+      if (nums[i] === fin + 1) { fin = nums[i] }
+      else { grupos.push(inicio === fin ? `P.${inicio}` : `P.${inicio}-P.${fin}`); inicio = nums[i]; fin = nums[i] }
+    }
+    grupos.push(inicio === fin ? `P.${inicio}` : `P.${inicio}-P.${fin}`)
+    return grupos.join('/')
+  }
   return (
     <div style={{ background: '#fefce8', border: '0.5px solid #fde047', borderRadius: '10px', padding: '16px', marginBottom: '12px' }}>
       <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Liquidacion transportistas</div>
@@ -567,6 +581,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   const [mostrandoLiq, setMostrandoLiq] = useState(null)
   const [mostrandoLogisticaPropia, setMostrandoLogisticaPropia] = useState(null)
   const [logisticaPropiaData, setLogisticaPropiaData] = useState({})
+  const [piscinasSeleccionadasEdit, setPiscinasSeleccionadasEdit] = useState([])
   const [gabarras, setGabarras] = useState([])
   const [transportistas, setTransportistas] = useState([])
   const [clientes, setClientes] = useState([])
@@ -677,6 +692,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
 
   function abrirEdicionDespacho(d) {
     setEditandoDespacho(d.id)
+    setPiscinasSeleccionadasEdit([])
     setEditValues({
       cliente_id: d.cliente_id || '', finca_id: d.finca_id || '', fincas_adicionales: d.fincas_adicionales || [],
       gramaje: d.gramaje || '', lbs_programadas: d.lbs_programadas || '', bins_programados: d.bins_programados || '',
@@ -820,7 +836,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                     <td style={{ padding: '8px 10px', fontWeight: '500' }}>{d.clientes?.nombre || <span style={{ color: '#9ca3af' }}>—</span>}</td>
                     <td style={{ padding: '8px 10px', color: '#374151' }}>
                       {[d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null,
-                        ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${f.piscina_numero ? ` P.${f.piscina_numero}` : ''}`))
+                        ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}`))
                       ].filter(Boolean).join(' / ') || '—'}
                     </td>
                     <td style={{ padding: '8px 10px' }}>
@@ -865,7 +881,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                       { label: 'Fecha', value: d.fecha || '—' },
                                       { label: 'Lbs programadas', value: d.lbs_programadas?.toLocaleString() || '—' },
                                       { label: 'Bins', value: d.bins_programados || '—' },
-                                      { label: 'Finca', value: [d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null, ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${f.piscina_numero ? ` P.${f.piscina_numero}` : ''}`))].filter(Boolean).join(' / ') || '—' },
+                                      { label: 'Finca', value: [d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null, ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}`))].filter(Boolean).join(' / ') || '—' },
                                     ].map((item, i) => (
                                       <div key={i}>
                                         <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
@@ -997,17 +1013,21 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                       </div>
                                     ))}
                                   </div>
-                                  <select style={{ ...inp, width: 'auto' }}
-                                    onChange={e => {
-                                      if (!e.target.value) return
-                                      const f = fincas.find(x => x.id === e.target.value)
-                                      if (!f || (editValues.fincas_adicionales || []).find(x => x.finca_id === f.id)) return
-                                      setEditValues(v => ({ ...v, fincas_adicionales: [...(v.fincas_adicionales || []), { finca_id: f.id, finca_nombre: f.nombre, piscina_id: null, piscina_numero: null }] }))
-                                      e.target.value = ''
-                                    }}>
-                                    <option value="">+ Agregar finca adicional...</option>
-                                    {fincas.filter(f => f.id !== editValues.finca_id && !(editValues.fincas_adicionales || []).find(fa => fa.finca_id === f.id)).map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
-                                  </select>
+                                  <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                                    <SearchSelect
+                                      options={fincas.filter(f => f.id !== editValues.finca_id && !(editValues.fincas_adicionales || []).find(fa => fa.finca_id === f.id))}
+                                      value=""
+                                      onChange={v => {
+                                        const f = fincas.find(x => x.id === v)
+                                        if (!f) return
+                                        setEditValues(ev => ({ ...ev, fincas_adicionales: [...(ev.fincas_adicionales || []), { finca_id: f.id, finca_nombre: f.nombre, piscinas: [], piscina_id: null, piscina_numero: null }] }))
+                                        setPiscinasSeleccionadasEdit([])
+                                      }}
+                                      placeholder="+ Agregar finca adicional..."
+                                      renderOption={f => f.nombre}
+                                      renderValue={f => f.nombre}
+                                    />
+                                  </div>
                                 </div>
                               </div>
                               <EditSeccion titulo="Materiales" color="#3B6D11">
