@@ -2,6 +2,21 @@ import { useState, useEffect, useRef } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 
+function formatPiscinas(fa) {
+  const nums = fa.piscinas?.length > 0
+    ? fa.piscinas.map(p => parseInt(p.numero)).sort((a, b) => a - b)
+    : fa.piscina_numero ? [parseInt(fa.piscina_numero)] : []
+  if (nums.length === 0) return ''
+  const grupos = []
+  let inicio = nums[0], fin = nums[0]
+  for (let i = 1; i < nums.length; i++) {
+    if (nums[i] === fin + 1) { fin = nums[i] }
+    else { grupos.push(inicio === fin ? `P.${inicio}` : `P.${inicio}-P.${fin}`); inicio = nums[i]; fin = nums[i] }
+  }
+  grupos.push(inicio === fin ? `P.${inicio}` : `P.${inicio}-P.${fin}`)
+  return grupos.join('/')
+}
+
 function EditSeccion({ titulo, color, children }) {
   const [abierto, setAbierto] = useState(false)
   return (
@@ -510,20 +525,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }
   const lbl = { display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px', fontWeight: '500' }
   const fmt = n => `$${(n || 0).toFixed(2)}`
-  function formatPiscinas(fa) {
-    const nums = fa.piscinas?.length > 0
-      ? fa.piscinas.map(p => parseInt(p.numero)).sort((a, b) => a - b)
-      : fa.piscina_numero ? [parseInt(fa.piscina_numero)] : []
-    if (nums.length === 0) return ''
-    const grupos = []
-    let inicio = nums[0], fin = nums[0]
-    for (let i = 1; i < nums.length; i++) {
-      if (nums[i] === fin + 1) { fin = nums[i] }
-      else { grupos.push(inicio === fin ? `P.${inicio}` : `P.${inicio}-P.${fin}`); inicio = nums[i]; fin = nums[i] }
-    }
-    grupos.push(inicio === fin ? `P.${inicio}` : `P.${inicio}-P.${fin}`)
-    return grupos.join('/')
-  }
+
   return (
     <div style={{ background: '#fefce8', border: '0.5px solid #fde047', borderRadius: '10px', padding: '16px', marginBottom: '12px' }}>
       <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Liquidacion transportistas</div>
