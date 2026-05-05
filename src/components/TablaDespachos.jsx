@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 
@@ -16,33 +16,67 @@ function EditSeccion({ titulo, color, children }) {
   )
 }
 
+function SearchSelect({ options, value, onChange, placeholder, renderOption, renderValue }) {
+  const [query, setQuery] = useState('')
+  const [abierto, setAbierto] = useState(false)
+  const ref = useRef()
+  useEffect(() => {
+    function cerrar(e) { if (ref.current && !ref.current.contains(e.target)) setAbierto(false) }
+    document.addEventListener('mousedown', cerrar)
+    return () => document.removeEventListener('mousedown', cerrar)
+  }, [])
+  const filtrados = options.filter(o => {
+    const texto = renderOption ? renderOption(o) : String(o.label || o.nombre || o.chofer_nombre || '')
+    return texto.toLowerCase().includes(query.toLowerCase())
+  })
+  const seleccionado = options.find(o => o.id === value || o.value === value)
+  const textoSeleccionado = seleccionado ? (renderValue ? renderValue(seleccionado) : (renderOption ? renderOption(seleccionado) : seleccionado.label)) : ''
+  const inp = { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '13px', background: '#fff', color: '#111827', boxSizing: 'border-box' }
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <input style={{ ...inp, cursor: 'pointer' }}
+        value={abierto ? query : textoSeleccionado}
+        placeholder={placeholder || 'Seleccionar...'}
+        onFocus={() => { setAbierto(true); setQuery('') }}
+        onChange={e => { setQuery(e.target.value); setAbierto(true) }}
+      />
+      {abierto && (
+        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: '#fff', border: '1px solid #d1d5db', borderRadius: '8px', boxShadow: '0 4px 16px rgba(0,0,0,0.10)', zIndex: 200, maxHeight: '200px', overflowY: 'auto', marginTop: '2px' }}>
+          {filtrados.length === 0 ? (
+            <div style={{ padding: '10px 12px', fontSize: '12px', color: '#9ca3af' }}>Sin resultados</div>
+          ) : filtrados.map((o, i) => (
+            <div key={o.id || i}
+              onMouseDown={() => { onChange(o.id || o.value); setAbierto(false); setQuery('') }}
+              style={{ padding: '8px 12px', fontSize: '12px', cursor: 'pointer', color: '#111827', background: (o.id || o.value) === value ? '#f0f9ff' : 'transparent', fontWeight: (o.id || o.value) === value ? '600' : '400' }}
+              onMouseEnter={e => e.currentTarget.style.background = '#f0f9ff'}
+              onMouseLeave={e => e.currentTarget.style.background = (o.id || o.value) === value ? '#f0f9ff' : 'transparent'}>
+              {renderOption ? renderOption(o) : (o.label || o.nombre || o.chofer_nombre)}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, onGuardado, onCancelar }) {
   const [form, setForm] = useState({ gabarra_id: '', lbs_programadas: '', observacion: '' })
   const [loading, setLoading] = useState(false)
-
   async function guardar() {
     if (!form.gabarra_id) { alert('Selecciona la gabarra'); return }
     setLoading(true)
-    await supabaseCL.from('despacho_transportistas').insert({
-      despacho_id: despachoId, gabarra_id: form.gabarra_id, tipo: 'maritimo',
-      lbs_programadas: parseFloat(form.lbs_programadas) || 0, observacion: form.observacion || null,
-    })
+    await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despachoId, gabarra_id: form.gabarra_id, tipo: 'maritimo', lbs_programadas: parseFloat(form.lbs_programadas) || 0, observacion: form.observacion || null })
     setLoading(false)
     onGuardado()
   }
-
   const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }
   const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
-
   return (
     <div style={{ background: '#f0f4f8', borderRadius: '8px', padding: '12px', marginBottom: '10px' }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
         <div>
           <label style={lbl}>Gabarra / bote *</label>
-          <select style={inp} value={form.gabarra_id} onChange={e => setForm(f => ({ ...f, gabarra_id: e.target.value }))}>
-            <option value="">Seleccionar...</option>
-            {gabarras.filter(g => !maritimosExistentes.find(m => m.gabarra_id === g.id)).map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
-          </select>
+          <SearchSelect options={gabarras.filter(g => !maritimosExistentes.find(m => m.gabarra_id === g.id))} value={form.gabarra_id} onChange={v => setForm(f => ({ ...f, gabarra_id: v }))} placeholder="Buscar gabarra..." renderOption={g => g.nombre} renderValue={g => g.nombre} />
         </div>
         <div>
           <label style={lbl}>Lbs programadas</label>
@@ -54,9 +88,7 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, onGuard
         <input type="text" style={inp} value={form.observacion} onChange={e => setForm(f => ({ ...f, observacion: e.target.value }))} placeholder="ej. Esto pesca en la madrugada del lunes" />
       </div>
       <div style={{ display: 'flex', gap: '6px' }}>
-        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#93c5fd' : '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-          {loading ? 'Guardando...' : 'Agregar gabarra'}
-        </button>
+        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#93c5fd' : '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>{loading ? 'Guardando...' : 'Agregar gabarra'}</button>
         <button onClick={onCancelar} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
       </div>
     </div>
@@ -65,36 +97,24 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, onGuard
 
 function FormTransportista({ despacho, transportistaExistente = null, transportistas, fincas, onGuardado, onCancelar }) {
   const mesActual = new Date().getMonth() + 1
-  const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 23
+  const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
   const [transportistaId, setTransportistaId] = useState(transportistaExistente?.transportista_id || '')
   const [materiales, setMateriales] = useState({
-    sacos_hielo: transportistaExistente?.sacos_hielo || 0,
-    sellos_cable: transportistaExistente?.sellos_cable || 0,
-    sellos_plastico: transportistaExistente?.sellos_plastico || 0,
-    sello_botella: transportistaExistente?.sello_botella || 0,
-    fajas: transportistaExistente?.fajas || 0,
-    kavetas_caladas: transportistaExistente?.kavetas_caladas || 0,
-    kavetas_conicas: transportistaExistente?.kavetas_conicas || 0,
-    meta_entregado: transportistaExistente?.meta_entregado || 0,
-    meta_devuelto: transportistaExistente?.meta_devuelto || 0,
-    sal_entregada: transportistaExistente?.sal_entregada || 0,
-    sal_devuelta: transportistaExistente?.sal_devuelta || 0,
-    bins_devueltos: transportistaExistente?.bins_devueltos || 0,
+    sacos_hielo: transportistaExistente?.sacos_hielo || 0, sellos_cable: transportistaExistente?.sellos_cable || 0,
+    sellos_plastico: transportistaExistente?.sellos_plastico || 0, sello_botella: transportistaExistente?.sello_botella || 0,
+    fajas: transportistaExistente?.fajas || 0, kavetas_caladas: transportistaExistente?.kavetas_caladas || 0,
+    kavetas_conicas: transportistaExistente?.kavetas_conicas || 0, meta_entregado: transportistaExistente?.meta_entregado || 0,
+    meta_devuelto: transportistaExistente?.meta_devuelto || 0, sal_entregada: transportistaExistente?.sal_entregada || 0,
+    sal_devuelta: transportistaExistente?.sal_devuelta || 0, bins_devueltos: transportistaExistente?.bins_devueltos || 0,
     kavetas_caladas_devueltas: transportistaExistente?.kavetas_caladas_devueltas || 0,
     kavetas_conicas_devueltas: transportistaExistente?.kavetas_conicas_devueltas || 0,
-    sellos_devueltos: transportistaExistente?.sellos_devueltos || 0,
-    fajas_devueltas: transportistaExistente?.fajas_devueltas || 0,
-    sacos_hielo_devueltos: transportistaExistente?.sacos_hielo_devueltos || 0,
-    observacion: transportistaExistente?.observacion || '',
+    sellos_devueltos: transportistaExistente?.sellos_devueltos || 0, fajas_devueltas: transportistaExistente?.fajas_devueltas || 0,
+    sacos_hielo_devueltos: transportistaExistente?.sacos_hielo_devueltos || 0, observacion: transportistaExistente?.observacion || '',
   })
   const [guias, setGuias] = useState(
     transportistaExistente?.guias?.length > 0
-      ? transportistaExistente.guias.map(g => ({
-          numero_guia: g.numero_guia || '', finca_id: g.finca_id || despacho.finca_id || '',
-          piscina_id: g.piscina_id || despacho.piscina_id || '', lbs_programadas: g.lbs_programadas || despacho.lbs_programadas || '',
-          lbs_recibidas: g.lbs_recibidas ?? '', bins: g.bins || '',
-        }))
+      ? transportistaExistente.guias.map(g => ({ numero_guia: g.numero_guia || '', finca_id: g.finca_id || despacho.finca_id || '', piscina_id: g.piscina_id || despacho.piscina_id || '', lbs_programadas: g.lbs_programadas || despacho.lbs_programadas || '', lbs_recibidas: g.lbs_recibidas ?? '', bins: g.bins || '' }))
       : [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || '', lbs_programadas: despacho.lbs_programadas || '', lbs_recibidas: '', bins: '' }]
   )
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
@@ -111,9 +131,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   }, [guias])
 
   useEffect(() => {
-    if (binsTotal > 0) {
-      setMateriales(m => ({ ...m, sacos_hielo: binsTotal * multiplicador, sellos_cable: m.sellos_plastico > 0 ? 0 : binsTotal * 4 }))
-    }
+    if (binsTotal > 0) setMateriales(m => ({ ...m, sacos_hielo: binsTotal * multiplicador, sellos_cable: m.sellos_plastico > 0 ? 0 : binsTotal * 4 }))
   }, [binsTotal, multiplicador])
 
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
@@ -129,9 +147,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     if (transportistaExistente?.id) {
       await supabaseCL.from('despacho_transportistas').update({ ...materiales, bins_total: binsTotal }).eq('id', transportistaExistente.id)
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
-      const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho')
-        .select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas')
-        .eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).single()
+      const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).single()
       if (liqExistente) {
         const tarifa = parseFloat(liqExistente.tarifa_bin) || 28.84
         const total_bruto = binsTotal * tarifa + (parseFloat(liqExistente.trasbordo) || 0) + (parseFloat(liqExistente.bins_adicionales) || 0) * tarifa + (parseFloat(liqExistente.standby) || 0)
@@ -140,24 +156,19 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         await supabaseCL.from('liquidacion_despacho').update({ bins_transportados: binsTotal, total_pagar, total_descuentos }).eq('id', liqExistente.id)
       }
     } else {
-      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({
-        despacho_id: despacho.id, transportista_id: transportistaId, tipo: 'terrestre', ...materiales, bins_total: binsTotal,
-      }).select().single()
+      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: transportistaId, tipo: 'terrestre', ...materiales, bins_total: binsTotal }).select().single()
       dtId = dt?.id
     }
-    const { error: guiasError } = await supabaseCL.from('guias').insert(
-      guias.map(g => ({
-        despacho_id: despacho.id, despacho_transportista_id: dtId,
-        transportista_id: transportistaExistente?.transportista_id || transportistaId,
-        cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null,
-        piscina_id: g.piscina_id || null, numero_guia: g.numero_guia,
-        lbs_programadas: parseFloat(g.lbs_programadas) || despacho.lbs_programadas || 0,
-        lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
-        bins: parseInt(g.bins) || 0,
-        estado: (g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined) ? 'recibido' : 'pendiente',
-      }))
-    )
-    if (guiasError) { alert('Error guardando guias: ' + guiasError.message); setLoading(false); return }
+    await supabaseCL.from('guias').insert(guias.map(g => ({
+      despacho_id: despacho.id, despacho_transportista_id: dtId,
+      transportista_id: transportistaExistente?.transportista_id || transportistaId,
+      cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null,
+      piscina_id: g.piscina_id || null, numero_guia: g.numero_guia,
+      lbs_programadas: parseFloat(g.lbs_programadas) || despacho.lbs_programadas || 0,
+      lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
+      bins: parseInt(g.bins) || 0,
+      estado: (g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined) ? 'recibido' : 'pendiente',
+    })))
     await supabaseCL.from('despachos').update({ estado: 'despachado' }).eq('id', despacho.id).eq('estado', 'planificado')
     setLoading(false)
     onGuardado()
@@ -183,10 +194,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       {!transportistaExistente && (
         <div style={{ marginBottom: '14px' }}>
           <label style={lblV}>Transportista *</label>
-          <select style={inp} value={transportistaId} onChange={e => setTransportistaId(e.target.value)}>
-            <option value="">Seleccionar...</option>
-            {transportistas.map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
-          </select>
+          <SearchSelect options={transportistas} value={transportistaId} onChange={v => setTransportistaId(v)} placeholder="Buscar transportista..." renderOption={t => `${t.chofer_nombre} — ${t.placa}`} renderValue={t => `${t.chofer_nombre} — ${t.placa}`} />
         </div>
       )}
       {transportistaExistente && (
@@ -213,37 +221,24 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
               <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setGuia(i, 'lbs_programadas', e.target.value)} placeholder="0" /></div>
               <div>
                 <label style={lbl}>Finca origen</label>
-                <select style={inp} value={g.finca_id} onChange={e => setGuia(i, 'finca_id', e.target.value)}>
-                  <option value="">Seleccionar...</option>
-                  {fincas.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
-                </select>
+                <SearchSelect options={fincas} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
               </div>
               <div>
                 <label style={lbl}>Piscina</label>
-                <select style={inp} value={g.piscina_id} onChange={e => setGuia(i, 'piscina_id', e.target.value)}>
-                  <option value="">Seleccionar...</option>
-                  {(piscinasPorFinca[g.finca_id] || []).map(p => <option key={p.id} value={p.id}>P.{p.numero}</option>)}
-                </select>
+                <SearchSelect options={piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
               </div>
             </div>
           </div>
         ))}
       </div>
-
-      {/* Materiales */}
       <div style={{ background: '#EAF3DE', borderRadius: '8px', padding: '12px', marginBottom: '12px' }}>
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase' }}>Materiales usados</div>
-        {/* Selector temporada */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '8px 10px', background: '#fff', borderRadius: '8px' }}>
           <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
           <button onClick={() => { setMultiplicador(22); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 22 })) }}
-            style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 20 ? '#022847' : '#e5e7eb', color: multiplicador === 20 ? '#fff' : '#374151' }}>
-            Fria (x22)
-          </button>
+            style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 22 ? '#022847' : '#e5e7eb', color: multiplicador === 22 ? '#fff' : '#374151' }}>Fria (x22)</button>
           <button onClick={() => { setMultiplicador(23); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 23 })) }}
-            style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 24 ? '#022847' : '#e5e7eb', color: multiplicador === 24 ? '#fff' : '#374151' }}>
-            Caliente (x23)
-          </button>
+            style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 23 ? '#022847' : '#e5e7eb', color: multiplicador === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
           {binsTotal > 0 && <span style={{ fontSize: '11px', color: '#6b7280' }}>= {binsTotal * multiplicador} sacos para {binsTotal} bins</span>}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
@@ -258,7 +253,6 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           <div><label style={lblG}>Sal (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.sal_entregada} onChange={e => setMat('sal_entregada', e.target.value)} /></div>
         </div>
       </div>
-
       <EditSeccion titulo="Devoluciones" color="#dc2626">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
           <div><label style={lblR}>Bins devueltos</label><input type="number" inputMode="numeric" style={inp} value={materiales.bins_devueltos} onChange={e => setMat('bins_devueltos', e.target.value)} /></div>
@@ -276,60 +270,9 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         <textarea style={{ ...inp, height: '60px', resize: 'vertical', width: '100%' }} value={materiales.observacion} onChange={e => setMat('observacion', e.target.value)} />
       </div>
       <div style={{ display: 'flex', gap: '8px' }}>
-        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#93c5fd' : '#0D6CB0', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>
-          {loading ? 'Guardando...' : 'Guardar transportista'}
-        </button>
+        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#93c5fd' : '#0D6CB0', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>{loading ? 'Guardando...' : 'Guardar transportista'}</button>
         <button onClick={onCancelar} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '10px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>Cancelar</button>
       </div>
-    </div>
-  )
-}
-
-function SearchSelect({ options, value, onChange, placeholder, renderOption, renderValue }) {
-  const [query, setQuery] = useState('')
-  const [abierto, setAbierto] = useState(false)
-  const ref = React.useRef()
-
-  useEffect(() => {
-    function cerrar(e) { if (ref.current && !ref.current.contains(e.target)) setAbierto(false) }
-    document.addEventListener('mousedown', cerrar)
-    return () => document.removeEventListener('mousedown', cerrar)
-  }, [])
-
-  const filtrados = options.filter(o => {
-    const texto = renderOption ? renderOption(o) : String(o.label || o.nombre || o.chofer_nombre || '')
-    return texto.toLowerCase().includes(query.toLowerCase())
-  })
-
-  const seleccionado = options.find(o => o.id === value || o.value === value)
-  const textoSeleccionado = seleccionado ? (renderValue ? renderValue(seleccionado) : (renderOption ? renderOption(seleccionado) : seleccionado.label)) : ''
-
-  const inp = { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '13px', background: '#fff', color: '#111827', boxSizing: 'border-box' }
-
-  return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <input
-        style={{ ...inp, cursor: 'pointer' }}
-        value={abierto ? query : textoSeleccionado}
-        placeholder={placeholder || 'Seleccionar...'}
-        onFocus={() => { setAbierto(true); setQuery('') }}
-        onChange={e => { setQuery(e.target.value); setAbierto(true) }}
-      />
-      {abierto && (
-        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: '#fff', border: '1px solid #d1d5db', borderRadius: '8px', boxShadow: '0 4px 16px rgba(0,0,0,0.10)', zIndex: 200, maxHeight: '200px', overflowY: 'auto', marginTop: '2px' }}>
-          {filtrados.length === 0 ? (
-            <div style={{ padding: '10px 12px', fontSize: '12px', color: '#9ca3af' }}>Sin resultados</div>
-          ) : filtrados.map((o, i) => (
-            <div key={o.id || i}
-              onMouseDown={() => { onChange(o.id || o.value); setAbierto(false); setQuery('') }}
-              style={{ padding: '8px 12px', fontSize: '12px', cursor: 'pointer', color: '#111827', background: (o.id || o.value) === value ? '#f0f9ff' : 'transparent', fontWeight: (o.id || o.value) === value ? '600' : '400' }}
-              onMouseEnter={e => e.target.style.background = '#f0f9ff'}
-              onMouseLeave={e => e.target.style.background = (o.id || o.value) === value ? '#f0f9ff' : 'transparent'}>
-              {renderOption ? renderOption(o) : (o.label || o.nombre || o.chofer_nombre)}
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
@@ -338,35 +281,19 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
   const mesActual = new Date().getMonth() + 1
   const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
-  const [choferes, setChoferes] = useState(
-    choferesExistentes?.map(dt => ({ ...dt.transportistas, id: dt.transportista_id })) || []
-  )
+  const [choferes, setChoferes] = useState(choferesExistentes?.map(dt => ({ ...dt.transportistas, id: dt.transportista_id })) || [])
   const [materiales, setMateriales] = useState({
-    sacos_hielo: datosExistentes?.sacos_hielo || 0,
-    sellos_cable: datosExistentes?.sellos_cable || 0,
-    sellos_plastico: datosExistentes?.sellos_plastico || 0,
-    sello_botella: datosExistentes?.sello_botella || 0,
-    fajas: datosExistentes?.fajas || 0,
-    kavetas_caladas: datosExistentes?.kavetas_caladas || 0,
-    kavetas_conicas: datosExistentes?.kavetas_conicas || 0,
-    meta_entregado: datosExistentes?.meta_entregado || 0,
-    sal_entregada: datosExistentes?.sal_entregada || 0,
-    observacion: datosExistentes?.observacion || '',
+    sacos_hielo: datosExistentes?.sacos_hielo || 0, sellos_cable: datosExistentes?.sellos_cable || 0,
+    sellos_plastico: datosExistentes?.sellos_plastico || 0, sello_botella: datosExistentes?.sello_botella || 0,
+    fajas: datosExistentes?.fajas || 0, kavetas_caladas: datosExistentes?.kavetas_caladas || 0,
+    kavetas_conicas: datosExistentes?.kavetas_conicas || 0, meta_entregado: datosExistentes?.meta_entregado || 0,
+    sal_entregada: datosExistentes?.sal_entregada || 0, observacion: datosExistentes?.observacion || '',
   })
   const [guiasPorChofer, setGuiasPorChofer] = useState(() => {
     const map = {}
     choferesExistentes?.forEach(dt => {
-      map[dt.transportista_id] = (dt.guias || []).map(g => ({
-        numero_guia: g.numero_guia || '',
-        finca_id: g.finca_id || despacho.finca_id || '',
-        piscina_id: g.piscina_id || '',
-        lbs_programadas: g.lbs_programadas || '',
-        lbs_recibidas: g.lbs_recibidas ?? '',
-        bins: g.bins || '',
-      }))
-      if (!map[dt.transportista_id]?.length) {
-        map[dt.transportista_id] = [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }]
-      }
+      map[dt.transportista_id] = (dt.guias || []).map(g => ({ numero_guia: g.numero_guia || '', finca_id: g.finca_id || despacho.finca_id || '', piscina_id: g.piscina_id || '', lbs_programadas: g.lbs_programadas || '', lbs_recibidas: g.lbs_recibidas ?? '', bins: g.bins || '' }))
+      if (!map[dt.transportista_id]?.length) map[dt.transportista_id] = [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }]
     })
     return map
   })
@@ -375,7 +302,6 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
   const [mostrandoNuevoChofer, setMostrandoNuevoChofer] = useState(false)
   const [nuevoChofer, setNuevoChofer] = useState({ placa: '', chofer_nombre: '', chofer_cedula: '', chofer_celular: '', tipo: 'externo' })
   const [guardandoChofer, setGuardandoChofer] = useState(false)
-  const [choferQuery, setChoferQuery] = useState('')
 
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
 
@@ -395,14 +321,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
       const continuar = window.confirm(`La placa ${nuevoChofer.placa.toUpperCase()} ya existe para: ${existe.map(e => e.chofer_nombre).join(', ')}\n¿Agregar igual?`)
       if (!continuar) { setGuardandoChofer(false); return }
     }
-    const { data: nuevo } = await supabaseCL.from('transportistas').insert({
-      placa: nuevoChofer.placa.toUpperCase(),
-      chofer_nombre: nuevoChofer.chofer_nombre.toUpperCase(),
-      chofer_cedula: nuevoChofer.chofer_cedula || null,
-      chofer_celular: nuevoChofer.chofer_celular || null,
-      tipo: nuevoChofer.tipo,
-      activo: true,
-    }).select().single()
+    const { data: nuevo } = await supabaseCL.from('transportistas').insert({ placa: nuevoChofer.placa.toUpperCase(), chofer_nombre: nuevoChofer.chofer_nombre.toUpperCase(), chofer_cedula: nuevoChofer.chofer_cedula || null, chofer_celular: nuevoChofer.chofer_celular || null, tipo: nuevoChofer.tipo, activo: true }).select().single()
     if (nuevo) {
       setChoferes(prev => [...prev, nuevo])
       setGuiasPorChofer(prev => ({ ...prev, [nuevo.id]: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }] }))
@@ -417,17 +336,9 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
     setGuiasPorChofer(prev => { const n = { ...prev }; delete n[id]; return n })
   }
 
-  function setGuia(choferId, i, f, v) {
-    setGuiasPorChofer(prev => ({ ...prev, [choferId]: prev[choferId].map((g, idx) => idx === i ? { ...g, [f]: v } : g) }))
-  }
-
-  function agregarGuia(choferId) {
-    setGuiasPorChofer(prev => ({ ...prev, [choferId]: [...(prev[choferId] || []), { numero_guia: '', finca_id: '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }] }))
-  }
-
-  function quitarGuia(choferId, i) {
-    setGuiasPorChofer(prev => ({ ...prev, [choferId]: prev[choferId].filter((_, idx) => idx !== i) }))
-  }
+  function setGuia(choferId, i, f, v) { setGuiasPorChofer(prev => ({ ...prev, [choferId]: prev[choferId].map((g, idx) => idx === i ? { ...g, [f]: v } : g) })) }
+  function agregarGuia(choferId) { setGuiasPorChofer(prev => ({ ...prev, [choferId]: [...(prev[choferId] || []), { numero_guia: '', finca_id: '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }] })) }
+  function quitarGuia(choferId, i) { setGuiasPorChofer(prev => ({ ...prev, [choferId]: prev[choferId].filter((_, idx) => idx !== i) })) }
 
   useEffect(() => {
     const todasGuias = Object.values(guiasPorChofer).flat()
@@ -448,30 +359,16 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
     setLoading(true)
     await supabaseCL.from('despacho_transportistas').delete().eq('despacho_id', despacho.id).eq('tipo', 'logistica_propia')
     await supabaseCL.from('despacho_transportistas').delete().eq('despacho_id', despacho.id).eq('tipo', 'logistica_propia_chofer')
-    await supabaseCL.from('despacho_transportistas').insert({
-      despacho_id: despacho.id, tipo: 'logistica_propia', bins_total: binsTotal, ...materiales,
-    })
+    await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, tipo: 'logistica_propia', bins_total: binsTotal, ...materiales })
     for (const chofer of choferes) {
       if (!chofer?.id) continue
-      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({
-        despacho_id: despacho.id, transportista_id: chofer.id, tipo: 'logistica_propia_chofer',
-        bins_total: (guiasPorChofer[chofer.id] || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0),
-      }).select().single()
+      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: chofer.id, tipo: 'logistica_propia_chofer', bins_total: (guiasPorChofer[chofer.id] || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) }).select().single()
       const guias = guiasPorChofer[chofer.id] || []
       if (guias.length && dt?.id) {
-        await supabaseCL.from('guias').insert(guias.map(g => ({
-          despacho_id: despacho.id, despacho_transportista_id: dt.id, transportista_id: chofer.id,
-          cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null,
-          piscina_id: g.piscina_id || null, numero_guia: g.numero_guia,
-          lbs_programadas: parseFloat(g.lbs_programadas) || despacho.lbs_programadas || 0,
-          lbs_recibidas: g.lbs_recibidas !== '' ? parseFloat(g.lbs_recibidas) : null,
-          bins: parseInt(g.bins) || 0, estado: g.lbs_recibidas !== '' ? 'recibido' : 'pendiente',
-        })))
+        await supabaseCL.from('guias').insert(guias.map(g => ({ despacho_id: despacho.id, despacho_transportista_id: dt.id, transportista_id: chofer.id, cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null, piscina_id: g.piscina_id || null, numero_guia: g.numero_guia, lbs_programadas: parseFloat(g.lbs_programadas) || despacho.lbs_programadas || 0, lbs_recibidas: g.lbs_recibidas !== '' ? parseFloat(g.lbs_recibidas) : null, bins: parseInt(g.bins) || 0, estado: g.lbs_recibidas !== '' ? 'recibido' : 'pendiente' })))
       }
     }
-    await supabaseCL.from('despachos').update({
-      estado: 'finalizado', lbs_recibidas_propias: lbsRecibidasTotal || null,
-    }).eq('id', despacho.id)
+    await supabaseCL.from('despachos').update({ estado: 'finalizado', lbs_recibidas_propias: lbsRecibidasTotal || null }).eq('id', despacho.id)
     setLoading(false)
     onGuardado()
   }
@@ -481,7 +378,6 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
   const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
   const lblV = { ...lbl, color: '#15803d' }
   const lblG = { ...lbl, color: '#3B6D11' }
-
   const transportistasDisponibles = transportistas.filter(t => !choferes.find(c => c?.id === t.id))
 
   return (
@@ -494,18 +390,11 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
         {lbsRecibidasTotal > 0 && <> · Lbs recibidas: <strong style={{ color: lbsRecibidasTotal >= despacho.lbs_programadas ? '#15803d' : '#dc2626' }}>{lbsRecibidasTotal.toLocaleString()}</strong></>}
         {binsTotal > 0 && <> · Bins total: <strong>{binsTotal}</strong></>}
       </div>
-
-      {/* Choferes */}
       <div style={{ marginBottom: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
           <label style={{ ...lbl, fontSize: '12px', fontWeight: '600', color: '#15803d', textTransform: 'uppercase' }}>Choferes y guias</label>
-          <button onClick={() => setMostrandoNuevoChofer(v => !v)}
-            style={{ background: 'none', border: '1px solid #15803d', color: '#15803d', padding: '3px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
-            + Chofer nuevo
-          </button>
+          <button onClick={() => setMostrandoNuevoChofer(v => !v)} style={{ background: 'none', border: '1px solid #15803d', color: '#15803d', padding: '3px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Chofer nuevo</button>
         </div>
-
-        {/* Mini-form nuevo chofer */}
         {mostrandoNuevoChofer && (
           <div style={{ background: '#fff', border: '0.5px solid #bbf7d0', borderRadius: '8px', padding: '12px', marginBottom: '10px' }}>
             <div style={{ fontSize: '11px', fontWeight: '600', color: '#15803d', marginBottom: '10px', textTransform: 'uppercase' }}>Registrar chofer nuevo</div>
@@ -522,30 +411,14 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
               </div>
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
-              <button onClick={guardarNuevoChofer} disabled={guardandoChofer}
-                style={{ background: guardandoChofer ? '#86efac' : '#15803d', color: '#fff', border: 'none', padding: '7px 16px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
-                {guardandoChofer ? 'Guardando...' : 'Guardar y agregar'}
-              </button>
-              <button onClick={() => setMostrandoNuevoChofer(false)}
-                style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 12px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                Cancelar
-              </button>
+              <button onClick={guardarNuevoChofer} disabled={guardandoChofer} style={{ background: guardandoChofer ? '#86efac' : '#15803d', color: '#fff', border: 'none', padding: '7px 16px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>{guardandoChofer ? 'Guardando...' : 'Guardar y agregar'}</button>
+              <button onClick={() => setMostrandoNuevoChofer(false)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 12px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
             </div>
           </div>
         )}
-
-        {/* SearchSelect chofer existente */}
         <div style={{ marginBottom: '10px' }}>
-          <SearchSelect
-            options={transportistasDisponibles}
-            value=""
-            onChange={id => agregarChofer(id)}
-            placeholder="Buscar y agregar chofer existente..."
-            renderOption={t => `${t.chofer_nombre} — ${t.placa}`}
-            renderValue={t => `${t.chofer_nombre} — ${t.placa}`}
-          />
+          <SearchSelect options={transportistasDisponibles} value="" onChange={id => agregarChofer(id)} placeholder="Buscar y agregar chofer existente..." renderOption={t => `${t.chofer_nombre} — ${t.placa}`} renderValue={t => `${t.chofer_nombre} — ${t.placa}`} />
         </div>
-
         {choferes.map(chofer => {
           if (!chofer?.id) return null
           const guias = guiasPorChofer[chofer.id] || []
@@ -557,9 +430,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
                   <span style={{ fontWeight: '600', fontSize: '13px', color: '#022847' }}>{chofer.chofer_nombre}</span>
                   <span style={{ marginLeft: '8px', fontSize: '12px', color: '#6b7280', fontFamily: 'monospace' }}>{chofer.placa}</span>
                   <span style={{ marginLeft: '8px', background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{binsCamion} bins</span>
-                  <span style={{ marginLeft: '6px', background: chofer.tipo === 'interno' ? '#EAF3DE' : '#f3f4f6', color: chofer.tipo === 'interno' ? '#27500A' : '#6b7280', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>
-                    {chofer.tipo === 'interno' ? 'Interno' : 'Externo'}
-                  </span>
+                  <span style={{ marginLeft: '6px', background: chofer.tipo === 'interno' ? '#EAF3DE' : '#f3f4f6', color: chofer.tipo === 'interno' ? '#27500A' : '#6b7280', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{chofer.tipo === 'interno' ? 'Interno' : 'Externo'}</span>
                 </div>
                 <div style={{ display: 'flex', gap: '6px' }}>
                   <button onClick={() => agregarGuia(chofer.id)} style={{ background: '#15803d', color: '#fff', border: 'none', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Guia</button>
@@ -577,28 +448,8 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
                     <div><label style={lblV}>Lbs recibidas</label><input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => setGuia(chofer.id, i, 'lbs_recibidas', e.target.value)} placeholder="0" /></div>
                     <div><label style={lblV}>Bins</label><input type="number" inputMode="numeric" style={inpG} value={g.bins} onChange={e => setGuia(chofer.id, i, 'bins', e.target.value)} placeholder="0" /></div>
                     <div><label style={lbl}>Lbs prog.</label><input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setGuia(chofer.id, i, 'lbs_programadas', e.target.value)} placeholder="0" /></div>
-                    <div>
-                      <label style={lbl}>Finca</label>
-                      <SearchSelect
-                        options={fincas}
-                        value={g.finca_id}
-                        onChange={v => setGuia(chofer.id, i, 'finca_id', v)}
-                        placeholder="Buscar finca..."
-                        renderOption={f => f.nombre}
-                        renderValue={f => f.nombre}
-                      />
-                    </div>
-                    <div>
-                      <label style={lbl}>Piscina</label>
-                      <SearchSelect
-                        options={piscinasPorFinca[g.finca_id] || []}
-                        value={g.piscina_id}
-                        onChange={v => setGuia(chofer.id, i, 'piscina_id', v)}
-                        placeholder="Piscina..."
-                        renderOption={p => `P.${p.numero}`}
-                        renderValue={p => `P.${p.numero}`}
-                      />
-                    </div>
+                    <div><label style={lbl}>Finca</label><SearchSelect options={fincas} value={g.finca_id} onChange={v => setGuia(chofer.id, i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} /></div>
+                    <div><label style={lbl}>Piscina</label><SearchSelect options={piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(chofer.id, i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} /></div>
                   </div>
                 </div>
               ))}
@@ -606,20 +457,12 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
           )
         })}
       </div>
-
-      {/* Materiales */}
       <div style={{ background: '#EAF3DE', borderRadius: '8px', padding: '12px', marginBottom: '12px' }}>
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase' }}>Materiales usados</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '8px 10px', background: '#fff', borderRadius: '8px' }}>
           <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
-          <button onClick={() => { setMultiplicador(22); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 22 })) }}
-            style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 22 ? '#022847' : '#e5e7eb', color: multiplicador === 22 ? '#fff' : '#374151' }}>
-            Fria (x22)
-          </button>
-          <button onClick={() => { setMultiplicador(23); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 23 })) }}
-            style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 23 ? '#022847' : '#e5e7eb', color: multiplicador === 23 ? '#fff' : '#374151' }}>
-            Caliente (x23)
-          </button>
+          <button onClick={() => { setMultiplicador(22); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 22 })) }} style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 22 ? '#022847' : '#e5e7eb', color: multiplicador === 22 ? '#fff' : '#374151' }}>Fria (x22)</button>
+          <button onClick={() => { setMultiplicador(23); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 23 })) }} style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 23 ? '#022847' : '#e5e7eb', color: multiplicador === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
           {binsTotal > 0 && <span style={{ fontSize: '11px', color: '#6b7280' }}>= {binsTotal * multiplicador} sacos para {binsTotal} bins</span>}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
@@ -638,27 +481,17 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
           <textarea style={{ ...inp, height: '60px', resize: 'vertical', width: '100%' }} value={materiales.observacion} onChange={e => setMat('observacion', e.target.value)} />
         </div>
       </div>
-
       <div style={{ display: 'flex', gap: '8px' }}>
-        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#86efac' : '#15803d', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>
-          {loading ? 'Guardando...' : 'Guardar y finalizar'}
-        </button>
+        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#86efac' : '#15803d', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>{loading ? 'Guardando...' : 'Guardar y finalizar'}</button>
         <button onClick={onCancelar} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '10px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>Cancelar</button>
       </div>
     </div>
   )
 }
+
 function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado, onCancelar }) {
   const esExpotuna = despacho.clientes?.nombre?.toUpperCase().includes('EXPOTUNA')
-    const [rows, setRows] = useState(
-      transportistasDespacho.map(dt => ({
-        transportista_id: dt.transportista_id,
-        transportista_nombre: dt.transportistas?.chofer_nombre,
-        transportista_placa: dt.transportistas?.placa,
-        bins_transportados: dt.bins_total || 0,
-        tarifa_bin: esExpotuna ? 32.46 : 28.84, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, descuento_kavetas: 0, observacion: '',
-      }))
-    )
+  const [rows, setRows] = useState(transportistasDespacho.map(dt => ({ transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre, transportista_placa: dt.transportistas?.placa, bins_transportados: dt.bins_total || 0, tarifa_bin: esExpotuna ? 32.46 : 28.84, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, descuento_kavetas: 0, observacion: '' })))
   const [loading, setLoading] = useState(false)
   function setRow(i, f, v) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, [f]: v } : r)) }
   function calcTotales(r) {
@@ -670,10 +503,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   async function guardar() {
     setLoading(true)
     await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', despacho.id)
-    await supabaseCL.from('liquidacion_despacho').insert(rows.map(r => {
-      const { bruto, descuentos, total } = calcTotales(r)
-      return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 28.84, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, aprobada: false }
-    }))
+    await supabaseCL.from('liquidacion_despacho').insert(rows.map(r => { const { bruto, descuentos, total } = calcTotales(r); return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 28.84, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, aprobada: false } }))
     setLoading(false)
     onGuardado()
   }
@@ -712,9 +542,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
         <span style={{ color: '#fff', fontSize: '20px', fontWeight: '700' }}>{fmt(totalGeneral)}</span>
       </div>
       <div style={{ display: 'flex', gap: '8px' }}>
-        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#fde047' : '#713f12', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>
-          {loading ? 'Guardando...' : 'Guardar liquidacion'}
-        </button>
+        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#fde047' : '#713f12', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>{loading ? 'Guardando...' : 'Guardar liquidacion'}</button>
         <button onClick={onCancelar} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '10px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>Cancelar</button>
       </div>
     </div>
@@ -743,13 +571,18 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   const [transportistas, setTransportistas] = useState([])
   const [clientes, setClientes] = useState([])
   const [fincas, setFincas] = useState([])
+  // Filtros
+  const [filtroFecha, setFiltroFecha] = useState('')
+  const [filtroCliente, setFiltroCliente] = useState('')
+  const [filtroFinca, setFiltroFinca] = useState('')
+  const [filtroEstado, setFiltroEstado] = useState('')
 
   useEffect(() => { if (aguajeId) { cargarDespachos(); cargarCatalogos() } }, [aguajeId])
 
   async function cargarCatalogos() {
     const [g, t, c, f] = await Promise.all([
       supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
-      supabaseCL.from('transportistas').select('id, placa, chofer_nombre, chofer_cedula, chofer_celular').eq('activo', true).order('chofer_nombre'),
+      supabaseCL.from('transportistas').select('id, placa, chofer_nombre, chofer_cedula, chofer_celular, tipo').eq('activo', true).order('chofer_nombre'),
       supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
       supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
     ])
@@ -770,14 +603,29 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
 
     if (data?.length) {
       const ids = data.map(d => d.id)
+
+      // Fix delay: un solo query para todos los DTs + guías en batch
       const { data: dts } = await supabaseCL
         .from('despacho_transportistas')
         .select(`*, transportistas(placa, chofer_nombre, chofer_cedula, chofer_celular), gabarras(nombre)`)
         .in('despacho_id', ids).order('created_at')
 
+      const dtIds = (dts || []).filter(dt => dt.tipo === 'logistica_propia_chofer' || dt.tipo === 'terrestre').map(dt => dt.id)
+
+      const { data: todasGuias } = dtIds.length > 0
+        ? await supabaseCL.from('guias').select(`*, fincas(nombre), piscinas(numero)`).in('despacho_transportista_id', dtIds).order('created_at')
+        : { data: [] }
+
+      const guiasPorDt = {}
+      ;(todasGuias || []).forEach(g => {
+        if (!guiasPorDt[g.despacho_transportista_id]) guiasPorDt[g.despacho_transportista_id] = []
+        guiasPorDt[g.despacho_transportista_id].push(g)
+      })
+
       const maritimosMap = {}
       const terrestresMap = {}
       const choferesMap = {}
+      const logisticaMap = {}
 
       for (const dt of dts || []) {
         if (dt.tipo === 'maritimo') {
@@ -786,19 +634,18 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
         } else if (dt.tipo === 'maritimo_chofer') {
           if (!choferesMap[dt.despacho_id]) choferesMap[dt.despacho_id] = []
           choferesMap[dt.despacho_id].push(dt)
-          } else if (dt.tipo === 'logistica_propia') {
-            setLogisticaPropiaData(prev => ({ ...prev, [dt.despacho_id]: dt }))
+        } else if (dt.tipo === 'logistica_propia') {
+          logisticaMap[dt.despacho_id] = dt
         } else if (dt.tipo === 'logistica_propia_chofer' || dt.tipo === 'terrestre') {
           if (!terrestresMap[dt.despacho_id]) terrestresMap[dt.despacho_id] = []
-          const { data: guias } = await supabaseCL
-            .from('guias').select(`*, fincas(nombre), piscinas(numero)`)
-            .eq('despacho_transportista_id', dt.id).order('created_at')
-          terrestresMap[dt.despacho_id].push({ ...dt, guias: guias || [] })
+          terrestresMap[dt.despacho_id].push({ ...dt, guias: guiasPorDt[dt.id] || [] })
         }
       }
+
       setTransportistasPorDespacho(terrestresMap)
       setMaritimoPorDespacho(maritimosMap)
       setChoferesMaritimosPorDespacho(choferesMap)
+      setLogisticaPropiaData(logisticaMap)
 
       const { data: liqs } = await supabaseCL
         .from('liquidacion_despacho').select(`*, transportistas(placa, chofer_nombre)`)
@@ -812,6 +659,17 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
     }
   }
 
+  // Filtrado
+  const despachosFiltrados = despachos.filter(d => {
+    if (filtroFecha && d.fecha !== filtroFecha) return false
+    if (filtroCliente && d.cliente_id !== filtroCliente) return false
+    if (filtroFinca && d.finca_id !== filtroFinca && !(d.fincas_adicionales || []).find(f => f.finca_id === filtroFinca)) return false
+    if (filtroEstado && d.estado !== filtroEstado) return false
+    return true
+  })
+  const hayFiltros = filtroFecha || filtroCliente || filtroFinca || filtroEstado
+  const fechasUnicas = [...new Set(despachos.map(d => d.fecha))].sort()
+
   function toggleExpandido(id) {
     if (expandido === id) { setExpandido(null); setEditandoDespacho(null) }
     else { setExpandido(id); setEditandoDespacho(null) }
@@ -821,32 +679,24 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
     setEditandoDespacho(d.id)
     setEditValues({
       cliente_id: d.cliente_id || '', finca_id: d.finca_id || '', fincas_adicionales: d.fincas_adicionales || [],
-      gramaje: d.gramaje || '', lbs_programadas: d.lbs_programadas || '',
-      bins_programados: d.bins_programados || '', sacos_hielo: d.sacos_hielo ?? 0, sellos_cable: d.sellos_cable ?? 0,
-      sellos_plastico: d.sellos_plastico ?? 0, sello_botella_cantidad: d.sello_botella_cantidad ?? 0,
-      faja_cantidad: d.faja_cantidad ?? 0, kavetas_caladas: d.kavetas_caladas ?? 0, kavetas_conicas: d.kavetas_conicas ?? 0,
+      gramaje: d.gramaje || '', lbs_programadas: d.lbs_programadas || '', bins_programados: d.bins_programados || '',
+      sacos_hielo: d.sacos_hielo ?? 0, sellos_cable: d.sellos_cable ?? 0, sellos_plastico: d.sellos_plastico ?? 0,
+      sello_botella_cantidad: d.sello_botella_cantidad ?? 0, faja_cantidad: d.faja_cantidad ?? 0,
+      kavetas_caladas: d.kavetas_caladas ?? 0, kavetas_conicas: d.kavetas_conicas ?? 0,
       meta_entregado: d.meta_entregado ?? 0, sal_entregada: d.sal_entregada ?? 0, observacion: d.observacion || '',
     })
   }
 
   async function guardarEdicionDespacho(d) {
     await supabaseCL.from('despachos').update({
-      cliente_id: editValues.cliente_id || null,
-      finca_id: editValues.finca_id || null,
-      fincas_adicionales: editValues.fincas_adicionales || [],
-      gramaje: editValues.gramaje || null,
-      lbs_programadas: parseFloat(editValues.lbs_programadas) || 0,
-      bins_programados: parseInt(editValues.bins_programados) || 0,
-      sacos_hielo: parseInt(editValues.sacos_hielo) || 0,
-      sellos_cable: parseInt(editValues.sellos_cable) || 0,
-      sellos_plastico: parseInt(editValues.sellos_plastico) || 0,
-      sello_botella_cantidad: parseInt(editValues.sello_botella_cantidad) || 0,
-      faja_cantidad: parseInt(editValues.faja_cantidad) || 0,
-      kavetas_caladas: parseInt(editValues.kavetas_caladas) || 0,
-      kavetas_conicas: parseInt(editValues.kavetas_conicas) || 0,
-      meta_entregado: parseFloat(editValues.meta_entregado) || 0,
-      sal_entregada: parseFloat(editValues.sal_entregada) || 0,
-      observacion: editValues.observacion || null,
+      cliente_id: editValues.cliente_id || null, finca_id: editValues.finca_id || null,
+      fincas_adicionales: editValues.fincas_adicionales || [], gramaje: editValues.gramaje || null,
+      lbs_programadas: parseFloat(editValues.lbs_programadas) || 0, bins_programados: parseInt(editValues.bins_programados) || 0,
+      sacos_hielo: parseInt(editValues.sacos_hielo) || 0, sellos_cable: parseInt(editValues.sellos_cable) || 0,
+      sellos_plastico: parseInt(editValues.sellos_plastico) || 0, sello_botella_cantidad: parseInt(editValues.sello_botella_cantidad) || 0,
+      faja_cantidad: parseInt(editValues.faja_cantidad) || 0, kavetas_caladas: parseInt(editValues.kavetas_caladas) || 0,
+      kavetas_conicas: parseInt(editValues.kavetas_conicas) || 0, meta_entregado: parseFloat(editValues.meta_entregado) || 0,
+      sal_entregada: parseFloat(editValues.sal_entregada) || 0, observacion: editValues.observacion || null,
     }).eq('id', d.id)
     setEditandoDespacho(null)
     setExpandido(null)
@@ -888,498 +738,487 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   if (despachos.length === 0) return <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No hay despachos en este aguaje todavia.</div>
 
   return (
-    <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-        <thead>
-          <tr style={{ background: '#f9fafb' }}>
-            {['', 'Fecha', 'Cliente', 'Finca', 'Gabarra', 'Lbs prog.', 'Lbs recib.', 'Dif.', 'Transp.', 'Estado', ''].map((h, i) => (
-              <th key={i} style={{ padding: '10px 10px', textAlign: 'left', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb', whiteSpace: 'nowrap' }}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {despachos.map(d => {
-            const { bg, color } = estadoColor(d.estado)
-            const abierto = expandido === d.id
-            const enEdicion = editandoDespacho === d.id
-            const dts = transportistasPorDespacho[d.id] || []
-            const liqs = liqPorDespacho[d.id] || []
-            const maritimos = maritimoPorDespacho[d.id] || []
-            const choferes = choferesMaritimosPorDespacho[d.id] || []
-            const lbsRecibidas = dts.flatMap(dt => dt.guias).reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
-            const dif = dts.length > 0 ? lbsRecibidas - (d.lbs_programadas || 0) : null
-            const todasAprobadas = liqs.length > 0 && liqs.every(l => l.aprobada)
-            const nombresGabarras = maritimos.map(m => m.gabarras?.nombre).filter(Boolean)
-            const labelGabarra = nombresGabarras.length === 0 ? null : nombresGabarras.length === 1 ? nombresGabarras[0] : 'Varios'
-            const esPacific = nombresGabarras.some(n => n?.includes('PACIFIC'))
+    <div>
+      {/* Filtros */}
+      <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '12px 16px', marginBottom: '12px', display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div style={{ fontSize: '11px', fontWeight: '600', color: '#374151', alignSelf: 'center', marginRight: '4px' }}>Filtros:</div>
+        <div style={{ minWidth: '120px' }}>
+          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>Fecha</div>
+          <select style={{ ...inp, fontSize: '12px' }} value={filtroFecha} onChange={e => setFiltroFecha(e.target.value)}>
+            <option value="">Todas</option>
+            {fechasUnicas.map(f => <option key={f} value={f}>{f}</option>)}
+          </select>
+        </div>
+        <div style={{ minWidth: '160px' }}>
+          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>Cliente</div>
+          <select style={{ ...inp, fontSize: '12px' }} value={filtroCliente} onChange={e => setFiltroCliente(e.target.value)}>
+            <option value="">Todos</option>
+            {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+          </select>
+        </div>
+        <div style={{ minWidth: '140px' }}>
+          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>Finca</div>
+          <select style={{ ...inp, fontSize: '12px' }} value={filtroFinca} onChange={e => setFiltroFinca(e.target.value)}>
+            <option value="">Todas</option>
+            {fincas.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+          </select>
+        </div>
+        <div style={{ minWidth: '130px' }}>
+          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>Estado</div>
+          <select style={{ ...inp, fontSize: '12px' }} value={filtroEstado} onChange={e => setFiltroEstado(e.target.value)}>
+            <option value="">Todos</option>
+            <option value="planificado">Planificado</option>
+            <option value="despachado">Despachado</option>
+            <option value="finalizado">Finalizado</option>
+          </select>
+        </div>
+        {hayFiltros && (
+          <button onClick={() => { setFiltroFecha(''); setFiltroCliente(''); setFiltroFinca(''); setFiltroEstado('') }}
+            style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '6px 12px', borderRadius: '7px', fontSize: '11px', cursor: 'pointer', alignSelf: 'flex-end' }}>
+            ✕ Limpiar
+          </button>
+        )}
+        <div style={{ marginLeft: 'auto', alignSelf: 'center', fontSize: '11px', color: '#9ca3af' }}>
+          {despachosFiltrados.length} de {despachos.length} despachos
+        </div>
+      </div>
 
-            return (
-              <>
-                <tr key={d.id}
-                  style={{ borderBottom: abierto ? 'none' : '0.5px solid #f3f4f6', background: abierto ? '#f0f9ff' : 'transparent', cursor: 'pointer' }}
-                  onClick={() => toggleExpandido(d.id)}>
-                  <td style={{ padding: '8px 10px', color: '#9ca3af', fontSize: '11px' }}>{abierto ? '▼' : '▶'}</td>
-                  <td style={{ padding: '8px 10px', color: '#6b7280', whiteSpace: 'nowrap' }}>{d.fecha}</td>
-                  <td style={{ padding: '8px 10px', fontWeight: '500' }}>{d.clientes?.nombre || <span style={{ color: '#9ca3af' }}>—</span>}</td>
-                  <td style={{ padding: '8px 10px', color: '#374151' }}>
-                    {[d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null,
-                      ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${f.piscina_numero ? ` P.${f.piscina_numero}` : ''}`))
-                    ].filter(Boolean).join(' / ') || '—'}
-                  </td>
-                  <td style={{ padding: '8px 10px' }}>
-                    {labelGabarra
-                      ? <span style={{ background: esPacific ? '#EAF3DE' : '#E6F1FB', color: esPacific ? '#27500A' : '#0C447C', fontSize: '11px', padding: '2px 7px', borderRadius: '20px' }}>{labelGabarra}</span>
-                      : <span style={{ color: '#9ca3af', fontSize: '11px' }}>—</span>}
-                  </td>
-                  <td style={{ padding: '8px 10px' }}>{d.lbs_programadas?.toLocaleString()}</td>
-                  <td style={{ padding: '8px 10px', color: lbsRecibidas > 0 ? '#111827' : '#9ca3af', fontStyle: lbsRecibidas > 0 ? 'normal' : 'italic' }}>
-                    {lbsRecibidas > 0 ? lbsRecibidas.toLocaleString() : 'Pendiente'}
-                  </td>
-                  <td style={{ padding: '8px 10px', fontWeight: '500', color: dif !== null ? difColor(d.lbs_programadas, lbsRecibidas) : '#9ca3af' }}>
-                    {dif !== null ? (dif >= 0 ? '+' : '') + dif.toLocaleString() : '—'}
-                  </td>
-                  <td style={{ padding: '8px 10px' }}>
-                    <span style={{ background: dts.length > 0 ? '#EAF3DE' : '#f3f4f6', color: dts.length > 0 ? '#27500A' : '#9ca3af', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500' }}>
-                      {dts.length} camion{dts.length !== 1 ? 'es' : ''}
-                    </span>
-                  </td>
-                  <td style={{ padding: '8px 10px' }}>
-                    <span style={{ background: bg, color, display: 'inline-block', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500' }}>
-                      {d.estado ? d.estado.charAt(0).toUpperCase() + d.estado.slice(1) : 'Planificado'}
-                    </span>
-                  </td>
-                  <td style={{ padding: '8px 10px' }} onClick={e => e.stopPropagation()}>
-                    {!soloLectura && <button onClick={() => borrarDespacho(d)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
-                  </td>
-                </tr>
+      <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+          <thead>
+            <tr style={{ background: '#f9fafb' }}>
+              {['', 'Fecha', 'Cliente', 'Finca', 'Gabarra', 'Lbs prog.', 'Lbs recib.', 'Dif.', 'Transp.', 'Estado', ''].map((h, i) => (
+                <th key={i} style={{ padding: '10px 10px', textAlign: 'left', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb', whiteSpace: 'nowrap' }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {despachosFiltrados.length === 0 ? (
+              <tr><td colSpan={11} style={{ padding: '30px', textAlign: 'center', color: '#9ca3af', fontStyle: 'italic' }}>No hay despachos con los filtros aplicados</td></tr>
+            ) : despachosFiltrados.map(d => {
+              const { bg, color } = estadoColor(d.estado)
+              const abierto = expandido === d.id
+              const enEdicion = editandoDespacho === d.id
+              const dts = transportistasPorDespacho[d.id] || []
+              const liqs = liqPorDespacho[d.id] || []
+              const maritimos = maritimoPorDespacho[d.id] || []
+              const choferes = choferesMaritimosPorDespacho[d.id] || []
+              const lbsRecibidas = dts.flatMap(dt => dt.guias).reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
+              const dif = dts.length > 0 ? lbsRecibidas - (d.lbs_programadas || 0) : null
+              const todasAprobadas = liqs.length > 0 && liqs.every(l => l.aprobada)
+              const nombresGabarras = maritimos.map(m => m.gabarras?.nombre).filter(Boolean)
+              const labelGabarra = nombresGabarras.length === 0 ? null : nombresGabarras.length === 1 ? nombresGabarras[0] : 'Varios'
+              const esPacific = nombresGabarras.some(n => n?.includes('PACIFIC'))
 
-                {abierto && (
-                  <tr key={d.id + '-det'}>
-                    <td colSpan={11} style={{ padding: '0', background: '#f8faff', borderBottom: '0.5px solid #e5e7eb' }}>
-                      <div style={{ padding: '16px 20px' }}>
-                        {!enEdicion ? (
-                          <>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-                              <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
-                                <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Planificacion</div>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                                  {[
-                                    { label: 'Cliente', value: d.clientes?.nombre || '—' },
-                                    { label: 'Fecha', value: d.fecha || '—' },
-                                    { label: 'Lbs programadas', value: d.lbs_programadas?.toLocaleString() || '—' },
-                                    { label: 'Bins', value: d.bins_programados || '—' },
-                                    { label: 'Finca', value: [
-                                      d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null,
-                                      ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${f.piscina_numero ? ` P.${f.piscina_numero}` : ''}`))
-                                    ].filter(Boolean).join(' / ') || '—' },
-                                  ].map((item, i) => (
-                                    <div key={i}>
-                                      <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
-                                      <div style={{ fontSize: '12px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
+              return (
+                <>
+                  <tr key={d.id}
+                    style={{ borderBottom: abierto ? 'none' : '0.5px solid #f3f4f6', background: abierto ? '#f0f9ff' : 'transparent', cursor: 'pointer' }}
+                    onClick={() => toggleExpandido(d.id)}>
+                    <td style={{ padding: '8px 10px', color: '#9ca3af', fontSize: '11px' }}>{abierto ? '▼' : '▶'}</td>
+                    <td style={{ padding: '8px 10px', color: '#6b7280', whiteSpace: 'nowrap' }}>{d.fecha}</td>
+                    <td style={{ padding: '8px 10px', fontWeight: '500' }}>{d.clientes?.nombre || <span style={{ color: '#9ca3af' }}>—</span>}</td>
+                    <td style={{ padding: '8px 10px', color: '#374151' }}>
+                      {[d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null,
+                        ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${f.piscina_numero ? ` P.${f.piscina_numero}` : ''}`))
+                      ].filter(Boolean).join(' / ') || '—'}
+                    </td>
+                    <td style={{ padding: '8px 10px' }}>
+                      {labelGabarra
+                        ? <span style={{ background: esPacific ? '#EAF3DE' : '#E6F1FB', color: esPacific ? '#27500A' : '#0C447C', fontSize: '11px', padding: '2px 7px', borderRadius: '20px' }}>{labelGabarra}</span>
+                        : <span style={{ color: '#9ca3af', fontSize: '11px' }}>—</span>}
+                    </td>
+                    <td style={{ padding: '8px 10px' }}>{d.lbs_programadas?.toLocaleString()}</td>
+                    <td style={{ padding: '8px 10px', color: lbsRecibidas > 0 ? '#111827' : '#9ca3af', fontStyle: lbsRecibidas > 0 ? 'normal' : 'italic' }}>
+                      {lbsRecibidas > 0 ? lbsRecibidas.toLocaleString() : 'Pendiente'}
+                    </td>
+                    <td style={{ padding: '8px 10px', fontWeight: '500', color: dif !== null ? difColor(d.lbs_programadas, lbsRecibidas) : '#9ca3af' }}>
+                      {dif !== null ? (dif >= 0 ? '+' : '') + dif.toLocaleString() : '—'}
+                    </td>
+                    <td style={{ padding: '8px 10px' }}>
+                      <span style={{ background: dts.length > 0 ? '#EAF3DE' : '#f3f4f6', color: dts.length > 0 ? '#27500A' : '#9ca3af', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500' }}>
+                        {dts.length} camion{dts.length !== 1 ? 'es' : ''}
+                      </span>
+                    </td>
+                    <td style={{ padding: '8px 10px' }}>
+                      <span style={{ background: bg, color, display: 'inline-block', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500' }}>
+                        {d.estado ? d.estado.charAt(0).toUpperCase() + d.estado.slice(1) : 'Planificado'}
+                      </span>
+                    </td>
+                    <td style={{ padding: '8px 10px' }} onClick={e => e.stopPropagation()}>
+                      {!soloLectura && <button onClick={() => borrarDespacho(d)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
+                    </td>
+                  </tr>
 
-                              <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
-                                <div style={{ fontSize: '10px', fontWeight: '600', color: '#3B6D11', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Materiales planificados</div>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                                  {[
-                                    { label: 'Sacos hielo', value: d.sacos_hielo },
-                                    { label: 'Sellos cable', value: d.sellos_cable },
-                                    { label: 'Sellos plastico', value: d.sellos_plastico },
-                                    { label: 'Sellos botella', value: d.sello_botella_cantidad },
-                                    { label: 'Fajas', value: d.faja_cantidad },
-                                    { label: 'Kavetas cal.', value: d.kavetas_caladas },
-                                    { label: 'Kavetas con.', value: d.kavetas_conicas },
-                                    { label: 'Metabisulfito', value: d.meta_entregado },
-                                    { label: 'Sal (kg)', value: d.sal_entregada },
-                                  ].filter(item => item.value > 0).map((item, i) => (
-                                    <div key={i} style={{ background: '#EAF3DE', padding: '3px 8px', borderRadius: '20px', fontSize: '11px' }}>
-                                      <span style={{ color: '#3B6D11' }}>{item.label}: </span>
-                                      <span style={{ fontWeight: '500' }}>{item.value}</span>
-                                    </div>
-                                  ))}
-                                  {[d.sacos_hielo, d.sellos_cable, d.sellos_plastico, d.sello_botella_cantidad, d.faja_cantidad, d.kavetas_caladas, d.kavetas_conicas, d.meta_entregado, d.sal_entregada].every(v => !v || v === 0) && (
-                                    <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin materiales planificados</div>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
-                                <div style={{ fontSize: '10px', fontWeight: '600', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                  <span>Maritimos</span>
-                                  {!soloLectura && (
-                                    <div style={{ display: 'flex', gap: '4px' }}>
-                                      <button onClick={e => { e.stopPropagation(); setAgregandoMaritimo(d.id) }}
-                                        style={{ background: '#022847', color: '#fff', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '10px', cursor: 'pointer' }}>+ Gabarra</button>
-                                      <button onClick={e => { e.stopPropagation(); setAgregandoChofer(d.id) }}
-                                        style={{ background: '#374151', color: '#fff', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '10px', cursor: 'pointer' }}>+ Chofer</button>
-                                    </div>
-                                  )}
-                                </div>
-                                {agregandoMaritimo === d.id && (
-                                  <FormMaritimoInline despachoId={d.id} gabarras={gabarras} maritimosExistentes={maritimos}
-                                    onGuardado={() => { setAgregandoMaritimo(null); cargarDespachos() }}
-                                    onCancelar={() => setAgregandoMaritimo(null)} />
-                                )}
-                                {agregandoChofer === d.id && (
-                                  <div style={{ background: '#f0f4f8', borderRadius: '8px', padding: '10px', marginBottom: '8px' }}>
-                                    <select style={inp} onChange={async e => {
-                                      if (!e.target.value) return
-                                      await supabaseCL.from('despacho_transportistas').insert({ despacho_id: d.id, transportista_id: e.target.value, tipo: 'maritimo_chofer' })
-                                      setAgregandoChofer(null)
-                                      cargarDespachos()
-                                    }}>
-                                      <option value="">Seleccionar chofer...</option>
-                                      {transportistas.filter(t => !choferes.find(c => c.transportista_id === t.id)).map(t => <option key={t.id} value={t.id}>{t.chofer_nombre} — {t.placa}</option>)}
-                                    </select>
-                                    <button onClick={() => setAgregandoChofer(null)} style={{ marginTop: '6px', background: 'none', border: 'none', color: '#6b7280', fontSize: '11px', cursor: 'pointer' }}>Cancelar</button>
-                                  </div>
-                                )}
-                                {maritimos.length === 0 && choferes.length === 0 && agregandoMaritimo !== d.id && agregandoChofer !== d.id && (
-                                  <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin datos maritimos</div>
-                                )}
-                                {maritimos.map((tm, i) => (
-                                  <div key={i} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '6px', padding: '8px', background: '#f0f4f8', borderRadius: '6px' }}>
-                                    <div>
-                                      <div style={{ fontSize: '12px', fontWeight: '500' }}>{tm.gabarras?.nombre}</div>
-                                      {tm.lbs_programadas > 0 && <div style={{ fontSize: '11px', color: '#374151' }}>{tm.lbs_programadas?.toLocaleString()} lbs</div>}
-                                      {tm.observacion && <div style={{ fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {tm.observacion}</div>}
-                                    </div>
-                                    {!soloLectura && <button onClick={async () => { await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id); cargarDespachos() }}
-                                      style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
-                                  </div>
-                                ))}
-                                {choferes.length > 0 && (
-                                  <div style={{ marginTop: '8px', borderTop: '0.5px solid #e5e7eb', paddingTop: '8px' }}>
-                                    <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '6px', fontWeight: '600', textTransform: 'uppercase' }}>Choferes</div>
-                                    {choferes.map((tm, i) => (
-                                      <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px', padding: '6px 8px', background: '#f0f4f8', borderRadius: '6px' }}>
-                                        <div>
-                                          <div style={{ fontSize: '12px', fontWeight: '500' }}>{tm.transportistas?.chofer_nombre}</div>
-                                          <div style={{ fontSize: '11px', color: '#6b7280' }}>{tm.transportistas?.placa}</div>
-                                        </div>
-                                        {!soloLectura && <button onClick={async () => { await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id); cargarDespachos() }}
-                                          style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
+                  {abierto && (
+                    <tr key={d.id + '-det'}>
+                      <td colSpan={11} style={{ padding: '0', background: '#f8faff', borderBottom: '0.5px solid #e5e7eb' }}>
+                        <div style={{ padding: '16px 20px' }}>
+                          {!enEdicion ? (
+                            <>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                                <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                                  <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Planificacion</div>
+                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                                    {[
+                                      { label: 'Cliente', value: d.clientes?.nombre || '—' },
+                                      { label: 'Fecha', value: d.fecha || '—' },
+                                      { label: 'Lbs programadas', value: d.lbs_programadas?.toLocaleString() || '—' },
+                                      { label: 'Bins', value: d.bins_programados || '—' },
+                                      { label: 'Finca', value: [d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null, ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${f.piscina_numero ? ` P.${f.piscina_numero}` : ''}`))].filter(Boolean).join(' / ') || '—' },
+                                    ].map((item, i) => (
+                                      <div key={i}>
+                                        <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
+                                        <div style={{ fontSize: '12px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
                                       </div>
                                     ))}
                                   </div>
-                                )}
-                                {d.observacion && (
-                                  <div style={{ marginTop: '8px' }}>
-                                    <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Observacion</div>
-                                    <div style={{ fontSize: '12px', color: '#374151' }}>{d.observacion}</div>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-
-                            {!soloLectura && (
-                              <button onClick={() => abrirEdicionDespacho(d)}
-                                style={{ background: 'none', border: '1px solid #d1d5db', color: '#374151', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginBottom: '16px' }}>
-                                Editar planificacion
-                              </button>
-                            )}
-                          </>
-                        ) : (
-                          <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '16px', marginBottom: '16px' }}>
-                            <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '14px' }}>Editar planificacion</div>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '12px' }}>
-                              <div><label style={lbl}>Cliente</label>
-                                <select style={inp} value={editValues.cliente_id} onChange={e => setEditValues(v => ({ ...v, cliente_id: e.target.value }))}>
-                                  <option value="">Sin cliente</option>
-                                  {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                                </select>
-                              </div>
-                              <div><label style={lbl}>Lbs programadas</label>
-                                <input type="number" inputMode="numeric" style={inp} value={editValues.lbs_programadas} onChange={e => setEditValues(v => ({ ...v, lbs_programadas: e.target.value }))} />
-                              </div>
-                              <div><label style={lbl}>Bins</label>
-                                <input type="number" inputMode="numeric" style={inp} value={editValues.bins_programados} onChange={e => setEditValues(v => ({ ...v, bins_programados: e.target.value }))} />
-                              </div>
-                              <div>
-                                <label style={lbl}>Finca principal</label>
-                                <select style={inp} value={editValues.finca_id || ''} onChange={e => setEditValues(v => ({ ...v, finca_id: e.target.value }))}>
-                                  <option value="">Sin finca</option>
-                                  {fincas.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
-                                </select>
-                              </div>
-                              <div style={{ gridColumn: 'span 3' }}>
-                                <label style={lbl}>Fincas adicionales</label>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
-                                  {(editValues.fincas_adicionales || []).map((f, i) => (
-                                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#f0f4f8', padding: '4px 10px', borderRadius: '20px', fontSize: '12px' }}>
-                                      <span>{f.finca_nombre}{f.piscina_numero ? ` P.${f.piscina_numero}` : ''}</span>
-                                      <button onClick={() => setEditValues(v => ({ ...v, fincas_adicionales: v.fincas_adicionales.filter((_, idx) => idx !== i) }))}
-                                        style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: '12px', padding: '0' }}>✕</button>
-                                    </div>
-                                  ))}
                                 </div>
-                                <select style={{ ...inp, width: 'auto' }}
-                                  onChange={e => {
-                                    if (!e.target.value) return
-                                    const f = fincas.find(x => x.id === e.target.value)
-                                    if (!f) return
-                                    if ((editValues.fincas_adicionales || []).find(x => x.finca_id === f.id)) return
-                                    setEditValues(v => ({ ...v, fincas_adicionales: [...(v.fincas_adicionales || []), { finca_id: f.id, finca_nombre: f.nombre, piscina_id: null, piscina_numero: null }] }))
-                                    e.target.value = ''
-                                  }}>
-                                  <option value="">+ Agregar finca adicional...</option>
-                                  {fincas.filter(f => f.id !== editValues.finca_id && !(editValues.fincas_adicionales || []).find(fa => fa.finca_id === f.id))
-                                    .map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
-                                </select>
-                              </div>
-                                                 
-                            </div>
-                            <EditSeccion titulo="Materiales" color="#3B6D11">
-                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-                                <div><label style={lblG}>Sacos hielo</label><input type="number" inputMode="numeric" style={inp} value={editValues.sacos_hielo} onChange={e => setEditValues(v => ({ ...v, sacos_hielo: e.target.value }))} /></div>
-                                <div><label style={lblG}>Sellos cable</label><input type="number" inputMode="numeric" style={inp} value={editValues.sellos_cable} onChange={e => setEditValues(v => ({ ...v, sellos_cable: e.target.value }))} /></div>
-                                <div><label style={lblG}>Sellos plastico</label><input type="number" inputMode="numeric" style={inp} value={editValues.sellos_plastico} onChange={e => setEditValues(v => ({ ...v, sellos_plastico: e.target.value }))} /></div>
-                                <div><label style={lblG}>Sellos botella</label><input type="number" inputMode="numeric" style={inp} value={editValues.sello_botella_cantidad} onChange={e => setEditValues(v => ({ ...v, sello_botella_cantidad: e.target.value }))} /></div>
-                                <div><label style={lblG}>Fajas</label><input type="number" inputMode="numeric" style={inp} value={editValues.faja_cantidad} onChange={e => setEditValues(v => ({ ...v, faja_cantidad: e.target.value }))} /></div>
-                                <div><label style={lblG}>Kavetas caladas</label><input type="number" inputMode="numeric" style={inp} value={editValues.kavetas_caladas} onChange={e => setEditValues(v => ({ ...v, kavetas_caladas: e.target.value }))} /></div>
-                                <div><label style={lblG}>Kavetas conicas</label><input type="number" inputMode="numeric" style={inp} value={editValues.kavetas_conicas} onChange={e => setEditValues(v => ({ ...v, kavetas_conicas: e.target.value }))} /></div>
-                                <div><label style={lblG}>Metabisulfito (kg)</label><input type="number" inputMode="numeric" style={inp} value={editValues.meta_entregado} onChange={e => setEditValues(v => ({ ...v, meta_entregado: e.target.value }))} /></div>
-                                <div><label style={lblG}>Sal (kg)</label><input type="number" inputMode="numeric" style={inp} value={editValues.sal_entregada} onChange={e => setEditValues(v => ({ ...v, sal_entregada: e.target.value }))} /></div>
-                              </div>
-                              <div style={{ marginTop: '10px' }}>
-                                <label style={lbl}>Observacion</label>
-                                <textarea style={{ ...inp, height: '60px', resize: 'vertical' }} value={editValues.observacion} onChange={e => setEditValues(v => ({ ...v, observacion: e.target.value }))} />
-                              </div>
-                            </EditSeccion>
-                            <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                              <button onClick={() => guardarEdicionDespacho(d)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>Guardar cambios</button>
-                              <button onClick={() => setEditandoDespacho(null)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '9px 14px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>Cancelar</button>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Transportistas terrestres */}
-                        <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                            <div style={{ fontSize: '12px', fontWeight: '600', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                              Transportistas terrestres ({dts.length})
-                            </div>
-                            {!soloLectura && mostrandoFormTransp !== d.id && (
-                              <div style={{ display: 'flex', gap: '8px' }}>
-                                <button onClick={() => { setMostrandoFormTransp(d.id); setEditandoTransp(null) }}
-                                  style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                                  + Agregar transportista
-                                </button>
-                                {d.estado !== 'finalizado' && (
-                                  <button onClick={() => setMostrandoLogisticaPropia(d.id)}
-                                    style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                                    🚚 Logistica cliente
-                                  </button>
-                                )}
-                                {d.estado === 'finalizado' && !dts.filter(dt => dt.tipo === 'terrestre').length && (
-                                  <button onClick={() => setMostrandoLogisticaPropia(d.id)}
-                                    style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                                    Editar logistica cliente
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-
-                          {mostrandoFormTransp === d.id && !editandoTransp && (
-                            <FormTransportista despacho={d} transportistas={transportistas} fincas={fincas}
-                              onGuardado={() => { setMostrandoFormTransp(null); cargarDespachos() }}
-                              onCancelar={() => setMostrandoFormTransp(null)} />
-                          )}
-
-                          {dts.length === 0 && mostrandoFormTransp !== d.id && (
-                            <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic', marginBottom: '12px' }}>Sin transportistas terrestres registrados</div>
-                          )}
-
-                          {dts.map(dt => (
-                            <div key={dt.id} style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px', marginBottom: '10px' }}>
-                              {editandoTransp === dt.id ? (
-                                dt.tipo === 'logistica_propia_chofer' ? (
-                                  <FormLogisticaPropia
-                                    despacho={d}
-                                    transportistas={transportistas}
-                                    fincas={fincas}
-                                    datosExistentes={logisticaPropiaData[d.id] || null}
-                                    choferesExistentes={dts.filter(x => x.tipo === 'logistica_propia_chofer')}
-                                    onGuardado={() => { setEditandoTransp(null); cargarDespachos() }}
-                                    onCancelar={() => setEditandoTransp(null)}
-                                  />
-                                ) : (
-                                  <FormTransportista despacho={d} transportistaExistente={dt} transportistas={transportistas} fincas={fincas}
-                                    onGuardado={() => { setEditandoTransp(null); cargarDespachos() }}
-                                    onCancelar={() => setEditandoTransp(null)} />
-                                )
-                              ) : (
-                                <>
-                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                                    <div>
-                                      <span style={{ fontWeight: '600', fontSize: '14px', color: '#022847' }}>{dt.transportistas?.chofer_nombre}</span>
-                                      <span style={{ marginLeft: '8px', fontSize: '12px', color: '#6b7280', fontFamily: 'monospace' }}>{dt.transportistas?.placa}</span>
-                                      <span style={{ marginLeft: '8px', background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
-                                      {dt.tipo === 'logistica_propia_chofer' && (
-                                        <span style={{ marginLeft: '6px', background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>
-                                      )}
-                                    </div>
+                                <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                                  <div style={{ fontSize: '10px', fontWeight: '600', color: '#3B6D11', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Materiales planificados</div>
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                    {[
+                                      { label: 'Sacos hielo', value: d.sacos_hielo }, { label: 'Sellos cable', value: d.sellos_cable },
+                                      { label: 'Sellos plastico', value: d.sellos_plastico }, { label: 'Sellos botella', value: d.sello_botella_cantidad },
+                                      { label: 'Fajas', value: d.faja_cantidad }, { label: 'Kavetas cal.', value: d.kavetas_caladas },
+                                      { label: 'Kavetas con.', value: d.kavetas_conicas }, { label: 'Metabisulfito', value: d.meta_entregado },
+                                      { label: 'Sal (kg)', value: d.sal_entregada },
+                                    ].filter(item => item.value > 0).map((item, i) => (
+                                      <div key={i} style={{ background: '#EAF3DE', padding: '3px 8px', borderRadius: '20px', fontSize: '11px' }}>
+                                        <span style={{ color: '#3B6D11' }}>{item.label}: </span><span style={{ fontWeight: '500' }}>{item.value}</span>
+                                      </div>
+                                    ))}
+                                    {[d.sacos_hielo, d.sellos_cable, d.sellos_plastico, d.sello_botella_cantidad, d.faja_cantidad, d.kavetas_caladas, d.kavetas_conicas, d.meta_entregado, d.sal_entregada].every(v => !v || v === 0) && (
+                                      <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin materiales planificados</div>
+                                    )}
+                                  </div>
+                                </div>
+                                <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
+                                  <div style={{ fontSize: '10px', fontWeight: '600', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                    <span>Maritimos</span>
                                     {!soloLectura && (
-                                      <div style={{ display: 'flex', gap: '6px' }}>
-                                        <button onClick={() => setEditandoTransp(dt.id)}
-                                          style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
-                                          Editar
-                                        </button>
-                                        <button onClick={async () => {
-                                          if (!window.confirm(`Eliminar a ${dt.transportistas?.chofer_nombre}? Se borrarán sus guias.`)) return
-                                          await supabaseCL.from('guias').delete().eq('despacho_transportista_id', dt.id)
-                                          await supabaseCL.from('liquidacion_despacho').delete()
-                                            .eq('despacho_id', d.id).eq('transportista_id', dt.transportista_id)
-                                          await supabaseCL.from('despacho_transportistas').delete().eq('id', dt.id)
-                                          cargarDespachos()
-                                        }}
-                                          style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
-                                          ✕
-                                        </button>
+                                      <div style={{ display: 'flex', gap: '4px' }}>
+                                        <button onClick={e => { e.stopPropagation(); setAgregandoMaritimo(d.id) }} style={{ background: '#022847', color: '#fff', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '10px', cursor: 'pointer' }}>+ Gabarra</button>
+                                        <button onClick={e => { e.stopPropagation(); setAgregandoChofer(d.id) }} style={{ background: '#374151', color: '#fff', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '10px', cursor: 'pointer' }}>+ Chofer</button>
                                       </div>
                                     )}
                                   </div>
-                                  <div style={{ marginBottom: '10px' }}>
-                                    {dt.guias?.map((g, gi) => (
-                                      <div key={gi} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 10px', background: '#f8faff', borderRadius: '6px', marginBottom: '4px', fontSize: '12px' }}>
-                                        <span style={{ fontWeight: '600', color: '#0369a1' }}>#{g.numero_guia}</span>
-                                        <span style={{ color: '#374151' }}>{g.fincas?.nombre}{g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</span>
-                                        <span style={{ color: '#6b7280' }}>{g.bins} bins</span>
-                                        <span style={{ color: g.lbs_recibidas !== null ? '#15803d' : '#dc2626', fontWeight: '500' }}>
-                                          {g.lbs_recibidas !== null ? `${g.lbs_recibidas.toLocaleString()} lbs` : 'Sin lbs'}
-                                        </span>
-                                        {g.observacion && <span style={{ color: '#d97706', fontSize: '11px' }}>⚠ {g.observacion}</span>}
-                                      </div>
-                                    ))}
-                                  </div>
-                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px' }}>
-  {[
-    { label: 'Sacos hielo', value: dt.sacos_hielo },
-    { label: 'Sellos cable', value: dt.sellos_cable },
-    { label: 'Sellos plastico', value: dt.sellos_plastico },
-    { label: 'Sellos botella', value: dt.sello_botella },
-    { label: 'Fajas', value: dt.fajas },
-    { label: 'Kavetas cal.', value: dt.kavetas_caladas },
-    { label: 'Kavetas con.', value: dt.kavetas_conicas },
-    { label: 'Metabisulfito', value: dt.meta_entregado },
-    { label: 'Sal (kg)', value: dt.sal_entregada },
-  ].filter(item => item.value > 0).map((item, i) => (
-    <div key={i} style={{ background: '#f0f4f8', padding: '3px 8px', borderRadius: '20px' }}>
-      <span style={{ color: '#6b7280' }}>{item.label}: </span>
-      <span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span>
-    </div>
-  ))}
-</div>
-{dt.tipo === 'logistica_propia_chofer' && logisticaPropiaData[d.id] && (
-  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px', marginTop: '6px' }}>
-    {[
-      { label: 'Sacos hielo', value: logisticaPropiaData[d.id]?.sacos_hielo },
-      { label: 'Sellos cable', value: logisticaPropiaData[d.id]?.sellos_cable },
-      { label: 'Sellos plastico', value: logisticaPropiaData[d.id]?.sellos_plastico },
-      { label: 'Sellos botella', value: logisticaPropiaData[d.id]?.sello_botella },
-      { label: 'Fajas', value: logisticaPropiaData[d.id]?.fajas },
-      { label: 'Kavetas cal.', value: logisticaPropiaData[d.id]?.kavetas_caladas },
-      { label: 'Kavetas con.', value: logisticaPropiaData[d.id]?.kavetas_conicas },
-      { label: 'Metabisulfito', value: logisticaPropiaData[d.id]?.meta_entregado },
-      { label: 'Sal (kg)', value: logisticaPropiaData[d.id]?.sal_entregada },
-    ].filter(item => item.value > 0).map((item, i) => (
-      <div key={i} style={{ background: '#EAF3DE', padding: '3px 8px', borderRadius: '20px' }}>
-        <span style={{ color: '#3B6D11' }}>{item.label}: </span>
-        <span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span>
-      </div>
-    ))}
-    {logisticaPropiaData[d.id]?.observacion && (
-      <div style={{ width: '100%', marginTop: '4px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>
-        ⚠ {logisticaPropiaData[d.id].observacion}
-      </div>
-    )}
-  </div>
-)}
-{dt.observacion && (
-  <div style={{ marginTop: '8px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>
-    ⚠ {dt.observacion}
-  </div>
-)}
-                                </>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-
-                        {mostrandoLogisticaPropia === d.id && (
-                          <FormLogisticaPropia
-                            despacho={d}
-                            transportistas={transportistas}
-                            fincas={fincas}
-                            datosExistentes={logisticaPropiaData[d.id] || null}
-                            choferesExistentes={dts.filter(dt => dt.tipo === 'logistica_propia_chofer')}
-                            onGuardado={() => { setMostrandoLogisticaPropia(null); cargarDespachos() }}
-                            onCancelar={() => setMostrandoLogisticaPropia(null)}
-                          />
-                        )}
-
-                        {/* Liquidacion */}
-                        {dts.filter(dt => dt.tipo === 'terrestre').length > 0 && (
-                          <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px', marginTop: '16px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                              <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                Liquidacion transportistas
-                                {todasAprobadas && <span style={{ marginLeft: '8px', background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span>}
-                              </div>
-                              {!soloLectura && !mostrandoLiq && !todasAprobadas && (
-                                <button onClick={() => setMostrandoLiq(d.id)} style={{ background: '#713f12', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                                  {liqs.length > 0 ? 'Editar liquidacion' : '+ Crear liquidacion'}
-                                </button>
-                              )}
-                            </div>
-                            {mostrandoLiq === d.id ? (
-                              <FormLiquidacionDespacho despacho={d} transportistasDespacho={dts.filter(dt => dt.tipo === 'terrestre')}
-                                onGuardado={() => { setMostrandoLiq(null); cargarDespachos() }}
-                                onCancelar={() => setMostrandoLiq(null)} />
-                            ) : liqs.length > 0 ? (
-                              <div>
-                                {liqs.map((l, i) => (
-                                  <div key={i} style={{ background: '#fefce8', border: '0.5px solid #fde047', borderRadius: '8px', padding: '12px', marginBottom: '8px' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                      <span style={{ fontSize: '12px', fontWeight: '600', color: '#713f12' }}>{l.transportistas?.chofer_nombre} — {l.transportistas?.placa}</span>
-                                      {l.aprobada
-                                        ? <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span>
-                                        : <span style={{ background: '#fef2f2', color: '#991b1b', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>Pendiente aprobacion</span>}
+                                  {agregandoMaritimo === d.id && (
+                                    <FormMaritimoInline despachoId={d.id} gabarras={gabarras} maritimosExistentes={maritimos}
+                                      onGuardado={() => { setAgregandoMaritimo(null); cargarDespachos() }}
+                                      onCancelar={() => setAgregandoMaritimo(null)} />
+                                  )}
+                                  {agregandoChofer === d.id && (
+                                    <div style={{ background: '#f0f4f8', borderRadius: '8px', padding: '10px', marginBottom: '8px' }}>
+                                      <SearchSelect
+                                        options={transportistas.filter(t => !choferes.find(c => c.transportista_id === t.id))}
+                                        value=""
+                                        onChange={async id => {
+                                          if (!id) return
+                                          await supabaseCL.from('despacho_transportistas').insert({ despacho_id: d.id, transportista_id: id, tipo: 'maritimo_chofer' })
+                                          setAgregandoChofer(null)
+                                          cargarDespachos()
+                                        }}
+                                        placeholder="Buscar chofer..."
+                                        renderOption={t => `${t.chofer_nombre} — ${t.placa}`}
+                                        renderValue={t => `${t.chofer_nombre} — ${t.placa}`}
+                                      />
+                                      <button onClick={() => setAgregandoChofer(null)} style={{ marginTop: '6px', background: 'none', border: 'none', color: '#6b7280', fontSize: '11px', cursor: 'pointer' }}>Cancelar</button>
                                     </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                                      {[
-                                        { label: 'Bins', value: l.bins_transportados },
-                                        { label: 'Stand by', value: fmt(l.standby) },
-                                        { label: 'Descuentos', value: fmt(l.total_descuentos) },
-                                        { label: 'Total a pagar', value: <span style={{ fontWeight: '700', color: '#022847' }}>{fmt(l.total_pagar)}</span> },
-                                      ].map((item, i) => (
-                                        <div key={i}>
-                                          <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
-                                          <div style={{ fontSize: '12px' }}>{item.value}</div>
+                                  )}
+                                  {maritimos.length === 0 && choferes.length === 0 && agregandoMaritimo !== d.id && agregandoChofer !== d.id && (
+                                    <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin datos maritimos</div>
+                                  )}
+                                  {maritimos.map((tm, i) => (
+                                    <div key={i} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '6px', padding: '8px', background: '#f0f4f8', borderRadius: '6px' }}>
+                                      <div>
+                                        <div style={{ fontSize: '12px', fontWeight: '500' }}>{tm.gabarras?.nombre}</div>
+                                        {tm.lbs_programadas > 0 && <div style={{ fontSize: '11px', color: '#374151' }}>{tm.lbs_programadas?.toLocaleString()} lbs</div>}
+                                        {tm.observacion && <div style={{ fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {tm.observacion}</div>}
+                                      </div>
+                                      {!soloLectura && <button onClick={async () => { await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
+                                    </div>
+                                  ))}
+                                  {choferes.length > 0 && (
+                                    <div style={{ marginTop: '8px', borderTop: '0.5px solid #e5e7eb', paddingTop: '8px' }}>
+                                      <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '6px', fontWeight: '600', textTransform: 'uppercase' }}>Choferes</div>
+                                      {choferes.map((tm, i) => (
+                                        <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px', padding: '6px 8px', background: '#f0f4f8', borderRadius: '6px' }}>
+                                          <div>
+                                            <div style={{ fontSize: '12px', fontWeight: '500' }}>{tm.transportistas?.chofer_nombre}</div>
+                                            <div style={{ fontSize: '11px', color: '#6b7280' }}>{tm.transportistas?.placa}</div>
+                                          </div>
+                                          {!soloLectura && <button onClick={async () => { await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
                                         </div>
                                       ))}
                                     </div>
-                                  </div>
-                                ))}
+                                  )}
+                                  {d.observacion && (
+                                    <div style={{ marginTop: '8px' }}>
+                                      <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Observacion</div>
+                                      <div style={{ fontSize: '12px', color: '#374151' }}>{d.observacion}</div>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                            ) : (
-                              <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin liquidacion — crear cuando esten todos los transportistas completos</div>
+                              {!soloLectura && (
+                                <button onClick={() => abrirEdicionDespacho(d)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#374151', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginBottom: '16px' }}>
+                                  Editar planificacion
+                                </button>
+                              )}
+                            </>
+                          ) : (
+                            <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '16px', marginBottom: '16px' }}>
+                              <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '14px' }}>Editar planificacion</div>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+                                <div><label style={lbl}>Cliente</label>
+                                  <select style={inp} value={editValues.cliente_id} onChange={e => setEditValues(v => ({ ...v, cliente_id: e.target.value }))}>
+                                    <option value="">Sin cliente</option>
+                                    {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                                  </select>
+                                </div>
+                                <div><label style={lbl}>Lbs programadas</label>
+                                  <input type="number" inputMode="numeric" style={inp} value={editValues.lbs_programadas} onChange={e => setEditValues(v => ({ ...v, lbs_programadas: e.target.value }))} />
+                                </div>
+                                <div><label style={lbl}>Bins</label>
+                                  <input type="number" inputMode="numeric" style={inp} value={editValues.bins_programados} onChange={e => setEditValues(v => ({ ...v, bins_programados: e.target.value }))} />
+                                </div>
+                                <div>
+                                  <label style={lbl}>Finca principal</label>
+                                  <SearchSelect options={fincas} value={editValues.finca_id || ''} onChange={v => setEditValues(ev => ({ ...ev, finca_id: v }))} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                                </div>
+                                <div style={{ gridColumn: 'span 3' }}>
+                                  <label style={lbl}>Fincas adicionales</label>
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+                                    {(editValues.fincas_adicionales || []).map((f, i) => (
+                                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#f0f4f8', padding: '4px 10px', borderRadius: '20px', fontSize: '12px' }}>
+                                        <span>{f.finca_nombre}{f.piscina_numero ? ` P.${f.piscina_numero}` : ''}</span>
+                                        <button onClick={() => setEditValues(v => ({ ...v, fincas_adicionales: v.fincas_adicionales.filter((_, idx) => idx !== i) }))} style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: '12px', padding: '0' }}>✕</button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <select style={{ ...inp, width: 'auto' }}
+                                    onChange={e => {
+                                      if (!e.target.value) return
+                                      const f = fincas.find(x => x.id === e.target.value)
+                                      if (!f || (editValues.fincas_adicionales || []).find(x => x.finca_id === f.id)) return
+                                      setEditValues(v => ({ ...v, fincas_adicionales: [...(v.fincas_adicionales || []), { finca_id: f.id, finca_nombre: f.nombre, piscina_id: null, piscina_numero: null }] }))
+                                      e.target.value = ''
+                                    }}>
+                                    <option value="">+ Agregar finca adicional...</option>
+                                    {fincas.filter(f => f.id !== editValues.finca_id && !(editValues.fincas_adicionales || []).find(fa => fa.finca_id === f.id)).map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+                                  </select>
+                                </div>
+                              </div>
+                              <EditSeccion titulo="Materiales" color="#3B6D11">
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+                                  <div><label style={lblG}>Sacos hielo</label><input type="number" inputMode="numeric" style={inp} value={editValues.sacos_hielo} onChange={e => setEditValues(v => ({ ...v, sacos_hielo: e.target.value }))} /></div>
+                                  <div><label style={lblG}>Sellos cable</label><input type="number" inputMode="numeric" style={inp} value={editValues.sellos_cable} onChange={e => setEditValues(v => ({ ...v, sellos_cable: e.target.value }))} /></div>
+                                  <div><label style={lblG}>Sellos plastico</label><input type="number" inputMode="numeric" style={inp} value={editValues.sellos_plastico} onChange={e => setEditValues(v => ({ ...v, sellos_plastico: e.target.value }))} /></div>
+                                  <div><label style={lblG}>Sellos botella</label><input type="number" inputMode="numeric" style={inp} value={editValues.sello_botella_cantidad} onChange={e => setEditValues(v => ({ ...v, sello_botella_cantidad: e.target.value }))} /></div>
+                                  <div><label style={lblG}>Fajas</label><input type="number" inputMode="numeric" style={inp} value={editValues.faja_cantidad} onChange={e => setEditValues(v => ({ ...v, faja_cantidad: e.target.value }))} /></div>
+                                  <div><label style={lblG}>Kavetas caladas</label><input type="number" inputMode="numeric" style={inp} value={editValues.kavetas_caladas} onChange={e => setEditValues(v => ({ ...v, kavetas_caladas: e.target.value }))} /></div>
+                                  <div><label style={lblG}>Kavetas conicas</label><input type="number" inputMode="numeric" style={inp} value={editValues.kavetas_conicas} onChange={e => setEditValues(v => ({ ...v, kavetas_conicas: e.target.value }))} /></div>
+                                  <div><label style={lblG}>Metabisulfito (kg)</label><input type="number" inputMode="numeric" style={inp} value={editValues.meta_entregado} onChange={e => setEditValues(v => ({ ...v, meta_entregado: e.target.value }))} /></div>
+                                  <div><label style={lblG}>Sal (kg)</label><input type="number" inputMode="numeric" style={inp} value={editValues.sal_entregada} onChange={e => setEditValues(v => ({ ...v, sal_entregada: e.target.value }))} /></div>
+                                </div>
+                                <div style={{ marginTop: '10px' }}>
+                                  <label style={lbl}>Observacion</label>
+                                  <textarea style={{ ...inp, height: '60px', resize: 'vertical' }} value={editValues.observacion} onChange={e => setEditValues(v => ({ ...v, observacion: e.target.value }))} />
+                                </div>
+                              </EditSeccion>
+                              <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                                <button onClick={() => guardarEdicionDespacho(d)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>Guardar cambios</button>
+                                <button onClick={() => setEditandoDespacho(null)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '9px 14px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>Cancelar</button>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Transportistas terrestres */}
+                          <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                              <div style={{ fontSize: '12px', fontWeight: '600', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                Transportistas terrestres ({dts.length})
+                              </div>
+                              {!soloLectura && mostrandoFormTransp !== d.id && (
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                  <button onClick={() => { setMostrandoFormTransp(d.id); setEditandoTransp(null) }} style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>+ Agregar transportista</button>
+                                  {d.estado !== 'finalizado' && (
+                                    <button onClick={() => setMostrandoLogisticaPropia(d.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>🚚 Logística cliente</button>
+                                  )}
+                                  {d.estado === 'finalizado' && !dts.filter(dt => dt.tipo === 'terrestre').length && (
+                                    <button onClick={() => setMostrandoLogisticaPropia(d.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Editar logística cliente</button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            {mostrandoFormTransp === d.id && !editandoTransp && (
+                              <FormTransportista despacho={d} transportistas={transportistas} fincas={fincas}
+                                onGuardado={() => { setMostrandoFormTransp(null); cargarDespachos() }}
+                                onCancelar={() => setMostrandoFormTransp(null)} />
                             )}
+
+                            {dts.length === 0 && mostrandoFormTransp !== d.id && (
+                              <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic', marginBottom: '12px' }}>Sin transportistas terrestres registrados</div>
+                            )}
+
+                            {dts.map(dt => (
+                              <div key={dt.id} style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px', marginBottom: '10px' }}>
+                                {editandoTransp === dt.id ? (
+                                  dt.tipo === 'logistica_propia_chofer' ? (
+                                    <FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas}
+                                      datosExistentes={logisticaPropiaData[d.id] || null}
+                                      choferesExistentes={dts.filter(x => x.tipo === 'logistica_propia_chofer')}
+                                      onGuardado={() => { setEditandoTransp(null); cargarDespachos() }}
+                                      onCancelar={() => setEditandoTransp(null)} />
+                                  ) : (
+                                    <FormTransportista despacho={d} transportistaExistente={dt} transportistas={transportistas} fincas={fincas}
+                                      onGuardado={() => { setEditandoTransp(null); cargarDespachos() }}
+                                      onCancelar={() => setEditandoTransp(null)} />
+                                  )
+                                ) : (
+                                  <>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                                      <div>
+                                        <span style={{ fontWeight: '600', fontSize: '14px', color: '#022847' }}>{dt.transportistas?.chofer_nombre}</span>
+                                        <span style={{ marginLeft: '8px', fontSize: '12px', color: '#6b7280', fontFamily: 'monospace' }}>{dt.transportistas?.placa}</span>
+                                        <span style={{ marginLeft: '8px', background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
+                                        {dt.tipo === 'logistica_propia_chofer' && <span style={{ marginLeft: '6px', background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
+                                      </div>
+                                      {!soloLectura && (
+                                        <div style={{ display: 'flex', gap: '6px' }}>
+                                          <button onClick={() => setEditandoTransp(dt.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
+                                          <button onClick={async () => {
+                                            if (!window.confirm(`Eliminar a ${dt.transportistas?.chofer_nombre}? Se borrarán sus guias.`)) return
+                                            await supabaseCL.from('guias').delete().eq('despacho_transportista_id', dt.id)
+                                            await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', d.id).eq('transportista_id', dt.transportista_id)
+                                            await supabaseCL.from('despacho_transportistas').delete().eq('id', dt.id)
+                                            cargarDespachos()
+                                          }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div style={{ marginBottom: '10px' }}>
+                                      {dt.guias?.map((g, gi) => (
+                                        <div key={gi} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 10px', background: '#f8faff', borderRadius: '6px', marginBottom: '4px', fontSize: '12px' }}>
+                                          <span style={{ fontWeight: '600', color: '#0369a1' }}>#{g.numero_guia}</span>
+                                          <span style={{ color: '#374151' }}>{g.fincas?.nombre}{g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</span>
+                                          <span style={{ color: '#6b7280' }}>{g.bins} bins</span>
+                                          <span style={{ color: g.lbs_recibidas !== null ? '#15803d' : '#dc2626', fontWeight: '500' }}>{g.lbs_recibidas !== null ? `${g.lbs_recibidas.toLocaleString()} lbs` : 'Sin lbs'}</span>
+                                          {g.observacion && <span style={{ color: '#d97706', fontSize: '11px' }}>⚠ {g.observacion}</span>}
+                                        </div>
+                                      ))}
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px' }}>
+                                      {[
+                                        { label: 'Sacos hielo', value: dt.sacos_hielo }, { label: 'Sellos cable', value: dt.sellos_cable },
+                                        { label: 'Sellos plastico', value: dt.sellos_plastico }, { label: 'Sellos botella', value: dt.sello_botella },
+                                        { label: 'Fajas', value: dt.fajas }, { label: 'Kavetas cal.', value: dt.kavetas_caladas },
+                                        { label: 'Kavetas con.', value: dt.kavetas_conicas }, { label: 'Metabisulfito', value: dt.meta_entregado },
+                                        { label: 'Sal (kg)', value: dt.sal_entregada },
+                                      ].filter(item => item.value > 0).map((item, i) => (
+                                        <div key={i} style={{ background: '#f0f4f8', padding: '3px 8px', borderRadius: '20px' }}>
+                                          <span style={{ color: '#6b7280' }}>{item.label}: </span><span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                    {dt.tipo === 'logistica_propia_chofer' && logisticaPropiaData[d.id] && (
+                                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px', marginTop: '6px' }}>
+                                        {[
+                                          { label: 'Sacos hielo', value: logisticaPropiaData[d.id]?.sacos_hielo },
+                                          { label: 'Sellos cable', value: logisticaPropiaData[d.id]?.sellos_cable },
+                                          { label: 'Sellos plastico', value: logisticaPropiaData[d.id]?.sellos_plastico },
+                                          { label: 'Sellos botella', value: logisticaPropiaData[d.id]?.sello_botella },
+                                          { label: 'Fajas', value: logisticaPropiaData[d.id]?.fajas },
+                                          { label: 'Kavetas cal.', value: logisticaPropiaData[d.id]?.kavetas_caladas },
+                                          { label: 'Kavetas con.', value: logisticaPropiaData[d.id]?.kavetas_conicas },
+                                          { label: 'Metabisulfito', value: logisticaPropiaData[d.id]?.meta_entregado },
+                                          { label: 'Sal (kg)', value: logisticaPropiaData[d.id]?.sal_entregada },
+                                        ].filter(item => item.value > 0).map((item, i) => (
+                                          <div key={i} style={{ background: '#EAF3DE', padding: '3px 8px', borderRadius: '20px' }}>
+                                            <span style={{ color: '#3B6D11' }}>{item.label}: </span><span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span>
+                                          </div>
+                                        ))}
+                                        {logisticaPropiaData[d.id]?.observacion && (
+                                          <div style={{ width: '100%', marginTop: '4px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>⚠ {logisticaPropiaData[d.id].observacion}</div>
+                                        )}
+                                      </div>
+                                    )}
+                                    {dt.observacion && <div style={{ marginTop: '8px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>⚠ {dt.observacion}</div>}
+                                  </>
+                                )}
+                              </div>
+                            ))}
                           </div>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </>
-            )
-          })}
-        </tbody>
-      </table>
+
+                          {mostrandoLogisticaPropia === d.id && (
+                            <FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas}
+                              datosExistentes={logisticaPropiaData[d.id] || null}
+                              choferesExistentes={dts.filter(dt => dt.tipo === 'logistica_propia_chofer')}
+                              onGuardado={() => { setMostrandoLogisticaPropia(null); cargarDespachos() }}
+                              onCancelar={() => setMostrandoLogisticaPropia(null)} />
+                          )}
+
+                          {/* Liquidacion */}
+                          {dts.filter(dt => dt.tipo === 'terrestre').length > 0 && (
+                            <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px', marginTop: '16px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                                <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                  Liquidacion transportistas
+                                  {todasAprobadas && <span style={{ marginLeft: '8px', background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span>}
+                                </div>
+                                {!soloLectura && !mostrandoLiq && !todasAprobadas && (
+                                  <button onClick={() => setMostrandoLiq(d.id)} style={{ background: '#713f12', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+                                    {liqs.length > 0 ? 'Editar liquidacion' : '+ Crear liquidacion'}
+                                  </button>
+                                )}
+                              </div>
+                              {mostrandoLiq === d.id ? (
+                                <FormLiquidacionDespacho despacho={d} transportistasDespacho={dts.filter(dt => dt.tipo === 'terrestre')}
+                                  onGuardado={() => { setMostrandoLiq(null); cargarDespachos() }}
+                                  onCancelar={() => setMostrandoLiq(null)} />
+                              ) : liqs.length > 0 ? (
+                                <div>
+                                  {liqs.map((l, i) => (
+                                    <div key={i} style={{ background: '#fefce8', border: '0.5px solid #fde047', borderRadius: '8px', padding: '12px', marginBottom: '8px' }}>
+                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                        <span style={{ fontSize: '12px', fontWeight: '600', color: '#713f12' }}>{l.transportistas?.chofer_nombre} — {l.transportistas?.placa}</span>
+                                        {l.aprobada
+                                          ? <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span>
+                                          : <span style={{ background: '#fef2f2', color: '#991b1b', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>Pendiente aprobacion</span>}
+                                      </div>
+                                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+                                        {[
+                                          { label: 'Bins', value: l.bins_transportados },
+                                          { label: 'Stand by', value: fmt(l.standby) },
+                                          { label: 'Descuentos', value: fmt(l.total_descuentos) },
+                                          { label: 'Total a pagar', value: <span style={{ fontWeight: '700', color: '#022847' }}>{fmt(l.total_pagar)}</span> },
+                                        ].map((item, i) => (
+                                          <div key={i}>
+                                            <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
+                                            <div style={{ fontSize: '12px' }}>{item.value}</div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin liquidacion — crear cuando esten todos los transportistas completos</div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
