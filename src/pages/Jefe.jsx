@@ -277,6 +277,19 @@ export default function Jefe() {
         {/* DESPACHOS */}
         {vista === 'despachos' && aguajeActivo && (
           <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
+              {[
+                { label: 'Despachos', value: dashDespachos.length },
+                { label: 'Lbs programadas', value: fmtN(totalLbsProg) },
+                { label: 'Bins programados', value: fmtN(dashDespachos.reduce((s, d) => s + (d.bins_programados || 0), 0)) },
+                { label: 'En muelle / pendientes', value: numPlanificados + numDespachados },
+              ].map((m, i) => (
+                <div key={i} style={{ background: '#fff', borderRadius: '10px', padding: '14px 16px', border: '0.5px solid #e5e7eb' }}>
+                  <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '4px' }}>{m.label}</div>
+                  <div style={{ fontSize: '22px', fontWeight: '600', color: '#111827' }}>{m.value}</div>
+                </div>
+              ))}
+            </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
               <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeActivo.id}`)}
                 style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
