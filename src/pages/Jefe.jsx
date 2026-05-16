@@ -25,7 +25,6 @@ export default function Jefe() {
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null)
   const [fechaSeleccionada, setFechaSeleccionada] = useState(null)
   const [loadingDash, setLoadingDash] = useState(false)
-  // Liquidacion por cliente
   const [liqClienteId, setLiqClienteId] = useState('')
   const [liqViendo, setLiqViendo] = useState(false)
   const [liqClientesData, setLiqClientesData] = useState([])
@@ -122,7 +121,6 @@ export default function Jefe() {
     setClientes(cl || [])
   }
 
-  // LIQUIDACION POR CLIENTE — computar datos
   function computarLiquidacion(clienteId) {
     const cliente = clientes.find(c => c.id === clienteId)
     const tarifa = dashTarifas.find(t => t.cliente_id === clienteId)
@@ -139,14 +137,12 @@ export default function Jefe() {
       const sal = dtsD.reduce((s, dt) => s + (dt.sal_entregada || 0), 0)
       const total_t = lbs_recib * tarifa_t
       const total_m = lbs_recib * tarifa_m
-      // Agrupar guías por DT para saber cuál es la primera de cada uno
       const guiasPorDT = {}
       guiasD.forEach(g => {
         const dtId = g.despacho_transportista_id
         if (!guiasPorDT[dtId]) guiasPorDT[dtId] = []
         guiasPorDT[dtId].push(g.id)
       })
-      
       const guias = guiasD.map(g => {
         const dtId = g.despacho_transportista_id
         const esPrimera = guiasPorDT[dtId]?.[0] === g.id
@@ -181,7 +177,7 @@ export default function Jefe() {
     return { cliente, tarifa_t, tarifa_m, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false }
   }
 
-  // DASHBOARD COMPUTATIONS
+  // ─── DASHBOARD COMPUTATIONS ──────────────────────────────────────────────────
   const totalLbsProg = dashDespachos.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
   const totalLbsRecib = dashGuias.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
   const pctCumplimiento = totalLbsProg > 0 ? ((totalLbsRecib / totalLbsProg) * 100).toFixed(1) : 0
@@ -226,7 +222,7 @@ export default function Jefe() {
   const despsFecha = fechaSeleccionada ? dashDespachos.filter(d => d.fecha === fechaSeleccionada) : []
   const COLORS = ['#0D6CB0', '#15803d', '#d97706', '#7c3aed', '#dc2626', '#0891b2', '#65a30d', '#ea580c']
 
-  const fmt = n => n?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const fmt = n => (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const fmtN = n => (n || 0).toLocaleString()
   const fmtLbs = n => (n || 0).toLocaleString('es-EC')
   const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '13px', background: '#fff', color: '#111827' }
@@ -234,134 +230,182 @@ export default function Jefe() {
 
   const liqData = liqViendo && liqClienteId ? computarLiquidacion(liqClienteId) : null
 
+  // ─── IMPRIMIR LIQUIDACION ────────────────────────────────────────────────────
   function imprimirLiquidacion() {
     const el = document.getElementById('doc-liquidacion')
     if (!el) return
-  
-    // Convertir imágenes a base64 antes de abrir ventana
+
     const imgs = el.querySelectorAll('img')
-    const conversiones = Array.from(imgs).map(img => {
-      return new Promise(resolve => {
-        if (!img.src || img.style.display === 'none') { resolve(); return }
-        const canvas = document.createElement('canvas')
-        canvas.width = img.naturalWidth || img.width || 1
-        canvas.height = img.naturalHeight || img.height || 1
-        const ctx = canvas.getContext('2d')
-        try {
-          ctx.drawImage(img, 0, 0)
-          img.setAttribute('data-print-src', canvas.toDataURL())
-        } catch (e) {
-          // imagen con error CORS — la dejamos como está
-        }
-        resolve()
-      })
-    })
-  
+    const conversiones = Array.from(imgs).map(img => new Promise(resolve => {
+      if (!img.src || img.style.display === 'none') { resolve(); return }
+      const canvas = document.createElement('canvas')
+      canvas.width = img.naturalWidth || img.width || 1
+      canvas.height = img.naturalHeight || img.height || 1
+      const ctx = canvas.getContext('2d')
+      try { ctx.drawImage(img, 0, 0); img.setAttribute('data-print-src', canvas.toDataURL()) } catch (_) {}
+      resolve()
+    }))
+
     Promise.all(conversiones).then(() => {
-      // Clonar el nodo y reemplazar src con data-print-src donde aplique
       const clone = el.cloneNode(true)
       clone.querySelectorAll('img').forEach((img, i) => {
-        const original = imgs[i]
-        const dataSrc = original?.getAttribute('data-print-src')
-        if (dataSrc) img.src = dataSrc
+        const src = imgs[i]?.getAttribute('data-print-src')
+        if (src) img.src = src
       })
-  
+
       const w = window.open('', '_blank')
       if (!w) return
-  
+
       w.document.write(`<!DOCTYPE html>
-  <html>
-  <head>
-    <meta charset="utf-8">
-    <title>Liquidación — ${liqData?.cliente?.nombre || ''}</title>
-    <style>
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body {
-        font-family: Arial, sans-serif;
-        font-size: 11px;
-        color: #111;
-        padding: 20px;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      .header-logos {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 24px;
-      }
-      .header-logos img { height: 60px; object-fit: contain; }
-      h2 { font-size: 13px; font-weight: bold; margin-bottom: 4px; }
-      h3 { font-size: 12px; font-weight: bold; margin: 16px 0 8px; }
-      table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10px; }
-      th {
-        background: #022847 !important;
-        color: #fff !important;
-        padding: 5px 6px;
-        text-align: center;
-        font-size: 9px;
-        border: 1px solid #ccc;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      th.azul  { background: #1e4d8c !important; color: #fff !important; }
-      th.celeste { background: #0891b2 !important; color: #fff !important; }
-      th.sub { background: #f0f4f8 !important; color: #111 !important; font-weight: 600; }
-      td { padding: 4px 6px; border: 1px solid #ddd; text-align: right; }
-      td.left { text-align: left; }
-      td.center { text-align: center; }
-      tr.total-row td {
-        font-weight: bold;
-        background: #f0f0f0 !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      tr.subtotal-row td {
-        font-weight: bold;
-        background: #dbeafe !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      .nota { color: #dc2626 !important; font-weight: bold; font-size: 10px; margin: 4px 0; }
-      .fecha-header { font-weight: bold; font-size: 12px; color: #022847; margin: 12px 0 4px; }
-      .total-general {
-        background: #022847 !important;
-        color: #fff !important;
-        border-radius: 8px;
-        padding: 12px 16px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-top: 16px;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      @media print {
-        body { padding: 10px; }
-        @page { margin: 1cm; }
-      }
-    </style>
-  </head>
-  <body>
-  ${clone.innerHTML}
-  </body>
-  </html>`)
-  
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Liquidacion Logistica - ${liqData?.cliente?.nombre || ''}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 11px;
+      color: #111;
+      padding: 24px 28px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    /* ── Logos ── */
+    .liq-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    .liq-header img { height: 60px; object-fit: contain; }
+
+    /* ── Títulos ── */
+    .liq-title-row {
+      display: flex;
+      gap: 40px;
+      margin-bottom: 16px;
+    }
+    .liq-title-row div {
+      font-size: 13px;
+      font-weight: 700;
+      color: #111;
+      text-transform: uppercase;
+    }
+
+    /* ── Tablas ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+      font-size: 10px;
+    }
+    th {
+      padding: 5px 7px;
+      border: 1px solid #b0b8c4;
+      text-align: center;
+      font-size: 9px;
+      font-weight: 700;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    th.navy   { background: #022847 !important; color: #fff !important; }
+    th.azul   { background: #1e4d8c !important; color: #fff !important; }
+    th.celeste{ background: #0891b2 !important; color: #fff !important; }
+    th.blue   { background: #2563eb !important; color: #fff !important; }
+    th.sub    { background: #e8edf2 !important; color: #111 !important; font-weight: 600; }
+    td {
+      padding: 4px 7px;
+      border: 1px solid #dde1e6;
+      text-align: right;
+      white-space: nowrap;
+    }
+    td.left   { text-align: left; }
+    td.center { text-align: center; }
+    td.guia   { text-align: center; font-weight: 600; color: #0369a1; }
+    td.neg    { color: #dc2626 !important; }
+    td.pos    { color: #15803d !important; }
+
+    /* ── Filas especiales ── */
+    tr.row-alt td   { background: #f7f9fb !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    tr.row-total td { background: #e8edf2 !important; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    tr.row-sub td   { background: #dbeafe !important; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+    /* ── Meta/Sal ── */
+    .meta-table td { border: none; padding: 3px 8px 3px 0; }
+    .nota { color: #dc2626 !important; font-weight: 700; font-size: 10px; margin-top: 6px; }
+
+    /* ── Cabecera por fecha ── */
+    .fecha-header {
+      font-weight: 700;
+      font-size: 12px;
+      color: #022847;
+      margin: 16px 0 6px;
+    }
+
+    /* ── Total general (dark card) ── */
+    .total-general {
+      background: #022847 !important;
+      color: #fff !important;
+      border-radius: 8px;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 20px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .total-general .tg-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #B5D4F4 !important;
+    }
+    .total-general .tg-group {
+      display: flex;
+      gap: 32px;
+    }
+    .total-general .tg-item { text-align: right; }
+    .total-general .tg-item .sub {
+      font-size: 9px;
+      color: #B5D4F4 !important;
+      margin-bottom: 3px;
+    }
+    .total-general .tg-item .val {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff !important;
+    }
+    .total-general .tg-item .val-yellow {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fde047 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    @media print {
+      body { padding: 10px 14px; }
+      @page { margin: 1cm; size: A4 landscape; }
+    }
+  </style>
+</head>
+<body>
+${clone.innerHTML}
+</body>
+</html>`)
       w.document.close()
-  
-      // Esperar que el DOM y recursos carguen antes de imprimir
       w.onload = () => {
         setTimeout(() => {
           w.print()
-          // Cerrar después de que el diálogo de impresión se descarte
           w.addEventListener('afterprint', () => w.close())
-          // Fallback: cerrar a los 2 min si afterprint no dispara
           setTimeout(() => { try { w.close() } catch (_) {} }, 120000)
         }, 400)
       }
     })
   }
 
+  // ─── RENDER ──────────────────────────────────────────────────────────────────
   return (
     <div style={{ minHeight: '100vh', background: '#f5f5f5' }}>
       {/* Topbar */}
@@ -431,7 +475,7 @@ export default function Jefe() {
           ))}
         </div>
 
-        {/* DESPACHOS */}
+        {/* ── DESPACHOS ─────────────────────────────────────────────────────────── */}
         {vista === 'despachos' && aguajeActivo && (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
@@ -457,7 +501,7 @@ export default function Jefe() {
           </>
         )}
 
-        {/* LIQUIDACION POR CLIENTE */}
+        {/* ── LIQUIDACION POR CLIENTE ───────────────────────────────────────────── */}
         {vista === 'liquidacion' && (
           <div>
             {/* Selector */}
@@ -493,170 +537,156 @@ export default function Jefe() {
               )}
             </div>
 
-            {/* Documento */}
+            {/* ── Documento ─────────────────────────────────────────────────────── */}
             {liqViendo && liqData && (
-              <div id="doc-liquidacion" style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '32px 36px' }}>
+              <div id="doc-liquidacion" style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '32px 36px', fontFamily: 'Arial, Helvetica, sans-serif' }}>
 
                 {/* Logos */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
+                <div className="liq-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
                   <img src="/costamarketICE-logo.png" alt="CostaMarket ICE" style={{ height: '70px', objectFit: 'contain' }} onError={e => e.target.style.display = 'none'} />
                   <img src="/avaloil-logo.png" alt="Avaloil" style={{ height: '70px', objectFit: 'contain' }} onError={e => e.target.style.display = 'none'} />
                 </div>
 
                 {/* Título */}
-                <div style={{ display: 'flex', gap: '40px', marginBottom: '20px' }}>
-                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111' }}>SERVICIO DE LOGÍSTICA</div>
-                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111' }}>AGUAJE # {aguajeActivo?.numero}</div>
+                <div className="liq-title-row" style={{ display: 'flex', gap: '40px', marginBottom: '20px' }}>
+                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', textTransform: 'uppercase' }}>Servicio de Logística</div>
+                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', textTransform: 'uppercase' }}>Aguaje # {aguajeActivo?.numero}</div>
                 </div>
 
-                {/* RESUMEN */}
+                {/* ── TABLA RESUMEN ────────────────────────────────────────────── */}
                 <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
                     <thead>
                       <tr>
-                        <th colSpan={5} style={{ background: '#022847', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>RESUMEN</th>
-                        <th colSpan={2} style={{ background: '#1e4d8c', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>SALDOS</th>
-                        <th style={{ background: '#2563eb', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>TARIFAS</th>
-                        <th style={{ background: '#2563eb', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>LOGÍSTICA TERRESTRE</th>
-                        {liqData.tarifa_m > 0 && <>
-                          <th colSpan={2} style={{ background: '#0891b2', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>TRANSPORTE MARÍTIMO</th>
-                        </>}
+                        <th colSpan={5} className="navy" style={{ background: '#022847', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '10px' }}>RESUMEN</th>
+                        <th colSpan={2} className="azul" style={{ background: '#1e4d8c', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '10px' }}>SALDOS</th>
+                        <th className="blue" style={{ background: '#2563eb', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '10px' }}>TARIFAS</th>
+                        <th className="blue" style={{ background: '#2563eb', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '10px' }}>LOGÍSTICA TERRESTRE</th>
+                        {liqData.tarifa_m > 0 && (
+                          <th colSpan={2} className="celeste" style={{ background: '#0891b2', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '10px' }}>TRANSPORTE MARÍTIMO</th>
+                        )}
                       </tr>
-                      <tr style={{ background: '#f0f4f8' }}>
-                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>FECHA</th>
-                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>CLIENTE FINAL</th>
-                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>LIBRAS PROGRAMADAS</th>
-                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>LIBRAS RECIBIDAS</th>
-                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>DIFERENCIA</th>
-                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>Meta</th>
-                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>Sal</th>
-                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>VALOR PROMEDIO USD X LIBRA</th>
-                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>TOTAL USD</th>
-                        {liqData.tarifa_m > 0 && <>
-                          <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>VALOR USD X LIBRA RECIBIDA</th>
-                          <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>TOTAL USD</th>
-                        </>}
+                      <tr style={{ background: '#e8edf2' }}>
+                        {['FECHA','CLIENTE FINAL','LBS PROG.','LBS RECIB.','DIFERENCIA','META','SAL','USD/LB','TOTAL USD',
+                          ...(liqData.tarifa_m > 0 ? ['USD/LB RECIB.','TOTAL USD'] : [])
+                        ].map((h, i) => (
+                          <th key={i} className="sub" style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'center', fontWeight: '600', fontSize: '9px', background: '#e8edf2', color: '#111' }}>{h}</th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
                       {liqData.filas.map((f, i) => (
-                        <tr key={i} style={{ background: i % 2 === 0 ? '#fff' : '#f9fafb' }}>
-                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'center' }}>{f.fecha}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'center' }}>{liqData.cliente?.nombre}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{fmtLbs(f.lbs_prog)}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{fmtLbs(f.lbs_recib)}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right', color: f.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(f.dif)}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{f.meta || '-'}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{f.sal || '-'}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>$ {f.tarifa_t.toFixed(3)}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right', fontWeight: '500' }}>$ {fmt(f.total_t)}</td>
+                        <tr key={i} className={i % 2 !== 0 ? 'row-alt' : ''} style={{ background: i % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'center', whiteSpace: 'nowrap' }}>{f.fecha}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'center' }}>{liqData.cliente?.nombre}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(f.lbs_prog)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(f.lbs_recib)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: f.dif < 0 ? '#dc2626' : '#15803d', fontWeight: '500' }}>{fmtLbs(f.dif)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626' }}>{f.meta || '—'}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{f.sal || '—'}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {f.tarifa_t.toFixed(4)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(f.total_t)}</td>
                           {liqData.tarifa_m > 0 && <>
-                            <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>$ {f.tarifa_m.toFixed(3)}</td>
-                            <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right', fontWeight: '500' }}>$ {fmt(f.total_m)}</td>
+                            <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {f.tarifa_m.toFixed(4)}</td>
+                            <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(f.total_m)}</td>
                           </>}
                         </tr>
                       ))}
                       {/* Fila totales */}
-                      <tr style={{ background: '#f0f4f8', fontWeight: '700' }} className="total-row">
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd' }} />
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd' }} />
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{fmtLbs(liqData.totales.lbs_prog)}</td>
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{fmtLbs(liqData.totales.lbs_recib)}</td>
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right', color: liqData.totales.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(liqData.totales.dif)}</td>
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right', color: '#dc2626' }}>{liqData.totales.meta}</td>
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{liqData.totales.sal || '-'}</td>
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {liqData.tarifa_t.toFixed(3)}</td>
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {fmt(liqData.totales.total_t)}</td>
+                      <tr className="row-total" style={{ background: '#e8edf2', fontWeight: '700' }}>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ccc' }} />
+                        <td style={{ padding: '6px 8px', border: '1px solid #ccc' }} />
+                        <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtLbs(liqData.totales.lbs_prog)}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtLbs(liqData.totales.lbs_recib)}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', color: liqData.totales.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(liqData.totales.dif)}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', color: '#dc2626' }}>{liqData.totales.meta}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right' }}>{liqData.totales.sal || '—'}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {liqData.tarifa_t.toFixed(4)}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.total_t)}</td>
                         {liqData.tarifa_m > 0 && <>
-                          <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {liqData.tarifa_m.toFixed(3)}</td>
-                          <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {fmt(liqData.totales.total_m)}</td>
+                          <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {liqData.tarifa_m.toFixed(4)}</td>
+                          <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.total_m)}</td>
                         </>}
                       </tr>
                     </tbody>
                   </table>
                 </div>
 
-                {/* Meta, Sal, Nota */}
+                {/* Meta / Sal */}
                 <div style={{ marginBottom: '28px', fontSize: '11px' }}>
-                  <table style={{ borderCollapse: 'collapse', fontSize: '11px' }}>
+                  <table className="meta-table" style={{ borderCollapse: 'collapse', fontSize: '11px' }}>
                     <tbody>
                       <tr>
-                        <td style={{ padding: '4px 12px 4px 0', fontWeight: '600' }}>TOTAL METABISULFITO</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#dc2626', fontWeight: '600' }}>{liqData.totales.meta}</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280' }}>$ 0.00</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280' }}>$ -</td>
+                        <td style={{ padding: '4px 12px 4px 0', fontWeight: '700', border: 'none' }}>TOTAL METABISULFITO</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#dc2626', fontWeight: '700', border: 'none' }}>{liqData.totales.meta}</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280', border: 'none' }}>$ 0.00</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280', border: 'none' }}>$ —</td>
                       </tr>
                       <tr>
-                        <td style={{ padding: '4px 12px 4px 0', fontWeight: '600' }}>SAL</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#dc2626', fontWeight: '600' }}>{liqData.totales.sal || '-'}</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280' }}>$ 0.00</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280' }}>$ -</td>
+                        <td style={{ padding: '4px 12px 4px 0', fontWeight: '700', border: 'none' }}>SAL</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#dc2626', fontWeight: '700', border: 'none' }}>{liqData.totales.sal || '—'}</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280', border: 'none' }}>$ 0.00</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280', border: 'none' }}>$ —</td>
                       </tr>
                     </tbody>
                   </table>
                   {liqData.repone_meta_sal && (
-                    <div style={{ color: '#dc2626', fontWeight: '700', marginTop: '6px', fontSize: '11px' }}>
+                    <div className="nota" style={{ color: '#dc2626', fontWeight: '700', marginTop: '6px', fontSize: '11px' }}>
                       NOTA: CLIENTE REPONE EL META Y LA SAL
                     </div>
                   )}
                 </div>
 
-                {/* DETALLE POR FECHA */}
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '12px' }}>
-                  SERVICIO DE LOGÍSTICA &nbsp;&nbsp;&nbsp; AGUAJE # {aguajeActivo?.numero}
+                {/* ── DETALLE POR FECHA ────────────────────────────────────────── */}
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '16px', textTransform: 'uppercase' }}>
+                  Servicio de Logística &nbsp;&nbsp; Aguaje # {aguajeActivo?.numero}
                 </div>
 
                 {liqData.filas.map((f, fi) => (
-                  <div key={fi} style={{ marginBottom: '24px' }}>
-                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#022847', marginBottom: '8px' }}>{f.fecha}</div>
+                  <div key={fi} style={{ marginBottom: '28px' }}>
+                    <div className="fecha-header" style={{ fontSize: '12px', fontWeight: '700', color: '#022847', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                      {f.fecha}
+                    </div>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
                       <thead>
                         <tr>
-                          <th colSpan={4} style={{ background: '#022847', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>DETALLE</th>
-                          <th colSpan={3} style={{ background: '#022847', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}></th>
-                          <th colSpan={2} style={{ background: '#1e4d8c', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>SALDOS</th>
-                          <th colSpan={2} style={{ background: '#2563eb', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>TARIFAS</th>
+                          <th colSpan={4} className="navy" style={{ background: '#022847', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '9px' }}>DETALLE</th>
+                          <th colSpan={3} className="navy" style={{ background: '#022847', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '9px' }}></th>
+                          <th colSpan={2} className="azul" style={{ background: '#1e4d8c', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '9px' }}>SALDOS</th>
+                          <th colSpan={2} className="blue" style={{ background: '#2563eb', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '9px' }}>TARIFAS</th>
                         </tr>
-                        <tr style={{ background: '#f0f4f8' }}>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600' }}>No. GUÍA</th>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600' }}>PLACA</th>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600' }}>CLIENTE FINAL</th>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600' }}>ORIGEN</th>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>LIBRAS PROGRAMADAS</th>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>LIBRAS RECIBIDAS</th>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>DIFERENCIA</th>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>Meta</th>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>Sal</th>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>VALOR USD X LIBRA</th>
-                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>TOTAL USD</th>
+                        <tr style={{ background: '#e8edf2' }}>
+                          {['No. GUÍA','PLACA','CLIENTE FINAL','ORIGEN','LBS PROG.','LBS RECIB.','DIFERENCIA','META','SAL','USD/LB','TOTAL USD'].map((h, i) => (
+                            <th key={i} className="sub" style={{ padding: '5px 8px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: i >= 4 ? 'right' : 'center', background: '#e8edf2', color: '#111' }}>{h}</th>
+                          ))}
                         </tr>
                       </thead>
                       <tbody>
                         {f.guias.map((g, gi) => (
-                          <tr key={gi} style={{ background: gi % 2 === 0 ? '#fff' : '#f9fafb' }}>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', fontWeight: '600', color: '#0369a1' }}>{g.numero_guia}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb' }}>{g.placa}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb' }}>{liqData.cliente?.nombre}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb' }}>{g.finca}{g.piscina ? ` PISC. ${g.piscina}` : ''}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{fmtLbs(g.lbs_prog)}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{fmtLbs(g.lbs_recib)}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right', color: g.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(g.dif)}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right', color: g.meta > 0 ? '#dc2626' : '#6b7280' }}>{g.meta > 0 ? g.meta : '-'}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right', color: g.sal > 0 ? '#dc2626' : '#6b7280' }}>{g.sal > 0 ? g.sal : '-'}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>$ {f.tarifa_t.toFixed(3)}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right', fontWeight: '500' }}>$ {fmt(g.total)}</td>
+                          <tr key={gi} style={{ background: gi % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'center', fontWeight: '600', color: '#0369a1' }}>{g.numero_guia}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'center' }}>{g.placa}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'center' }}>{liqData.cliente?.nombre}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'left' }}>{g.finca}{g.piscina ? ` Pisc. ${g.piscina}` : ''}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(g.lbs_prog)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(g.lbs_recib)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: g.dif < 0 ? '#dc2626' : '#15803d', fontWeight: '500' }}>{fmtLbs(g.dif)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: g.meta > 0 ? '#dc2626' : '#9ca3af' }}>{g.meta > 0 ? g.meta : '—'}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: g.sal > 0 ? '#dc2626' : '#9ca3af' }}>{g.sal > 0 ? g.sal : '—'}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {f.tarifa_t.toFixed(4)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(g.total)}</td>
                           </tr>
                         ))}
                         {/* Subtotal fecha */}
-                        <tr style={{ background: '#dbeafe', fontWeight: '700' }}>
-                          <td colSpan={4} style={{ padding: '5px 8px', border: '1px solid #ddd' }} />
-                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{fmtLbs(f.lbs_prog)}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{fmtLbs(f.lbs_recib)}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right', color: f.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(f.dif)}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{f.meta}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{f.sal || 0}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {f.tarifa_t.toFixed(3)}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {fmt(f.total_t)}</td>
+                        <tr className="row-sub" style={{ background: '#dbeafe', fontWeight: '700' }}>
+                          <td colSpan={4} style={{ padding: '5px 8px', border: '1px solid #ccc' }} />
+                          <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtLbs(f.lbs_prog)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtLbs(f.lbs_recib)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right', color: f.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(f.dif)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right' }}>{f.meta || '—'}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right' }}>{f.sal || '—'}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {f.tarifa_t.toFixed(4)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(f.total_t)}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -664,37 +694,38 @@ export default function Jefe() {
                 ))}
 
                 {/* Total general */}
-                <div style={{ background: '#022847', borderRadius: '10px', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
-                  <div style={{ color: '#B5D4F4', fontSize: '13px', fontWeight: '600' }}>
+                <div className="total-general" style={{ background: '#022847', borderRadius: '10px', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
+                  <div className="tg-label" style={{ color: '#B5D4F4', fontSize: '13px', fontWeight: '700' }}>
                     TOTAL {liqData.cliente?.nombre?.toUpperCase()} — AGUAJE #{aguajeActivo?.numero}
                   </div>
-                  <div style={{ display: 'flex', gap: '32px' }}>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '10px', color: '#B5D4F4' }}>Lbs recibidas</div>
-                      <div style={{ fontSize: '18px', fontWeight: '700', color: '#fff' }}>{fmtLbs(liqData.totales.lbs_recib)}</div>
+                  <div className="tg-group" style={{ display: 'flex', gap: '32px' }}>
+                    <div className="tg-item" style={{ textAlign: 'right' }}>
+                      <div className="sub" style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>Lbs recibidas</div>
+                      <div className="val" style={{ fontSize: '16px', fontWeight: '700', color: '#fff' }}>{fmtLbs(liqData.totales.lbs_recib)}</div>
                     </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '10px', color: '#B5D4F4' }}>Total logística terrestre</div>
-                      <div style={{ fontSize: '20px', fontWeight: '700', color: '#fff' }}>$ {fmt(liqData.totales.total_t)}</div>
+                    <div className="tg-item" style={{ textAlign: 'right' }}>
+                      <div className="sub" style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>Logística terrestre</div>
+                      <div className="val" style={{ fontSize: '18px', fontWeight: '700', color: '#fff', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.total_t)}</div>
                     </div>
                     {liqData.tarifa_m > 0 && (
-                      <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '10px', color: '#B5D4F4' }}>Total transporte marítimo</div>
-                        <div style={{ fontSize: '20px', fontWeight: '700', color: '#fff' }}>$ {fmt(liqData.totales.total_m)}</div>
+                      <div className="tg-item" style={{ textAlign: 'right' }}>
+                        <div className="sub" style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>Transporte marítimo</div>
+                        <div className="val" style={{ fontSize: '18px', fontWeight: '700', color: '#fff', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.total_m)}</div>
                       </div>
                     )}
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '10px', color: '#B5D4F4' }}>TOTAL GENERAL</div>
-                      <div style={{ fontSize: '22px', fontWeight: '700', color: '#fde047' }}>$ {fmt(liqData.totales.total_t + liqData.totales.total_m)}</div>
+                    <div className="tg-item" style={{ textAlign: 'right' }}>
+                      <div className="sub" style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>TOTAL GENERAL</div>
+                      <div className="val-yellow" style={{ fontSize: '20px', fontWeight: '700', color: '#fde047', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.total_t + liqData.totales.total_m)}</div>
                     </div>
                   </div>
                 </div>
+
               </div>
             )}
           </div>
         )}
 
-        {/* TARIFAS */}
+        {/* ── TARIFAS ───────────────────────────────────────────────────────────── */}
         {vista === 'tarifas' && (
           <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
             <div style={{ padding: '14px 16px', borderBottom: '0.5px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -777,10 +808,10 @@ export default function Jefe() {
           </div>
         )}
 
-        {/* CATALOGOS */}
-        {vista === 'catalogos' && <CatalogosInline />}
+        {/* ── CATALOGOS ─────────────────────────────────────────────────────────── */}
+        {vista === 'cata' && <CatalogosInline />}
 
-        {/* DASHBOARD */}
+        {/* ── DASHBOARD ─────────────────────────────────────────────────────────── */}
         {vista === 'dashboard' && (
           <div>
             {loadingDash ? (
