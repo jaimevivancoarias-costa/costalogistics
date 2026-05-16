@@ -129,7 +129,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   })
   const [guias, setGuias] = useState(
     transportistaExistente?.guias?.length > 0
-      ? transportistaExistente.guias.map(g => ({ numero_guia: g.numero_guia || '', finca_id: g.finca_id || despacho.finca_id || '', piscina_id: g.piscina_id || despacho.piscina_id || '', lbs_programadas: g.lbs_programadas || despacho.lbs_programadas || '', lbs_recibidas: g.lbs_recibidas ?? '', bins: g.bins || '' }))
+      ? transportistaExistente.guias.map(g => ({ numero_guia: g.numero_guia || '', finca_id: g.finca_id || despacho.finca_id || '', piscina_id: g.piscina_id || despacho.piscina_id || '', lbs_programadas: g.lbs_programadas ?? despacho.lbs_programadas ?? '', lbs_recibidas: g.lbs_recibidas ?? '', bins: g.bins || '' }))
       : [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || '', lbs_programadas: despacho.lbs_programadas || '', lbs_recibidas: '', bins: '' }]
   )
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
@@ -179,7 +179,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       transportista_id: transportistaExistente?.transportista_id || transportistaId,
       cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null,
       piscina_id: g.piscina_id || null, numero_guia: g.numero_guia,
-      lbs_programadas: parseFloat(g.lbs_programadas) || despacho.lbs_programadas || 0,
+      lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0,
       lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
       bins: parseInt(g.bins) || 0,
       estado: (g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined) ? 'recibido' : 'pendiente',
@@ -372,7 +372,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
       const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: chofer.id, tipo: 'logistica_propia_chofer', bins_total: (guiasPorChofer[chofer.id] || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) }).select().single()
       const guias = guiasPorChofer[chofer.id] || []
       if (guias.length && dt?.id) {
-        await supabaseCL.from('guias').insert(guias.map(g => ({ despacho_id: despacho.id, despacho_transportista_id: dt.id, transportista_id: chofer.id, cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null, piscina_id: g.piscina_id || null, numero_guia: g.numero_guia, lbs_programadas: parseFloat(g.lbs_programadas) || despacho.lbs_programadas || 0, lbs_recibidas: g.lbs_recibidas !== '' ? parseFloat(g.lbs_recibidas) : null, bins: parseInt(g.bins) || 0, estado: g.lbs_recibidas !== '' ? 'recibido' : 'pendiente' })))
+        await supabaseCL.from('guias').insert(guias.map(g => ({ despacho_id: despacho.id, despacho_transportista_id: dt.id, transportista_id: chofer.id, cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null, piscina_id: g.piscina_id || null, numero_guia: g.numero_guia, lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0, lbs_recibidas: g.lbs_recibidas !== '' ? parseFloat(g.lbs_recibidas) : null, bins: parseInt(g.bins) || 0, estado: g.lbs_recibidas !== '' ? 'recibido' : 'pendiente' })))
       }
     }
     await supabaseCL.from('despachos').update({ estado: 'finalizado', lbs_recibidas_propias: lbsRecibidasTotal || null }).eq('id', despacho.id)
