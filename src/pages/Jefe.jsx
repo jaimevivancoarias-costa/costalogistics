@@ -241,8 +241,8 @@ export default function Jefe() {
     w.document.write(`<html><head><title>Liquidacion Logistica - ${liqData?.cliente?.nombre}</title><style>
       * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       body { font-family: Arial, sans-serif; font-size: 11px; color: #111; padding: 20px; }
-      .logos { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-      .logos img { height: 60px; }
+      . { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+      . img { height: 60px; }
       h2 { font-size: 13px; font-weight: bold; margin-bottom: 4px; }
       h3 { font-size: 12px; font-weight: bold; margin: 16px 0 8px; }
       table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10px; }
@@ -327,7 +327,7 @@ export default function Jefe() {
             { id: 'despachos', label: 'Despachos' },
             { id: 'liquidacion', label: 'Liquidación por cliente' },
             { id: 'tarifas', label: 'Tarifas' },
-            { id: 'catalogos', label: 'Base de datos' },
+            { id: 'cata', label: 'Base de datos' },
             { id: 'dashboard', label: 'Dashboard' },
           ].map(tab => (
             <button key={tab.id} onClick={() => setVista(tab.id)}
@@ -403,7 +403,7 @@ export default function Jefe() {
             {liqViendo && liqData && (
               <div id="doc-liquidacion" style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '32px 36px' }}>
 
-                {{/* Logos */}
+                {/* Logos */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
                   <img src="/costamarketICE-logo.png" alt="CostaMarket ICE" style={{ height: '70px', objectFit: 'contain' }} onError={e => e.target.style.display = 'none'} />
                   <img src="/avaloil-logo.png" alt="Avaloil" style={{ height: '70px', objectFit: 'contain' }} onError={e => e.target.style.display = 'none'} />
