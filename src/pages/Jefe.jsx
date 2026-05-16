@@ -225,24 +225,33 @@ export default function Jefe() {
     if (!el) return
     const w = window.open('', '_blank')
     w.document.write(`<html><head><title>Liquidacion Logistica - ${liqData?.cliente?.nombre}</title><style>
-      * { box-sizing: border-box; margin: 0; padding: 0; }
+      * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       body { font-family: Arial, sans-serif; font-size: 11px; color: #111; padding: 20px; }
       .logos { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
       .logos img { height: 60px; }
       h2 { font-size: 13px; font-weight: bold; margin-bottom: 4px; }
       h3 { font-size: 12px; font-weight: bold; margin: 16px 0 8px; }
       table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10px; }
-      th { background: #022847; color: #fff; padding: 5px 6px; text-align: center; font-size: 9px; border: 1px solid #ccc; }
+      th { background: #022847 !important; color: #fff !important; padding: 5px 6px; text-align: center; font-size: 9px; border: 1px solid #ccc; }
+      th.azul { background: #1e4d8c !important; color: #fff !important; }
+      th.celeste { background: #0891b2 !important; color: #fff !important; }
+      th.sub { background: #f0f4f8 !important; color: #111 !important; font-weight: 600; }
       td { padding: 4px 6px; border: 1px solid #ddd; text-align: right; }
       td.left { text-align: left; }
-      tr.total td { font-weight: bold; background: #f0f0f0; }
-      tr.subtotal td { font-weight: bold; background: #dbeafe; }
-      .nota { color: #dc2626; font-weight: bold; font-size: 10px; margin: 4px 0; }
-      .fecha-header { font-weight: bold; font-size: 11px; margin: 12px 0 4px; }
-      @media print { body { padding: 10px; } }
+      td.center { text-align: center; }
+      tr.total-row td { font-weight: bold; background: #f0f0f0 !important; }
+      tr.subtotal-row td { font-weight: bold; background: #dbeafe !important; }
+      tr.neg { color: #dc2626; }
+      .nota { color: #dc2626 !important; font-weight: bold; font-size: 10px; margin: 4px 0; }
+      .fecha-header { font-weight: bold; font-size: 12px; color: #022847; margin: 12px 0 4px; }
+      .total-general { background: #022847 !important; color: #fff !important; border-radius: 8px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+      @media print { 
+        body { padding: 10px; } 
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      }
     </style></head><body>${el.innerHTML}</body></html>`)
     w.document.close()
-    w.print()
+    setTimeout(() => w.print(), 500)
   }
 
   return (
@@ -380,10 +389,10 @@ export default function Jefe() {
             {liqViendo && liqData && (
               <div id="doc-liquidacion" style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '32px 36px' }}>
 
-                {/* Logos */}
+                {{/* Logos */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
-                  <img src="/logo-costalogistics.png" alt="CostaMarket" style={{ height: '56px', objectFit: 'contain' }} />
-                  <img src="/logo-avaloil.png" alt="Avaloil" style={{ height: '56px', objectFit: 'contain' }} onError={e => e.target.style.display = 'none'} />
+                  <img src="/costamarketICE-logo.png" alt="CostaMarket ICE" style={{ height: '70px', objectFit: 'contain' }} onError={e => e.target.style.display = 'none'} />
+                  <img src="/avaloil-logo.png" alt="Avaloil" style={{ height: '70px', objectFit: 'contain' }} onError={e => e.target.style.display = 'none'} />
                 </div>
 
                 {/* Título */}
@@ -440,14 +449,14 @@ export default function Jefe() {
                         </tr>
                       ))}
                       {/* Fila totales */}
-                      <tr style={{ background: '#f0f4f8', fontWeight: '700' }}>
+                      <tr style={{ background: '#f0f4f8', fontWeight: '700' }} className="total-row">
                         <td style={{ padding: '6px 8px', border: '1px solid #ddd' }} />
                         <td style={{ padding: '6px 8px', border: '1px solid #ddd' }} />
                         <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{fmtLbs(liqData.totales.lbs_prog)}</td>
                         <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{fmtLbs(liqData.totales.lbs_recib)}</td>
                         <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right', color: liqData.totales.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(liqData.totales.dif)}</td>
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd' }} />
-                        <td style={{ padding: '6px 8px', border: '1px solid #ddd' }} />
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right', color: '#dc2626' }}>{liqData.totales.meta}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{liqData.totales.sal || '-'}</td>
                         <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {liqData.tarifa_t.toFixed(3)}</td>
                         <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {fmt(liqData.totales.total_t)}</td>
                         {liqData.tarifa_m > 0 && <>
@@ -524,8 +533,8 @@ export default function Jefe() {
                             <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{fmtLbs(g.lbs_prog)}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{fmtLbs(g.lbs_recib)}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right', color: g.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(g.dif)}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{g.meta || 0}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{g.sal || 0}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right', color: g.meta > 0 ? '#dc2626' : '#6b7280' }}>{g.meta > 0 ? g.meta : '-'}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right', color: g.sal > 0 ? '#dc2626' : '#6b7280' }}>{g.sal > 0 ? g.sal : '-'}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>$ {f.tarifa_t.toFixed(3)}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right', fontWeight: '500' }}>$ {fmt(g.total)}</td>
                           </tr>
