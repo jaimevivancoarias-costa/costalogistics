@@ -9,7 +9,6 @@ export default function Jefe() {
   const { perfil, signOut } = useAuth()
   const navigate = useNavigate()
   const [aguajeActivo, setAguajeActivo] = useState(null)
-  const [liquidaciones, setLiquidaciones] = useState([])
   const [tarifas, setTarifas] = useState([])
   const [clientes, setClientes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -26,6 +25,10 @@ export default function Jefe() {
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null)
   const [fechaSeleccionada, setFechaSeleccionada] = useState(null)
   const [loadingDash, setLoadingDash] = useState(false)
+  // Liquidacion por cliente
+  const [liqClienteId, setLiqClienteId] = useState('')
+  const [liqViendo, setLiqViendo] = useState(false)
+  const [liqClientesData, setLiqClientesData] = useState([])
 
   useEffect(() => { cargarDatos() }, [])
 
@@ -38,13 +41,12 @@ export default function Jefe() {
     setAguajeActivo(aguaje)
     if (aguaje) {
       await Promise.all([
-        cargarLiquidaciones(aguaje.id),
         cargarTarifas(aguaje.id),
         cargarNotificaciones(aguaje.id),
         cargarDashboard(aguaje.id),
       ])
     }
-    const { data: cl } = await supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre')
+    const { data: cl } = await supabaseCL.from('clientes').select('id, nombre, repone_meta_sal').eq('activo', true).order('nombre')
     setClientes(cl || [])
     setLoading(false)
   }
@@ -59,7 +61,7 @@ export default function Jefe() {
     if (desps?.length) {
       const ids = desps.map(d => d.id)
       const [{ data: guias }, { data: dts }, { data: liqs }, { data: tars }] = await Promise.all([
-        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero)').in('despacho_id', ids),
+        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportistas(transportistas(placa, chofer_nombre))').in('despacho_id', ids),
         supabaseCL.from('despacho_transportistas').select('despacho_id, meta_entregado, sal_entregada, tipo').in('despacho_id', ids),
         supabaseCL.from('liquidacion_despacho').select('despacho_id, total_pagar, aprobada').in('despacho_id', ids),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
@@ -99,46 +101,6 @@ export default function Jefe() {
     await cargarDatos()
   }
 
-  async function cargarLiquidaciones(aguajeId) {
-    const { data: despachos } = await supabaseCL.from('despachos').select('*, clientes(id, nombre), gabarras(nombre)').eq('aguaje_id', aguajeId)
-    const { data: tarifasData } = await supabaseCL.from('tarifas_cliente_aguaje').select('*, clientes(nombre)').eq('aguaje_id', aguajeId)
-    const tarifaMap = {}
-    tarifasData?.forEach(t => { tarifaMap[t.cliente_id] = t })
-    const porCliente = {}
-    despachos?.forEach(d => {
-      const cid = d.cliente_id
-      if (!cid) return
-      if (!porCliente[cid]) porCliente[cid] = { cliente_id: cid, cliente: d.clientes?.nombre, despachos: [], lbs_programadas: 0, lbs_recibidas: 0 }
-      porCliente[cid].despachos.push(d)
-      porCliente[cid].lbs_programadas += d.lbs_programadas || 0
-    })
-    if (despachos?.length) {
-      const { data: guias } = await supabaseCL.from('guias').select('despacho_id, lbs_recibidas, cliente_id').in('despacho_id', despachos.map(d => d.id))
-      guias?.forEach(g => {
-        const d = despachos.find(x => x.id === g.despacho_id)
-        if (!d) return
-        const cid = d.cliente_id
-        if (porCliente[cid]) porCliente[cid].lbs_recibidas += g.lbs_recibidas || 0
-      })
-    }
-    const result = Object.values(porCliente).map(c => {
-      const tarifa = tarifaMap[c.cliente_id]
-      const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
-      const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
-      const ingreso_bruto = c.lbs_recibidas * tarifa_t
-      const gastos_admin = ingreso_bruto * 0.01
-      const lbs_maritimo_cm = c.despachos.filter(d => d.gabarras?.nombre && !d.gabarras.nombre.includes('PACIFIC')).reduce((s, d) => s + (d.lbs_recibidas || 0), 0)
-      const lbs_maritimo_pac = c.despachos.filter(d => d.gabarras?.nombre?.includes('PACIFIC')).reduce((s, d) => s + (d.lbs_recibidas || 0), 0)
-      const ingreso_maritimo_cm = lbs_maritimo_cm * tarifa_m
-      const ingreso_maritimo_pac = lbs_maritimo_pac * tarifa_m
-      const utilidad_neta = ingreso_bruto - gastos_admin
-      const utilidad_cm = utilidad_neta * 0.5
-      const utilidad_av = utilidad_neta * 0.5
-      return { ...c, tarifa_t, tarifa_m, ingreso_bruto, gastos_admin, utilidad_neta, utilidad_cm, utilidad_av, ingreso_maritimo_cm, ingreso_maritimo_pac, total_cm: utilidad_cm + ingreso_maritimo_cm, total_av: utilidad_av, total_pac: ingreso_maritimo_pac, sin_tarifa: !tarifa }
-    })
-    setLiquidaciones(result)
-  }
-
   async function cargarTarifas(aguajeId) {
     const { data } = await supabaseCL.from('tarifas_cliente_aguaje').select('*, clientes(nombre)').eq('aguaje_id', aguajeId).order('created_at')
     setTarifas(data || [])
@@ -152,7 +114,57 @@ export default function Jefe() {
     }
     setEditandoTarifa(null)
     cargarTarifas(aguajeActivo.id)
-    cargarLiquidaciones(aguajeActivo.id)
+  }
+
+  async function toggleReponeMeta(clienteId, valorActual) {
+    await supabaseCL.from('clientes').update({ repone_meta_sal: !valorActual }).eq('id', clienteId)
+    const { data: cl } = await supabaseCL.from('clientes').select('id, nombre, repone_meta_sal').eq('activo', true).order('nombre')
+    setClientes(cl || [])
+  }
+
+  // LIQUIDACION POR CLIENTE — computar datos
+  function computarLiquidacion(clienteId) {
+    const cliente = clientes.find(c => c.id === clienteId)
+    const tarifa = dashTarifas.find(t => t.cliente_id === clienteId)
+    const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
+    const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
+    const desps = dashDespachos.filter(d => d.cliente_id === clienteId).sort((a, b) => a.fecha.localeCompare(b.fecha))
+
+    const filas = desps.map(d => {
+      const guiasD = dashGuias.filter(g => g.despacho_id === d.id)
+      const dtsD = dashDTs.filter(dt => dt.despacho_id === d.id)
+      const lbs_recib = guiasD.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
+      const lbs_prog = d.lbs_programadas || 0
+      const meta = dtsD.reduce((s, dt) => s + (dt.meta_entregado || 0), 0)
+      const sal = dtsD.reduce((s, dt) => s + (dt.sal_entregada || 0), 0)
+      const total_t = lbs_recib * tarifa_t
+      const total_m = lbs_recib * tarifa_m
+      const guias = guiasD.map(g => ({
+        numero_guia: g.numero_guia,
+        placa: g.despacho_transportistas?.transportistas?.placa || '',
+        finca: g.fincas?.nombre || '',
+        piscina: g.piscinas?.numero || '',
+        lbs_prog: g.lbs_programadas || 0,
+        lbs_recib: g.lbs_recibidas || 0,
+        dif: (g.lbs_recibidas || 0) - (g.lbs_programadas || 0),
+        meta: g.meta_entregado || 0,
+        sal: g.sal_entregada || 0,
+        total: (g.lbs_recibidas || 0) * tarifa_t,
+      }))
+      return { fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, tarifa_t, total_t, tarifa_m, total_m, guias }
+    })
+
+    const totales = {
+      lbs_prog: filas.reduce((s, f) => s + f.lbs_prog, 0),
+      lbs_recib: filas.reduce((s, f) => s + f.lbs_recib, 0),
+      dif: filas.reduce((s, f) => s + f.dif, 0),
+      meta: filas.reduce((s, f) => s + f.meta, 0),
+      sal: filas.reduce((s, f) => s + f.sal, 0),
+      total_t: filas.reduce((s, f) => s + f.total_t, 0),
+      total_m: filas.reduce((s, f) => s + f.total_m, 0),
+    }
+
+    return { cliente, tarifa_t, tarifa_m, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false }
   }
 
   // DASHBOARD COMPUTATIONS
@@ -202,8 +214,36 @@ export default function Jefe() {
 
   const fmt = n => n?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const fmtN = n => (n || 0).toLocaleString()
+  const fmtLbs = n => (n || 0).toLocaleString('es-EC')
   const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '13px', background: '#fff', color: '#111827' }
   const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
+
+  const liqData = liqViendo && liqClienteId ? computarLiquidacion(liqClienteId) : null
+
+  function imprimirLiquidacion() {
+    const el = document.getElementById('doc-liquidacion')
+    if (!el) return
+    const w = window.open('', '_blank')
+    w.document.write(`<html><head><title>Liquidacion Logistica - ${liqData?.cliente?.nombre}</title><style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Arial, sans-serif; font-size: 11px; color: #111; padding: 20px; }
+      .logos { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+      .logos img { height: 60px; }
+      h2 { font-size: 13px; font-weight: bold; margin-bottom: 4px; }
+      h3 { font-size: 12px; font-weight: bold; margin: 16px 0 8px; }
+      table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10px; }
+      th { background: #022847; color: #fff; padding: 5px 6px; text-align: center; font-size: 9px; border: 1px solid #ccc; }
+      td { padding: 4px 6px; border: 1px solid #ddd; text-align: right; }
+      td.left { text-align: left; }
+      tr.total td { font-weight: bold; background: #f0f0f0; }
+      tr.subtotal td { font-weight: bold; background: #dbeafe; }
+      .nota { color: #dc2626; font-weight: bold; font-size: 10px; margin: 4px 0; }
+      .fecha-header { font-weight: bold; font-size: 11px; margin: 12px 0 4px; }
+      @media print { body { padding: 10px; } }
+    </style></head><body>${el.innerHTML}</body></html>`)
+    w.document.close()
+    w.print()
+  }
 
   return (
     <div style={{ minHeight: '100vh', background: '#f5f5f5' }}>
@@ -300,61 +340,241 @@ export default function Jefe() {
           </>
         )}
 
-        {/* LIQUIDACION */}
+        {/* LIQUIDACION POR CLIENTE */}
         {vista === 'liquidacion' && (
-          <>
-            {loading ? (
-              <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>Cargando...</div>
-            ) : liquidaciones.length === 0 ? (
-              <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No hay despachos en este aguaje.</div>
-            ) : (
-              <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
-                  {[
-                    { label: 'Ingreso bruto total', value: `$${fmt(liquidaciones.reduce((s, l) => s + l.ingreso_bruto, 0))}` },
-                    { label: 'Total CostaMarket', value: `$${fmt(liquidaciones.reduce((s, l) => s + l.total_cm, 0))}` },
-                    { label: 'Total Avaloil', value: `$${fmt(liquidaciones.reduce((s, l) => s + l.total_av, 0))}` },
-                    { label: 'Total Pacific', value: `$${fmt(liquidaciones.reduce((s, l) => s + l.total_pac, 0))}` },
-                  ].map((m, i) => (
-                    <div key={i} style={{ background: '#fff', borderRadius: '10px', padding: '14px 16px', border: '0.5px solid #e5e7eb' }}>
-                      <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '4px' }}>{m.label}</div>
-                      <div style={{ fontSize: '20px', fontWeight: '500', color: '#111827' }}>{m.value}</div>
-                    </div>
+          <div>
+            {/* Selector */}
+            <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '16px 20px', marginBottom: '16px', display: 'flex', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+              <div style={{ flex: 1, minWidth: '200px' }}>
+                <label style={lbl}>Seleccionar cliente</label>
+                <select style={inp} value={liqClienteId} onChange={e => { setLiqClienteId(e.target.value); setLiqViendo(false) }}>
+                  <option value="">Seleccionar cliente...</option>
+                  {clientes.filter(c => dashDespachos.some(d => d.cliente_id === c.id)).map(c => (
+                    <option key={c.id} value={c.id}>{c.nombre}</option>
                   ))}
+                </select>
+              </div>
+              {liqClienteId && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 12px', background: '#f9fafb', borderRadius: '8px', border: '0.5px solid #e5e7eb' }}>
+                  <input type="checkbox" id="repone"
+                    checked={clientes.find(c => c.id === liqClienteId)?.repone_meta_sal || false}
+                    onChange={() => toggleReponeMeta(liqClienteId, clientes.find(c => c.id === liqClienteId)?.repone_meta_sal)} />
+                  <label htmlFor="repone" style={{ fontSize: '12px', color: '#374151', cursor: 'pointer' }}>Cliente repone meta y sal</label>
                 </div>
-                <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+              )}
+              <button
+                onClick={() => { if (liqClienteId) setLiqViendo(true) }}
+                disabled={!liqClienteId}
+                style={{ background: liqClienteId ? '#0D6CB0' : '#9ca3af', color: '#fff', border: 'none', padding: '8px 20px', borderRadius: '8px', fontSize: '13px', cursor: liqClienteId ? 'pointer' : 'not-allowed', fontWeight: '500' }}>
+                Ver liquidación
+              </button>
+              {liqViendo && liqData && (
+                <button onClick={imprimirLiquidacion}
+                  style={{ background: '#022847', color: '#fff', border: 'none', padding: '8px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>
+                  🖨 Imprimir PDF
+                </button>
+              )}
+            </div>
+
+            {/* Documento */}
+            {liqViendo && liqData && (
+              <div id="doc-liquidacion" style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '32px 36px' }}>
+
+                {/* Logos */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
+                  <img src="/logo-costalogistics.png" alt="CostaMarket" style={{ height: '56px', objectFit: 'contain' }} />
+                  <img src="/logo-avaloil.png" alt="Avaloil" style={{ height: '56px', objectFit: 'contain' }} onError={e => e.target.style.display = 'none'} />
+                </div>
+
+                {/* Título */}
+                <div style={{ display: 'flex', gap: '40px', marginBottom: '20px' }}>
+                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111' }}>SERVICIO DE LOGÍSTICA</div>
+                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111' }}>AGUAJE # {aguajeActivo?.numero}</div>
+                </div>
+
+                {/* RESUMEN */}
+                <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
                     <thead>
-                      <tr style={{ background: '#f9fafb' }}>
-                        {['Cliente', 'Lbs prog.', 'Lbs recib.', 'Tarifa T.', 'Ingreso bruto', 'Admin 1%', 'Utilidad neta', 'CM 50%', 'AV 50%', 'Marít. CM', 'Marít. PAC', 'Total CM', 'Total AV', 'Total PAC'].map((h, i) => (
-                          <th key={i} style={{ padding: '10px 10px', textAlign: i === 0 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb', whiteSpace: 'nowrap' }}>{h}</th>
-                        ))}
+                      <tr>
+                        <th colSpan={5} style={{ background: '#022847', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>RESUMEN</th>
+                        <th colSpan={2} style={{ background: '#1e4d8c', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>SALDOS</th>
+                        <th style={{ background: '#2563eb', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>TARIFAS</th>
+                        <th style={{ background: '#2563eb', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>LOGÍSTICA TERRESTRE</th>
+                        {liqData.tarifa_m > 0 && <>
+                          <th colSpan={2} style={{ background: '#0891b2', color: '#fff', padding: '6px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>TRANSPORTE MARÍTIMO</th>
+                        </>}
+                      </tr>
+                      <tr style={{ background: '#f0f4f8' }}>
+                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>FECHA</th>
+                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>CLIENTE FINAL</th>
+                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>LIBRAS PROGRAMADAS</th>
+                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>LIBRAS RECIBIDAS</th>
+                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>DIFERENCIA</th>
+                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>Meta</th>
+                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>Sal</th>
+                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>VALOR PROMEDIO USD X LIBRA</th>
+                        <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>TOTAL USD</th>
+                        {liqData.tarifa_m > 0 && <>
+                          <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>VALOR USD X LIBRA RECIBIDA</th>
+                          <th style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'center', fontWeight: '600', fontSize: '10px' }}>TOTAL USD</th>
+                        </>}
                       </tr>
                     </thead>
                     <tbody>
-                      {liquidaciones.map((l, i) => (
-                        <tr key={i} style={{ borderBottom: '0.5px solid #f3f4f6' }}>
-                          <td style={{ padding: '10px 10px', fontWeight: '500' }}>
-                            {l.cliente}
-                            {l.sin_tarifa && <span style={{ marginLeft: '6px', background: '#fef2f2', color: '#991b1b', fontSize: '10px', padding: '1px 6px', borderRadius: '10px' }}>sin tarifa</span>}
-                          </td>
-                          {[l.lbs_programadas.toLocaleString(), l.lbs_recibidas.toLocaleString(), `$${l.tarifa_t.toFixed(4)}`, `$${fmt(l.ingreso_bruto)}`, `$${fmt(l.gastos_admin)}`, `$${fmt(l.utilidad_neta)}`, `$${fmt(l.utilidad_cm)}`, `$${fmt(l.utilidad_av)}`, `$${fmt(l.ingreso_maritimo_cm)}`, `$${fmt(l.ingreso_maritimo_pac)}`, `$${fmt(l.total_cm)}`, `$${fmt(l.total_av)}`, `$${fmt(l.total_pac)}`].map((val, j) => (
-                            <td key={j} style={{ padding: '10px 10px', textAlign: 'right', color: '#374151' }}>{val}</td>
-                          ))}
+                      {liqData.filas.map((f, i) => (
+                        <tr key={i} style={{ background: i % 2 === 0 ? '#fff' : '#f9fafb' }}>
+                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'center' }}>{f.fecha}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'center' }}>{liqData.cliente?.nombre}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{fmtLbs(f.lbs_prog)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{fmtLbs(f.lbs_recib)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right', color: f.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(f.dif)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{f.meta || '-'}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{f.sal || '-'}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>$ {f.tarifa_t.toFixed(3)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right', fontWeight: '500' }}>$ {fmt(f.total_t)}</td>
+                          {liqData.tarifa_m > 0 && <>
+                            <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>$ {f.tarifa_m.toFixed(3)}</td>
+                            <td style={{ padding: '5px 8px', border: '1px solid #e5e7eb', textAlign: 'right', fontWeight: '500' }}>$ {fmt(f.total_m)}</td>
+                          </>}
                         </tr>
                       ))}
-                      <tr style={{ background: '#f9fafb', fontWeight: '500' }}>
-                        <td style={{ padding: '10px 10px' }}>Total</td>
-                        {[liquidaciones.reduce((s, l) => s + l.lbs_programadas, 0).toLocaleString(), liquidaciones.reduce((s, l) => s + l.lbs_recibidas, 0).toLocaleString(), '', `$${fmt(liquidaciones.reduce((s, l) => s + l.ingreso_bruto, 0))}`, `$${fmt(liquidaciones.reduce((s, l) => s + l.gastos_admin, 0))}`, `$${fmt(liquidaciones.reduce((s, l) => s + l.utilidad_neta, 0))}`, `$${fmt(liquidaciones.reduce((s, l) => s + l.utilidad_cm, 0))}`, `$${fmt(liquidaciones.reduce((s, l) => s + l.utilidad_av, 0))}`, `$${fmt(liquidaciones.reduce((s, l) => s + l.ingreso_maritimo_cm, 0))}`, `$${fmt(liquidaciones.reduce((s, l) => s + l.ingreso_maritimo_pac, 0))}`, `$${fmt(liquidaciones.reduce((s, l) => s + l.total_cm, 0))}`, `$${fmt(liquidaciones.reduce((s, l) => s + l.total_av, 0))}`, `$${fmt(liquidaciones.reduce((s, l) => s + l.total_pac, 0))}`].map((val, j) => (
-                          <td key={j} style={{ padding: '10px 10px', textAlign: 'right' }}>{val}</td>
-                        ))}
+                      {/* Fila totales */}
+                      <tr style={{ background: '#f0f4f8', fontWeight: '700' }}>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd' }} />
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd' }} />
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{fmtLbs(liqData.totales.lbs_prog)}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{fmtLbs(liqData.totales.lbs_recib)}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right', color: liqData.totales.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(liqData.totales.dif)}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd' }} />
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd' }} />
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {liqData.tarifa_t.toFixed(3)}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {fmt(liqData.totales.total_t)}</td>
+                        {liqData.tarifa_m > 0 && <>
+                          <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {liqData.tarifa_m.toFixed(3)}</td>
+                          <td style={{ padding: '6px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {fmt(liqData.totales.total_m)}</td>
+                        </>}
                       </tr>
                     </tbody>
                   </table>
                 </div>
-              </>
+
+                {/* Meta, Sal, Nota */}
+                <div style={{ marginBottom: '28px', fontSize: '11px' }}>
+                  <table style={{ borderCollapse: 'collapse', fontSize: '11px' }}>
+                    <tbody>
+                      <tr>
+                        <td style={{ padding: '4px 12px 4px 0', fontWeight: '600' }}>TOTAL METABISULFITO</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#dc2626', fontWeight: '600' }}>{liqData.totales.meta}</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280' }}>$ 0.00</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280' }}>$ -</td>
+                      </tr>
+                      <tr>
+                        <td style={{ padding: '4px 12px 4px 0', fontWeight: '600' }}>SAL</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#dc2626', fontWeight: '600' }}>{liqData.totales.sal || '-'}</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280' }}>$ 0.00</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280' }}>$ -</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  {liqData.repone_meta_sal && (
+                    <div style={{ color: '#dc2626', fontWeight: '700', marginTop: '6px', fontSize: '11px' }}>
+                      NOTA: CLIENTE REPONE EL META Y LA SAL
+                    </div>
+                  )}
+                </div>
+
+                {/* DETALLE POR FECHA */}
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '12px' }}>
+                  SERVICIO DE LOGÍSTICA &nbsp;&nbsp;&nbsp; AGUAJE # {aguajeActivo?.numero}
+                </div>
+
+                {liqData.filas.map((f, fi) => (
+                  <div key={fi} style={{ marginBottom: '24px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#022847', marginBottom: '8px' }}>{f.fecha}</div>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                      <thead>
+                        <tr>
+                          <th colSpan={4} style={{ background: '#022847', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>DETALLE</th>
+                          <th colSpan={3} style={{ background: '#022847', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}></th>
+                          <th colSpan={2} style={{ background: '#1e4d8c', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>SALDOS</th>
+                          <th colSpan={2} style={{ background: '#2563eb', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #ccc', fontSize: '10px' }}>TARIFAS</th>
+                        </tr>
+                        <tr style={{ background: '#f0f4f8' }}>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600' }}>No. GUÍA</th>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600' }}>PLACA</th>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600' }}>CLIENTE FINAL</th>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600' }}>ORIGEN</th>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>LIBRAS PROGRAMADAS</th>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>LIBRAS RECIBIDAS</th>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>DIFERENCIA</th>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>Meta</th>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>Sal</th>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>VALOR USD X LIBRA</th>
+                          <th style={{ padding: '5px 8px', border: '1px solid #ddd', fontSize: '10px', fontWeight: '600', textAlign: 'right' }}>TOTAL USD</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {f.guias.map((g, gi) => (
+                          <tr key={gi} style={{ background: gi % 2 === 0 ? '#fff' : '#f9fafb' }}>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', fontWeight: '600', color: '#0369a1' }}>{g.numero_guia}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb' }}>{g.placa}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb' }}>{liqData.cliente?.nombre}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb' }}>{g.finca}{g.piscina ? ` PISC. ${g.piscina}` : ''}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{fmtLbs(g.lbs_prog)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{fmtLbs(g.lbs_recib)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right', color: g.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(g.dif)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{g.meta || 0}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>{g.sal || 0}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right' }}>$ {f.tarifa_t.toFixed(3)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #e5e7eb', textAlign: 'right', fontWeight: '500' }}>$ {fmt(g.total)}</td>
+                          </tr>
+                        ))}
+                        {/* Subtotal fecha */}
+                        <tr style={{ background: '#dbeafe', fontWeight: '700' }}>
+                          <td colSpan={4} style={{ padding: '5px 8px', border: '1px solid #ddd' }} />
+                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{fmtLbs(f.lbs_prog)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{fmtLbs(f.lbs_recib)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right', color: f.dif < 0 ? '#dc2626' : '#15803d' }}>{fmtLbs(f.dif)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{f.meta}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>{f.sal || 0}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {f.tarifa_t.toFixed(3)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ddd', textAlign: 'right' }}>$ {fmt(f.total_t)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+
+                {/* Total general */}
+                <div style={{ background: '#022847', borderRadius: '10px', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
+                  <div style={{ color: '#B5D4F4', fontSize: '13px', fontWeight: '600' }}>
+                    TOTAL {liqData.cliente?.nombre?.toUpperCase()} — AGUAJE #{aguajeActivo?.numero}
+                  </div>
+                  <div style={{ display: 'flex', gap: '32px' }}>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '10px', color: '#B5D4F4' }}>Lbs recibidas</div>
+                      <div style={{ fontSize: '18px', fontWeight: '700', color: '#fff' }}>{fmtLbs(liqData.totales.lbs_recib)}</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '10px', color: '#B5D4F4' }}>Total logística terrestre</div>
+                      <div style={{ fontSize: '20px', fontWeight: '700', color: '#fff' }}>$ {fmt(liqData.totales.total_t)}</div>
+                    </div>
+                    {liqData.tarifa_m > 0 && (
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: '10px', color: '#B5D4F4' }}>Total transporte marítimo</div>
+                        <div style={{ fontSize: '20px', fontWeight: '700', color: '#fff' }}>$ {fmt(liqData.totales.total_m)}</div>
+                      </div>
+                    )}
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '10px', color: '#B5D4F4' }}>TOTAL GENERAL</div>
+                      <div style={{ fontSize: '22px', fontWeight: '700', color: '#fde047' }}>$ {fmt(liqData.totales.total_t + liqData.totales.total_m)}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
-          </>
+          </div>
         )}
 
         {/* TARIFAS */}
@@ -392,38 +612,49 @@ export default function Jefe() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
                 <tr style={{ background: '#f9fafb' }}>
-                  {['Cliente', 'Tarifa terrestre', 'Tarifa marítima', ''].map((h, i) => (
+                  {['Cliente', 'Tarifa terrestre', 'Tarifa marítima', 'Repone meta/sal', ''].map((h, i) => (
                     <th key={i} style={{ padding: '10px 16px', textAlign: 'left', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {tarifas.map(t => (
-                  <tr key={t.id} style={{ borderBottom: '0.5px solid #f3f4f6' }}>
-                    <td style={{ padding: '10px 16px', fontWeight: '500' }}>{t.clientes?.nombre}</td>
-                    {editandoTarifa === t.id ? (
-                      <>
-                        <td style={{ padding: '8px 16px' }}><input type="number" style={{ ...inp, width: '120px' }} value={tarifaValues.terrestre} onChange={e => setTarifaValues(v => ({ ...v, terrestre: e.target.value }))} /></td>
-                        <td style={{ padding: '8px 16px' }}><input type="number" style={{ ...inp, width: '120px' }} value={tarifaValues.maritima} onChange={e => setTarifaValues(v => ({ ...v, maritima: e.target.value }))} /></td>
-                        <td style={{ padding: '8px 16px' }}>
-                          <div style={{ display: 'flex', gap: '6px' }}>
-                            <button onClick={() => guardarTarifa(t)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}>Guardar</button>
-                            <button onClick={() => setEditandoTarifa(null)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 8px', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}>✕</button>
-                          </div>
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td style={{ padding: '10px 16px', color: '#374151' }}>${t.tarifa_terrestre_usd_lb?.toFixed(4)}/lb</td>
-                        <td style={{ padding: '10px 16px', color: '#374151' }}>{t.tarifa_maritima_usd_lb > 0 ? `$${t.tarifa_maritima_usd_lb?.toFixed(4)}/lb` : '—'}</td>
-                        <td style={{ padding: '10px 16px' }}>
-                          <button onClick={() => { setEditandoTarifa(t.id); setTarifaValues({ terrestre: t.tarifa_terrestre_usd_lb, maritima: t.tarifa_maritima_usd_lb }) }}
-                            style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
-                        </td>
-                      </>
-                    )}
-                  </tr>
-                ))}
+                {tarifas.map(t => {
+                  const cl = clientes.find(c => c.id === t.cliente_id)
+                  return (
+                    <tr key={t.id} style={{ borderBottom: '0.5px solid #f3f4f6' }}>
+                      <td style={{ padding: '10px 16px', fontWeight: '500' }}>{t.clientes?.nombre}</td>
+                      {editandoTarifa === t.id ? (
+                        <>
+                          <td style={{ padding: '8px 16px' }}><input type="number" style={{ ...inp, width: '120px' }} value={tarifaValues.terrestre} onChange={e => setTarifaValues(v => ({ ...v, terrestre: e.target.value }))} /></td>
+                          <td style={{ padding: '8px 16px' }}><input type="number" style={{ ...inp, width: '120px' }} value={tarifaValues.maritima} onChange={e => setTarifaValues(v => ({ ...v, maritima: e.target.value }))} /></td>
+                          <td style={{ padding: '8px 16px' }}>
+                            <input type="checkbox" checked={cl?.repone_meta_sal || false} onChange={() => toggleReponeMeta(t.cliente_id, cl?.repone_meta_sal)} />
+                          </td>
+                          <td style={{ padding: '8px 16px' }}>
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              <button onClick={() => guardarTarifa(t)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}>Guardar</button>
+                              <button onClick={() => setEditandoTarifa(null)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 8px', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}>✕</button>
+                            </div>
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td style={{ padding: '10px 16px', color: '#374151' }}>${t.tarifa_terrestre_usd_lb?.toFixed(4)}/lb</td>
+                          <td style={{ padding: '10px 16px', color: '#374151' }}>{t.tarifa_maritima_usd_lb > 0 ? `$${t.tarifa_maritima_usd_lb?.toFixed(4)}/lb` : '—'}</td>
+                          <td style={{ padding: '10px 16px' }}>
+                            {cl?.repone_meta_sal
+                              ? <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>✓ Sí</span>
+                              : <span style={{ color: '#9ca3af', fontSize: '11px' }}>No</span>}
+                          </td>
+                          <td style={{ padding: '10px 16px' }}>
+                            <button onClick={() => { setEditandoTarifa(t.id); setTarifaValues({ terrestre: t.tarifa_terrestre_usd_lb, maritima: t.tarifa_maritima_usd_lb }) }}
+                              style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -439,7 +670,6 @@ export default function Jefe() {
               <div style={{ padding: '60px', textAlign: 'center', color: '#6b7280' }}>Cargando dashboard...</div>
             ) : (
               <>
-                {/* Métricas principales */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px', marginBottom: '20px' }}>
                   {[
                     { label: 'Lbs programadas', value: fmtN(totalLbsProg), sub: `${pctCumplimiento}% cumplimiento`, subColor: parseFloat(pctCumplimiento) >= 95 ? '#15803d' : parseFloat(pctCumplimiento) >= 85 ? '#d97706' : '#dc2626', icon: '📦' },
@@ -457,8 +687,6 @@ export default function Jefe() {
                     </div>
                   ))}
                 </div>
-
-                {/* Segunda fila */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '14px', marginBottom: '20px' }}>
                   {[
                     { label: 'Planificados', value: numPlanificados, color: '#0C447C', bg: '#E6F1FB', border: '#bfdbfe' },
@@ -473,8 +701,6 @@ export default function Jefe() {
                     </div>
                   ))}
                 </div>
-
-                {/* Clientes + cumplimiento */}
                 <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '16px', marginBottom: '20px' }}>
                   <div style={{ background: '#fff', borderRadius: '14px', border: '0.5px solid #e5e7eb', overflow: 'hidden', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
                     <div style={{ padding: '14px 16px', borderBottom: '0.5px solid #f3f4f6' }}>
@@ -501,7 +727,6 @@ export default function Jefe() {
                       })}
                     </div>
                   </div>
-
                   <div style={{ background: '#fff', borderRadius: '14px', border: '0.5px solid #e5e7eb', padding: '16px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
                     <div style={{ fontSize: '13px', fontWeight: '600', color: '#111827', marginBottom: '4px' }}>Cumplimiento por cliente</div>
                     <div style={{ fontSize: '11px', color: '#9ca3af', marginBottom: '16px' }}>Lbs recibidas vs programadas</div>
@@ -531,8 +756,6 @@ export default function Jefe() {
                     })}
                   </div>
                 </div>
-
-                {/* Gráfica por fecha */}
                 <div style={{ background: '#fff', borderRadius: '14px', border: '0.5px solid #e5e7eb', padding: '20px', marginBottom: '20px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
                     <div>
@@ -564,8 +787,6 @@ export default function Jefe() {
                     })}
                   </div>
                 </div>
-
-                {/* Panel detalle fecha */}
                 {fechaSeleccionada && (
                   <div style={{ background: '#f0f9ff', borderRadius: '14px', border: '0.5px solid #bae6fd', padding: '16px', marginBottom: '20px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -595,8 +816,6 @@ export default function Jefe() {
                     </div>
                   </div>
                 )}
-
-                {/* Panel detalle cliente */}
                 {clienteSeleccionado && clienteData && (
                   <div id="print-cliente" style={{ background: '#fff', borderRadius: '14px', border: '0.5px solid #e5e7eb', overflow: 'hidden', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
                     <div style={{ padding: '16px 20px', borderBottom: '0.5px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f9fafb' }}>
@@ -606,25 +825,11 @@ export default function Jefe() {
                           Tarifa T: ${tarifaCliente?.tarifa_terrestre_usd_lb?.toFixed(4) || '—'}/lb · Tarifa M: ${tarifaCliente?.tarifa_maritima_usd_lb?.toFixed(4) || '—'}/lb
                         </div>
                       </div>
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button onClick={() => {
-                          const printContent = document.getElementById('print-cliente')
-                          const w = window.open('', '_blank')
-                          w.document.write(`<html><head><title>Reporte ${clienteData.nombre}</title><style>body{font-family:Arial,sans-serif;padding:30px;color:#111827;}table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:20px;}th{background:#022847;color:#fff;padding:6px 8px;text-align:left;font-size:10px;}td{padding:5px 8px;border-bottom:0.5px solid #e5e7eb;font-size:11px;}@media print{body{padding:20px;}}</style></head><body>${printContent.innerHTML}</body></html>`)
-                          w.document.close()
-                          w.print()
-                        }}
-                          style={{ background: '#022847', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
-                          🖨 Imprimir PDF
-                        </button>
-                        <button onClick={() => setClienteSeleccionado(null)}
-                          style={{ background: 'none', border: '1px solid #e5e7eb', color: '#6b7280', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
-                          ✕ Cerrar
-                        </button>
-                      </div>
+                      <button onClick={() => setClienteSeleccionado(null)}
+                        style={{ background: 'none', border: '1px solid #e5e7eb', color: '#6b7280', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
+                        ✕ Cerrar
+                      </button>
                     </div>
-
-                    {/* Métricas cliente */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', borderBottom: '0.5px solid #f3f4f6' }}>
                       {[
                         { label: 'Lbs prog.', value: fmtN(clienteData.lbs_prog) },
@@ -638,130 +843,6 @@ export default function Jefe() {
                           <div style={{ fontSize: '18px', fontWeight: '700', color: m.color || '#111827' }}>{m.value}</div>
                         </div>
                       ))}
-                    </div>
-
-                    {/* Tabla resumen despachos */}
-                    <div style={{ overflowX: 'auto' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                        <thead>
-                          <tr style={{ background: '#f9fafb' }}>
-                            {['Fecha', 'Finca', 'Lbs prog.', 'Lbs recib.', 'Dif.', 'Bins', 'Meta (kg)', 'Tarifa T.', 'Total T.', 'Estado'].map((h, i) => (
-                              <th key={i} style={{ padding: '9px 12px', textAlign: i > 1 ? 'right' : 'left', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb', whiteSpace: 'nowrap' }}>{h}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {despachosCliente.map((d, i) => {
-                            const guiasD = dashGuias.filter(g => g.despacho_id === d.id)
-                            const dtsD = dashDTs.filter(dt => dt.despacho_id === d.id)
-                            const lbsR = guiasD.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
-                            const bins = guiasD.reduce((s, g) => s + (g.bins || 0), 0)
-                            const meta = dtsD.reduce((s, dt) => s + (dt.meta_entregado || 0), 0)
-                            const dif = lbsR - (d.lbs_programadas || 0)
-                            const totalT = lbsR * (tarifaCliente?.tarifa_terrestre_usd_lb || 0)
-                            return (
-                              <tr key={i} style={{ borderBottom: '0.5px solid #f3f4f6', background: i % 2 === 0 ? '#fff' : '#fafafa' }}>
-                                <td style={{ padding: '9px 12px', color: '#374151' }}>{d.fecha}</td>
-                                <td style={{ padding: '9px 12px', color: '#374151' }}>{d.fincas?.nombre}{d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}</td>
-                                <td style={{ padding: '9px 12px', textAlign: 'right' }}>{fmtN(d.lbs_programadas)}</td>
-                                <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '500' }}>{lbsR > 0 ? fmtN(lbsR) : '—'}</td>
-                                <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '500', color: dif >= 0 ? '#15803d' : '#dc2626' }}>{lbsR > 0 ? `${dif >= 0 ? '+' : ''}${fmtN(dif)}` : '—'}</td>
-                                <td style={{ padding: '9px 12px', textAlign: 'right' }}>{bins}</td>
-                                <td style={{ padding: '9px 12px', textAlign: 'right' }}>{meta}</td>
-                                <td style={{ padding: '9px 12px', textAlign: 'right', color: '#6b7280' }}>${tarifaCliente?.tarifa_terrestre_usd_lb?.toFixed(4) || '—'}</td>
-                                <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '600', color: '#022847' }}>{lbsR > 0 ? `$${fmt(totalT)}` : '—'}</td>
-                                <td style={{ padding: '9px 12px' }}>
-                                  <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '20px', background: d.estado === 'finalizado' ? '#EAF3DE' : d.estado === 'despachado' ? '#FAEEDA' : '#E6F1FB', color: d.estado === 'finalizado' ? '#27500A' : d.estado === 'despachado' ? '#633806' : '#0C447C' }}>
-                                    {d.estado}
-                                  </span>
-                                </td>
-                              </tr>
-                            )
-                          })}
-                          <tr style={{ background: '#022847' }}>
-                            <td style={{ padding: '10px 12px', color: '#fff', fontWeight: '600' }} colSpan={2}>Total</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', color: '#B5D4F4', fontWeight: '600' }}>{fmtN(clienteData.lbs_prog)}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', color: '#fff', fontWeight: '700' }}>{fmtN(clienteData.lbs_recib)}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', color: clienteData.lbs_recib >= clienteData.lbs_prog ? '#86efac' : '#fca5a5', fontWeight: '600' }}>{clienteData.lbs_recib - clienteData.lbs_prog >= 0 ? '+' : ''}{fmtN(clienteData.lbs_recib - clienteData.lbs_prog)}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', color: '#B5D4F4', fontWeight: '600' }}>{fmtN(clienteData.bins)}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', color: '#B5D4F4', fontWeight: '600' }}>{fmtN(clienteData.meta)}</td>
-                            <td style={{ padding: '10px 12px' }} />
-                            <td style={{ padding: '10px 12px', textAlign: 'right', color: '#fff', fontWeight: '700' }}>${fmt(clienteData.lbs_recib * (tarifaCliente?.tarifa_terrestre_usd_lb || 0))}</td>
-                            <td style={{ padding: '10px 12px' }} />
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {/* Detalle guías por fecha */}
-                    <div style={{ padding: '16px 20px', borderTop: '0.5px solid #f3f4f6' }}>
-                      <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>
-                        Detalle de guías por fecha
-                      </div>
-                      {despachosCliente.map((d, ri) => {
-                        const guiasD = dashGuias.filter(g => g.despacho_id === d.id)
-                        const lbsRD = guiasD.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
-                        const totalT = lbsRD * (tarifaCliente?.tarifa_terrestre_usd_lb || 0)
-                        return (
-                          <div key={ri} style={{ marginBottom: '16px' }}>
-                            <div style={{ fontSize: '11px', fontWeight: '600', color: '#374151', marginBottom: '6px', padding: '5px 8px', background: '#f3f4f6', borderRadius: '6px', display: 'flex', gap: '16px' }}>
-                              <span>{d.fecha} — {d.fincas?.nombre}{d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}</span>
-                              <span style={{ color: '#0369a1' }}>{fmtN(lbsRD)} lbs</span>
-                              <span style={{ color: '#15803d', fontWeight: '700' }}>${fmt(totalT)}</span>
-                            </div>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
-                              <thead>
-                                <tr style={{ background: '#f9fafb' }}>
-                                  {['No. Guia', 'Finca / Piscina', 'Lbs prog.', 'Lbs recib.', 'Dif.', 'Bins', 'Meta', 'Total USD'].map((h, i) => (
-                                    <th key={i} style={{ padding: '6px 8px', textAlign: i > 1 ? 'right' : 'left', fontWeight: '500', color: '#6b7280', fontSize: '10px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
-                                  ))}
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {guiasD.map((g, gi) => {
-                                  const total = (g.lbs_recibidas || 0) * (tarifaCliente?.tarifa_terrestre_usd_lb || 0)
-                                  const dif = (g.lbs_recibidas || 0) - (g.lbs_programadas || 0)
-                                  return (
-                                    <tr key={gi} style={{ borderBottom: '0.5px solid #f9fafb', background: gi % 2 === 0 ? '#fff' : '#fafafa' }}>
-                                      <td style={{ padding: '5px 8px', fontWeight: '600', color: '#0369a1' }}>#{g.numero_guia}</td>
-                                      <td style={{ padding: '5px 8px' }}>{g.fincas?.nombre}{g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</td>
-                                      <td style={{ padding: '5px 8px', textAlign: 'right' }}>{fmtN(g.lbs_programadas)}</td>
-                                      <td style={{ padding: '5px 8px', textAlign: 'right', fontWeight: '500' }}>{fmtN(g.lbs_recibidas)}</td>
-                                      <td style={{ padding: '5px 8px', textAlign: 'right', color: dif >= 0 ? '#15803d' : '#dc2626', fontWeight: '500' }}>{dif >= 0 ? '+' : ''}{fmtN(dif)}</td>
-                                      <td style={{ padding: '5px 8px', textAlign: 'right' }}>{g.bins}</td>
-                                      <td style={{ padding: '5px 8px', textAlign: 'right' }}>{g.meta_entregado || 0}</td>
-                                      <td style={{ padding: '5px 8px', textAlign: 'right', fontWeight: '600', color: '#022847' }}>${fmt(total)}</td>
-                                    </tr>
-                                  )
-                                })}
-                                <tr style={{ background: '#064979' }}>
-                                  <td colSpan={2} style={{ padding: '6px 8px', color: '#B5D4F4', fontSize: '11px', fontWeight: '600' }}>Subtotal {d.fecha}</td>
-                                  <td style={{ padding: '6px 8px', textAlign: 'right', color: '#B5D4F4', fontSize: '11px' }}>{fmtN(d.lbs_programadas)}</td>
-                                  <td style={{ padding: '6px 8px', textAlign: 'right', color: '#fff', fontSize: '11px', fontWeight: '700' }}>{fmtN(lbsRD)}</td>
-                                  <td style={{ padding: '6px 8px', textAlign: 'right', color: lbsRD >= d.lbs_programadas ? '#86efac' : '#fca5a5', fontSize: '11px' }}>{lbsRD - d.lbs_programadas >= 0 ? '+' : ''}{fmtN(lbsRD - d.lbs_programadas)}</td>
-                                  <td colSpan={2} style={{ padding: '6px 8px' }} />
-                                  <td style={{ padding: '6px 8px', textAlign: 'right', color: '#fff', fontSize: '11px', fontWeight: '700' }}>${fmt(totalT)}</td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </div>
-                        )
-                      })}
-
-                      {/* Total general */}
-                      <div style={{ background: '#022847', borderRadius: '10px', padding: '14px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px' }}>
-                        <div style={{ color: '#B5D4F4', fontSize: '13px' }}>Total {clienteData.nombre} — Aguaje #{aguajeActivo?.numero}</div>
-                        <div style={{ display: 'flex', gap: '24px' }}>
-                          <div style={{ textAlign: 'right' }}>
-                            <div style={{ fontSize: '10px', color: '#B5D4F4' }}>Lbs recibidas</div>
-                            <div style={{ fontSize: '16px', fontWeight: '700', color: '#fff' }}>{fmtN(clienteData.lbs_recib)}</div>
-                          </div>
-                          <div style={{ textAlign: 'right' }}>
-                            <div style={{ fontSize: '10px', color: '#B5D4F4' }}>Total logística</div>
-                            <div style={{ fontSize: '20px', fontWeight: '700', color: '#fff' }}>${fmt(clienteData.lbs_recib * (tarifaCliente?.tarifa_terrestre_usd_lb || 0))}</div>
-                          </div>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 )}
