@@ -237,35 +237,129 @@ export default function Jefe() {
   function imprimirLiquidacion() {
     const el = document.getElementById('doc-liquidacion')
     if (!el) return
-    const w = window.open('', '_blank')
-    w.document.write(`<html><head><title>Liquidacion Logistica - ${liqData?.cliente?.nombre}</title><style>
-      * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      body { font-family: Arial, sans-serif; font-size: 11px; color: #111; padding: 20px; }
-      . { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-      . img { height: 60px; }
+  
+    // Convertir imágenes a base64 antes de abrir ventana
+    const imgs = el.querySelectorAll('img')
+    const conversiones = Array.from(imgs).map(img => {
+      return new Promise(resolve => {
+        if (!img.src || img.style.display === 'none') { resolve(); return }
+        const canvas = document.createElement('canvas')
+        canvas.width = img.naturalWidth || img.width || 1
+        canvas.height = img.naturalHeight || img.height || 1
+        const ctx = canvas.getContext('2d')
+        try {
+          ctx.drawImage(img, 0, 0)
+          img.setAttribute('data-print-src', canvas.toDataURL())
+        } catch (e) {
+          // imagen con error CORS — la dejamos como está
+        }
+        resolve()
+      })
+    })
+  
+    Promise.all(conversiones).then(() => {
+      // Clonar el nodo y reemplazar src con data-print-src donde aplique
+      const clone = el.cloneNode(true)
+      clone.querySelectorAll('img').forEach((img, i) => {
+        const original = imgs[i]
+        const dataSrc = original?.getAttribute('data-print-src')
+        if (dataSrc) img.src = dataSrc
+      })
+  
+      const w = window.open('', '_blank')
+      if (!w) return
+  
+      w.document.write(`<!DOCTYPE html>
+  <html>
+  <head>
+    <meta charset="utf-8">
+    <title>Liquidación — ${liqData?.cliente?.nombre || ''}</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: Arial, sans-serif;
+        font-size: 11px;
+        color: #111;
+        padding: 20px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .header-logos {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+      }
+      .header-logos img { height: 60px; object-fit: contain; }
       h2 { font-size: 13px; font-weight: bold; margin-bottom: 4px; }
       h3 { font-size: 12px; font-weight: bold; margin: 16px 0 8px; }
       table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10px; }
-      th { background: #022847 !important; color: #fff !important; padding: 5px 6px; text-align: center; font-size: 9px; border: 1px solid #ccc; }
-      th.azul { background: #1e4d8c !important; color: #fff !important; }
+      th {
+        background: #022847 !important;
+        color: #fff !important;
+        padding: 5px 6px;
+        text-align: center;
+        font-size: 9px;
+        border: 1px solid #ccc;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      th.azul  { background: #1e4d8c !important; color: #fff !important; }
       th.celeste { background: #0891b2 !important; color: #fff !important; }
       th.sub { background: #f0f4f8 !important; color: #111 !important; font-weight: 600; }
       td { padding: 4px 6px; border: 1px solid #ddd; text-align: right; }
       td.left { text-align: left; }
       td.center { text-align: center; }
-      tr.total-row td { font-weight: bold; background: #f0f0f0 !important; }
-      tr.subtotal-row td { font-weight: bold; background: #dbeafe !important; }
-      tr.neg { color: #dc2626; }
+      tr.total-row td {
+        font-weight: bold;
+        background: #f0f0f0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      tr.subtotal-row td {
+        font-weight: bold;
+        background: #dbeafe !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
       .nota { color: #dc2626 !important; font-weight: bold; font-size: 10px; margin: 4px 0; }
       .fecha-header { font-weight: bold; font-size: 12px; color: #022847; margin: 12px 0 4px; }
-      .total-general { background: #022847 !important; color: #fff !important; border-radius: 8px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
-      @media print { 
-        body { padding: 10px; } 
-        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .total-general {
+        background: #022847 !important;
+        color: #fff !important;
+        border-radius: 8px;
+        padding: 12px 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 16px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
-    </style></head><body>${el.innerHTML}</body></html>`)
-    w.document.close()
-    setTimeout(() => w.print(), 500)
+      @media print {
+        body { padding: 10px; }
+        @page { margin: 1cm; }
+      }
+    </style>
+  </head>
+  <body>
+  ${clone.innerHTML}
+  </body>
+  </html>`)
+  
+      w.document.close()
+  
+      // Esperar que el DOM y recursos carguen antes de imprimir
+      w.onload = () => {
+        setTimeout(() => {
+          w.print()
+          // Cerrar después de que el diálogo de impresión se descarte
+          w.addEventListener('afterprint', () => w.close())
+          // Fallback: cerrar a los 2 min si afterprint no dispara
+          setTimeout(() => { try { w.close() } catch (_) {} }, 120000)
+        }, 400)
+      }
+    })
   }
 
   return (
