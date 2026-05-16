@@ -61,7 +61,7 @@ export default function Jefe() {
     if (desps?.length) {
       const ids = desps.map(d => d.id)
       const [{ data: guias }, { data: dts }, { data: liqs }, { data: tars }] = await Promise.all([
-        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportistas(transportistas(placa, chofer_nombre))').in('despacho_id', ids),
+        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada)').in('despacho_id', ids),
         supabaseCL.from('despacho_transportistas').select('despacho_id, meta_entregado, sal_entregada, tipo').in('despacho_id', ids),
         supabaseCL.from('liquidacion_despacho').select('despacho_id, total_pagar, aprobada').in('despacho_id', ids),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
@@ -139,18 +139,32 @@ export default function Jefe() {
       const sal = dtsD.reduce((s, dt) => s + (dt.sal_entregada || 0), 0)
       const total_t = lbs_recib * tarifa_t
       const total_m = lbs_recib * tarifa_m
-      const guias = guiasD.map(g => ({
-        numero_guia: g.numero_guia,
-        placa: g.despacho_transportistas?.transportistas?.placa || '',
-        finca: g.fincas?.nombre || '',
-        piscina: g.piscinas?.numero || '',
-        lbs_prog: g.lbs_programadas || 0,
-        lbs_recib: g.lbs_recibidas || 0,
-        dif: (g.lbs_recibidas || 0) - (g.lbs_programadas || 0),
-        meta: g.meta_entregado || 0,
-        sal: g.sal_entregada || 0,
-        total: (g.lbs_recibidas || 0) * tarifa_t,
-      }))
+      // Agrupar guías por DT para saber cuál es la primera de cada uno
+      const guiasPorDT = {}
+      guiasD.forEach(g => {
+        const dtId = g.despacho_transportista_id
+        if (!guiasPorDT[dtId]) guiasPorDT[dtId] = []
+        guiasPorDT[dtId].push(g.id)
+      })
+      
+      const guias = guiasD.map(g => {
+        const dtId = g.despacho_transportista_id
+        const esPrimera = guiasPorDT[dtId]?.[0] === g.id
+        const metaDT = g.despacho_transportistas?.meta_entregado || 0
+        const salDT = g.despacho_transportistas?.sal_entregada || 0
+        return {
+          numero_guia: g.numero_guia,
+          placa: g.despacho_transportistas?.transportistas?.placa || '',
+          finca: g.fincas?.nombre || '',
+          piscina: g.piscinas?.numero || '',
+          lbs_prog: g.lbs_programadas || 0,
+          lbs_recib: g.lbs_recibidas || 0,
+          dif: (g.lbs_recibidas || 0) - (g.lbs_programadas || 0),
+          meta: esPrimera ? metaDT : 0,
+          sal: esPrimera ? salDT : 0,
+          total: (g.lbs_recibidas || 0) * tarifa_t,
+        }
+      })
       return { fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, tarifa_t, total_t, tarifa_m, total_m, guias }
     })
 
