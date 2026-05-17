@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 
 export default function Dashboard() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [panel, setPanel] = useState('ytd')
   const [aguajes, setAguajes] = useState([])
   const [aguajeSeleccionado, setAguajeSeleccionado] = useState(null)
@@ -24,7 +26,7 @@ export default function Dashboard() {
 
   useEffect(() => { cargarInicial() }, [])
   useEffect(() => { if (aguajeSeleccionado) cargarAguaje(aguajeSeleccionado) }, [aguajeSeleccionado])
-
+  
   async function cargarInicial() {
     const [{ data: ags }, { data: prec }, { data: cl }] = await Promise.all([
       supabaseCL.from('aguajes').select('*').order('anio', { ascending: false }).order('numero', { ascending: false }),
@@ -34,8 +36,10 @@ export default function Dashboard() {
     setAguajes(ags || [])
     setPrecios(prec || [])
     setClientes(cl || [])
+    const params = new URLSearchParams(location.search)
+    const aguajeParam = params.get('aguaje')
     const activo = ags?.find(a => a.estado === 'borrador' || a.estado === 'reabierto')
-    const sel = activo || ags?.[0]
+    const sel = aguajeParam ? ags?.find(a => a.id === aguajeParam) : (activo || ags?.[0])
     if (sel) setAguajeSeleccionado(sel.id)
     await cargarYTD(ags || [], prec || [])
   }
@@ -830,7 +834,7 @@ export default function Dashboard() {
                     <div style={{ fontSize: '11px', color: '#B5D4F4', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '6px' }}>Total General Aguaje #{aguajeSel?.numero}</div>
                     <div style={{ fontSize: '32px', fontWeight: '700', color: '#fde047' }}>$ {fmt(rd.total_general)}</div>
                     <div style={{ fontSize: '11px', color: '#B5D4F4', marginTop: '6px' }}>
-                      Logística terrestre $ {fmt(rd.total_ingreso_bruto)} + marítimo $ {fmt(rd.total_cm - rd.total_ingreso_bruto > 0 ? 0 : 0)}
+                      Logística terrestre $ {fmt(rd.total_ingreso_bruto)} + marítimo $ {fmt(rd.porCliente.reduce((s, dc) => s + dc.maritimo_cm + dc.maritimo_pacific, 0))}
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
