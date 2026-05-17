@@ -606,7 +606,7 @@ ${el.innerHTML}
             { id: 'dashboard', label: 'Dashboard', esLink: true },
           ].map(tab => (
             <button key={tab.id}
-              onClick={() => tab.esLink ? navigate('/dashboard') : setVista(tab.id)}
+              onClick={() => tab.esLink ? navigate(`/dashboard?aguaje=${aguajeMostrado?.id}`) : setVista(tab.id)}
               style={{ padding: '8px 16px', borderRadius: '8px', border: '0.5px solid #e5e7eb', fontSize: '13px', cursor: 'pointer', fontWeight: vista === tab.id ? '500' : '400', background: tab.esLink ? '#fff' : vista === tab.id ? '#022847' : '#fff', color: tab.esLink ? '#374151' : vista === tab.id ? '#fff' : '#374151' }}>
               {tab.label}
             </button>
