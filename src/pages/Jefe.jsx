@@ -30,6 +30,14 @@ export default function Jefe() {
   const [editandoPrecios, setEditandoPrecios] = useState(false)
   const [preciosEdit, setPreciosEdit] = useState({})
   const [savingPrecios, setSavingPrecios] = useState(false)
+  const [mostrandoGestor, setMostrandoGestor] = useState(false)
+  const [todosAguajes, setTodosAguajes] = useState([])
+  const [pasoGestor, setPasoGestor] = useState('lista')
+  const [validaciones, setValidaciones] = useState(null)
+  const [resumenCierre, setResumenCierre] = useState(null)
+  const [nuevoNumero, setNuevoNumero] = useState('')
+  const [cargandoCierre, setCargandoCierre] = useState(false)
+  const [notasCierre, setNotasCierre] = useState('')
 
   useEffect(() => { cargarDatos() }, [])
 
@@ -137,6 +145,125 @@ export default function Jefe() {
     setEditandoPrecios(false)
     setPreciosEdit({})
     setSavingPrecios(false)
+  }
+  async function abrirGestor() {
+    const { data } = await supabaseCL.from('aguajes').select('*').order('anio', { ascending: false }).order('numero', { ascending: false })
+    setTodosAguajes(data || [])
+    setPasoGestor('lista'); setValidaciones(null); setResumenCierre(null); setNotasCierre('')
+    setMostrandoGestor(true)
+  }
+  
+  async function validarCierre(aguajeId) {
+    setPasoGestor('validando')
+    const errores = [], advertencias = []
+    const { data: despsP } = await supabaseCL.from('despachos').select('id, fecha, clientes(nombre), estado').eq('aguaje_id', aguajeId).neq('estado', 'finalizado')
+    if (despsP?.length) errores.push({ tipo: 'despachos', mensaje: `${despsP.length} despacho${despsP.length !== 1 ? 's' : ''} sin finalizar`, detalle: despsP })
+    const preciosCero = precios.filter(p => parseFloat(p.precio_unitario) === 0 && p.concepto !== 'metabisulfito')
+    if (preciosCero.length) advertencias.push({ tipo: 'precios', mensaje: `${preciosCero.length} precio${preciosCero.length !== 1 ? 's' : ''} en $0` })
+    const { data: despsAll } = await supabaseCL.from('despachos').select('cliente_id, clientes(nombre)').eq('aguaje_id', aguajeId)
+    const { data: tarifasAg } = await supabaseCL.from('tarifas_cliente_aguaje').select('cliente_id').eq('aguaje_id', aguajeId)
+    const sinTarifa = [...new Set((despsAll || []).map(d => d.cliente_id))].filter(id => !(tarifasAg || []).map(t => t.cliente_id).includes(id))
+    if (sinTarifa.length) errores.push({ tipo: 'tarifas', mensaje: `${sinTarifa.length} cliente${sinTarifa.length !== 1 ? 's' : ''} sin tarifa`, detalle: sinTarifa.map(id => despsAll?.find(d => d.cliente_id === id)?.clientes?.nombre || id) })
+    setValidaciones({ errores, advertencias })
+    if (errores.length === 0) await generarResumenCierre(aguajeId)
+    else setPasoGestor('preview')
+  }
+  
+  async function generarResumenCierre(aguajeId) {
+    const { data: desps } = await supabaseCL.from('despachos').select('*, clientes(id, nombre), fincas(id, nombre, zona)').eq('aguaje_id', aguajeId)
+    if (!desps?.length) { setPasoGestor('preview'); return }
+    const ids = desps.map(d => d.id)
+    const [{ data: g }, { data: dt }, { data: liq }, { data: tar }, { data: agData }] = await Promise.all([
+      supabaseCL.from('guias').select('*, fincas(zona), despacho_id').in('despacho_id', ids),
+      supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids),
+      supabaseCL.from('liquidacion_despacho').select('*').in('despacho_id', ids),
+      supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
+      supabaseCL.from('aguajes').select('*').eq('id', aguajeId),
+    ])
+    const preciosMap = Object.fromEntries(precios.map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
+    const pctAdmin = preciosMap.gastos_admin / 100
+    const porCliente = [...new Set(desps.map(d => d.cliente_id).filter(Boolean))].map(clienteId => {
+      const clienteObj = desps.find(d => d.cliente_id === clienteId)?.clientes
+      const despsC = desps.filter(d => d.cliente_id === clienteId)
+      const despIdsC = despsC.map(d => d.id)
+      const tarifa = (tar || []).find(t => t.cliente_id === clienteId)
+      const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
+      const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
+      const guiasC = (g || []).filter(x => despIdsC.includes(x.despacho_id))
+      const dtsC = (dt || []).filter(x => despIdsC.includes(x.despacho_id) && (x.tipo === 'terrestre' || x.tipo === 'logistica_propia_chofer'))
+      const liqC = (liq || []).filter(x => despIdsC.includes(x.despacho_id))
+      const lbs_prog = despsC.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
+      const lbs_recib = guiasC.reduce((s, x) => s + (x.lbs_recibidas || 0), 0)
+      const bins = dtsC.reduce((s, x) => s + (x.bins_total || 0), 0)
+      const materiales = dtsC.reduce((s, x) => s + (x.sacos_hielo||0)*preciosMap.sacos_hielo + (x.bins_total||0)*(preciosMap.bins+preciosMap.bodega_bins) + (x.kavetas_caladas||0)*preciosMap.kavetas_caladas + (x.kavetas_conicas||0)*preciosMap.kavetas_conicas + (x.sellos_cable||0)*preciosMap.sellos_cable + (x.sellos_plastico||0)*preciosMap.sellos_plastico + (x.sello_botella||0)*preciosMap.sellos_botella + (x.fajas||0)*preciosMap.fajas, 0)
+      const transporte = liqC.reduce((s, x) => s + (x.total_pagar || 0), 0)
+      const ingreso_bruto = lbs_recib * tarifa_t
+      const utilidad = ingreso_bruto - materiales - transporte - ingreso_bruto * pctAdmin
+      const maritimo_cm = guiasC.filter(x => x.fincas?.zona !== 'Puna').reduce((s, x) => s + (x.lbs_recibidas || 0), 0) * tarifa_m
+      const maritimo_pacific = guiasC.filter(x => x.fincas?.zona === 'Puna').reduce((s, x) => s + (x.lbs_recibidas || 0), 0) * tarifa_m
+      return { nombre: clienteObj?.nombre || '—', lbs_prog, lbs_recib, bins, ingreso_bruto, materiales, transporte, utilidad, maritimo_cm, maritimo_pacific, total_cm: utilidad*0.5+materiales+maritimo_cm, total_av: utilidad*0.5+transporte, total_pacific: maritimo_pacific, total_general: ingreso_bruto+maritimo_cm+maritimo_pacific }
+    })
+    setResumenCierre({
+      aguaje: (agData||[])[0], fecha_cierre: new Date().toISOString(),
+      total_despachos: desps.length,
+      total_lbs_prog: desps.reduce((s,d)=>s+(d.lbs_programadas||0),0),
+      total_lbs_recib: (g||[]).reduce((s,x)=>s+(x.lbs_recibidas||0),0),
+      total_bins: (g||[]).reduce((s,x)=>s+(x.bins||0),0),
+      total_liquidaciones: (liq||[]).reduce((s,x)=>s+(x.total_pagar||0),0),
+      total_cm: porCliente.reduce((s,c)=>s+c.total_cm,0),
+      total_av: porCliente.reduce((s,c)=>s+c.total_av,0),
+      total_pacific: porCliente.reduce((s,c)=>s+c.total_pacific,0),
+      total_general: porCliente.reduce((s,c)=>s+c.total_general,0),
+      total_utilidad: porCliente.reduce((s,c)=>s+c.utilidad,0),
+      por_cliente: porCliente,
+    })
+    setPasoGestor('preview')
+  }
+  
+  async function confirmarCierre() {
+    if (!aguajeActivo || !resumenCierre) return
+    setCargandoCierre(true)
+    await supabaseCL.from('cierres_aguaje').insert({ aguaje_id: aguajeActivo.id, cerrado_por: perfil?.id, resumen_json: { ...resumenCierre, notas: notasCierre }, notas: notasCierre })
+    await supabaseCL.from('aguajes').update({ estado: 'cerrado' }).eq('id', aguajeActivo.id)
+    imprimirResumenCierre()
+    setNuevoNumero(String((resumenCierre.aguaje?.numero || 0) + 1))
+    setPasoGestor('nuevo')
+    setCargandoCierre(false)
+  }
+  
+  async function crearNuevoAguaje() {
+    setCargandoCierre(true)
+    const { data: nuevoAg } = await supabaseCL.from('aguajes').insert({ numero: parseInt(nuevoNumero), anio: new Date().getFullYear(), estado: 'borrador' }).select().single()
+    if (aguajeActivo && nuevoAg) {
+      const { data: tarifasAnt } = await supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeActivo.id)
+      if (tarifasAnt?.length) await supabaseCL.from('tarifas_cliente_aguaje').insert(tarifasAnt.map(t => ({ aguaje_id: nuevoAg.id, cliente_id: t.cliente_id, tarifa_terrestre_usd_lb: t.tarifa_terrestre_usd_lb, tarifa_maritima_usd_lb: t.tarifa_maritima_usd_lb })))
+    }
+    setMostrandoGestor(false); setPasoGestor('lista'); setResumenCierre(null); setValidaciones(null); setNotasCierre('')
+    await cargarDatos()
+    setCargandoCierre(false)
+  }
+  
+  function imprimirResumenCierre() {
+    if (!resumenCierre) return
+    const fP = n => (n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+    const fL = n => (n||0).toLocaleString('es-EC')
+    const fN = n => (n||0).toLocaleString()
+    const ag = resumenCierre.aguaje
+    const w = window.open('','_blank')
+    if (!w) return
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cierre Aguaje #${ag?.numero}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:11px;color:#111;padding:24px;-webkit-print-color-adjust:exact;print-color-adjust:exact}h1{font-size:16px;font-weight:700;color:#022847;margin-bottom:4px}.sub{font-size:11px;color:#6b7280;margin-bottom:16px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.card{background:#f0f4f8;border-radius:8px;padding:10px 12px}.card.nv{background:#022847!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.cl{font-size:9px;color:#9ca3af;text-transform:uppercase;margin-bottom:4px}.card.nv .cl{color:#B5D4F4}.cv{font-size:15px;font-weight:700;color:#022847}.card.nv .cv{color:#fff}.ents{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.ent{border-radius:8px;padding:10px 12px}.cm{background:#022847!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.av{background:#064979!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pac{background:#EAF3DE!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.el{font-size:9px;font-weight:700;text-transform:uppercase;margin-bottom:3px}.cm .el,.av .el{color:#B5D4F4}.pac .el{color:#27500A}.ev{font-size:14px;font-weight:700}.cm .ev,.av .ev{color:#fff}.pac .ev{color:#15803d}.st{font-size:11px;font-weight:700;color:#022847;text-transform:uppercase;margin:14px 0 8px;border-bottom:1px solid #e5e7eb;padding-bottom:4px}table{width:100%;border-collapse:collapse;font-size:10px}th{padding:5px 7px;background:#022847!important;color:#fff!important;font-weight:700;font-size:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}th.l{text-align:left}th.r{text-align:right}td{padding:4px 7px;border-bottom:.5px solid #f3f4f6}td.r{text-align:right}tr.alt td{background:#f9fafb!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.tot td{background:#022847!important;color:#fff!important;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.tot td.y{color:#fde047!important}.ftr{margin-top:16px;padding-top:8px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af}@media print{@page{margin:1cm;size:A4}}</style></head><body>
+  <h1>RESUMEN DE CIERRE — AGUAJE #${ag?.numero} / ${ag?.anio}</h1>
+  <div class="sub">Fecha: ${new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'})}${resumenCierre.notas?` · Notas: ${resumenCierre.notas}`:''} · Total general: <strong>$ ${fP(resumenCierre.total_general)}</strong></div>
+  <div class="cards"><div class="card nv"><div class="cl">Lbs recibidas</div><div class="cv">${fL(resumenCierre.total_lbs_recib)}</div></div><div class="card"><div class="cl">Lbs programadas</div><div class="cv">${fL(resumenCierre.total_lbs_prog)}</div></div><div class="card"><div class="cl">Bins · ${resumenCierre.total_despachos} despachos</div><div class="cv">${fN(resumenCierre.total_bins)}</div></div><div class="card"><div class="cl">Clientes</div><div class="cv">${resumenCierre.por_cliente.length}</div></div></div>
+  <div class="ents"><div class="ent cm"><div class="el">CostaMarket</div><div class="ev">$ ${fP(resumenCierre.total_cm)}</div></div><div class="ent av"><div class="el">Avaloil</div><div class="ev">$ ${fP(resumenCierre.total_av)}</div></div><div class="ent pac"><div class="el">Pacific</div><div class="ev">$ ${fP(resumenCierre.total_pacific)}</div></div></div>
+  <div class="st">Detalle por cliente</div>
+  <table><thead><tr><th class="l">Cliente</th><th class="r">Lbs prog.</th><th class="r">Lbs recib.</th><th class="r">%</th><th class="r">Bins</th><th class="r">Ingreso T.</th><th class="r">Utilidad</th><th class="r">CostaMarket</th><th class="r">Avaloil</th><th class="r">Pacific</th><th class="r">Total</th></tr></thead><tbody>
+  ${resumenCierre.por_cliente.sort((a,b)=>b.lbs_recib-a.lbs_recib).map((c,i)=>{const p=c.lbs_prog>0?((c.lbs_recib/c.lbs_prog)*100).toFixed(1):0;const pc=parseFloat(p)>=95?'#15803d':parseFloat(p)>=85?'#d97706':'#dc2626';return`<tr class="${i%2?'alt':''}""><td style="font-weight:600">${c.nombre}</td><td class="r">${fL(c.lbs_prog)}</td><td class="r">${fL(c.lbs_recib)}</td><td class="r" style="color:${pc};font-weight:600">${p}%</td><td class="r">${fN(c.bins)}</td><td class="r">$${fP(c.ingreso_bruto)}</td><td class="r">$${fP(c.utilidad)}</td><td class="r">$${fP(c.total_cm)}</td><td class="r">$${fP(c.total_av)}</td><td class="r">$${fP(c.total_pacific)}</td><td class="r" style="font-weight:700">$${fP(c.total_general)}</td></tr>`}).join('')}
+  <tr class="tot"><td class="l">TOTAL</td><td class="r">${fL(resumenCierre.total_lbs_prog)}</td><td class="r">${fL(resumenCierre.total_lbs_recib)}</td><td class="r y">${resumenCierre.total_lbs_prog>0?((resumenCierre.total_lbs_recib/resumenCierre.total_lbs_prog)*100).toFixed(1):0}%</td><td class="r">${fN(resumenCierre.total_bins)}</td><td class="r">$${fP(resumenCierre.por_cliente.reduce((s,c)=>s+c.ingreso_bruto,0))}</td><td class="r y">$${fP(resumenCierre.total_utilidad)}</td><td class="r y">$${fP(resumenCierre.total_cm)}</td><td class="r y">$${fP(resumenCierre.total_av)}</td><td class="r y">$${fP(resumenCierre.total_pacific)}</td><td class="r y">$${fP(resumenCierre.total_general)}</td></tr>
+  </tbody></table>
+  <div class="ftr"><div>CostaLogistics · Cierre automático</div><div>${new Date().toLocaleString('es-EC')}</div></div></body></html>`)
+    w.document.close()
+    w.onload = () => { setTimeout(() => { w.print(); w.addEventListener('afterprint', () => w.close()) }, 400) }
   }
 
   // ─── COMPUTAR LIQUIDACION ────────────────────────────────────────────────────
@@ -419,10 +546,17 @@ ${el.innerHTML}
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {aguajeActivo && (
-            <span style={{ background: '#064979', color: '#B5D4F4', fontSize: '11px', padding: '4px 10px', borderRadius: '20px' }}>
+          {aguajeActivo ? (
+            <button onClick={abrirGestor}
+              style={{ background: '#064979', color: '#B5D4F4', fontSize: '11px', padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               Aguaje #{aguajeActivo.numero} / {aguajeActivo.anio}
-            </span>
+              <span style={{ fontSize: '9px', opacity: 0.7 }}>▼</span>
+            </button>
+          ) : (
+            <button onClick={abrirGestor}
+              style={{ background: '#dc2626', color: '#fff', fontSize: '11px', padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer' }}>
+              + Nuevo aguaje
+            </button>
           )}
           <div style={{ position: 'relative' }}>
             <button onClick={() => setMostrandoNotif(n => !n)}
@@ -1115,6 +1249,206 @@ ${el.innerHTML}
 
         {/* ── CATALOGOS ─────────────────────────────────────────────────────────── */}
         {vista === 'cata' && <CatalogosInline />}
+
+        {mostrandoGestor && (
+  <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 200, display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end' }}
+    onClick={e => { if (e.target === e.currentTarget) { setMostrandoGestor(false); setPasoGestor('lista') } }}>
+    <div style={{ background: '#fff', width: '480px', height: '100vh', overflowY: 'auto', boxShadow: '-4px 0 24px rgba(0,0,0,0.15)' }}>
+      <div style={{ background: '#022847', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ color: '#fff', fontSize: '14px', fontWeight: '600' }}>
+          {pasoGestor === 'lista' && '📋 Gestión de aguajes'}
+          {pasoGestor === 'validando' && '⏳ Validando...'}
+          {pasoGestor === 'preview' && '📄 Resumen de cierre'}
+          {pasoGestor === 'nuevo' && '🚀 Nuevo aguaje'}
+        </div>
+        <button onClick={() => { setMostrandoGestor(false); setPasoGestor('lista') }}
+          style={{ background: 'none', border: 'none', color: '#B5D4F4', fontSize: '20px', cursor: 'pointer' }}>✕</button>
+      </div>
+      <div style={{ padding: '20px' }}>
+
+        {pasoGestor === 'lista' && (
+          <div>
+            {aguajeActivo && (
+              <div style={{ background: '#022847', borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>
+                <div style={{ fontSize: '11px', color: '#B5D4F4', marginBottom: '4px' }}>Aguaje activo</div>
+                <div style={{ fontSize: '20px', fontWeight: '700', color: '#fff', marginBottom: '12px' }}>#{aguajeActivo.numero} / {aguajeActivo.anio}</div>
+                <button onClick={() => validarCierre(aguajeActivo.id)}
+                  style={{ width: '100%', background: '#dc2626', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '600' }}>
+                  🔒 Cerrar aguaje #{aguajeActivo.numero}
+                </button>
+                <div style={{ fontSize: '11px', color: '#B5D4F4', marginTop: '6px', textAlign: 'center' }}>Se validan despachos, tarifas y precios antes de cerrar</div>
+              </div>
+            )}
+            <button onClick={() => { setPasoGestor('nuevo'); setNuevoNumero(String((todosAguajes[0]?.numero || 0) + 1)) }}
+              style={{ width: '100%', background: '#0D6CB0', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500', marginBottom: '20px' }}>
+              + Crear nuevo aguaje sin cerrar
+            </button>
+            <div style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Historial</div>
+            {todosAguajes.map((ag, i) => {
+              const isActivo = ag.estado === 'borrador' || ag.estado === 'reabierto'
+              const isCerrado = ag.estado === 'cerrado'
+              return (
+                <div key={i} onClick={() => { cargarDashboard(ag.id); if (isActivo) setAguajeActivo(ag); setMostrandoGestor(false) }}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderRadius: '10px', marginBottom: '6px', cursor: 'pointer', background: isActivo ? '#f0f9ff' : '#f9fafb', border: `0.5px solid ${isActivo ? '#bae6fd' : '#e5e7eb'}` }}>
+                  <div>
+                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#022847' }}>Aguaje #{ag.numero} / {ag.anio}</div>
+                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>Clic para ver datos</div>
+                  </div>
+                  <span style={{ fontSize: '11px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600', background: isActivo ? '#E6F1FB' : isCerrado ? '#EAF3DE' : '#f3f4f6', color: isActivo ? '#0C447C' : isCerrado ? '#27500A' : '#6b7280' }}>
+                    {isActivo ? '● Activo' : isCerrado ? '✓ Cerrado' : ag.estado}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {pasoGestor === 'validando' && (
+          <div style={{ padding: '60px', textAlign: 'center', color: '#6b7280' }}>
+            <div style={{ fontSize: '40px', marginBottom: '16px' }}>⏳</div>
+            <div style={{ fontSize: '14px', color: '#022847' }}>Verificando condiciones de cierre...</div>
+          </div>
+        )}
+
+        {pasoGestor === 'preview' && validaciones && (
+          <div>
+            {validaciones.errores.length > 0 && (
+              <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '10px', padding: '16px', marginBottom: '16px' }}>
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#dc2626', marginBottom: '10px' }}>❌ No se puede cerrar</div>
+                {validaciones.errores.map((e, i) => (
+                  <div key={i} style={{ marginBottom: '10px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '600', color: '#dc2626', marginBottom: '4px' }}>{e.mensaje}</div>
+                    {e.detalle?.map((d, di) => (
+                      <div key={di} style={{ fontSize: '11px', padding: '3px 8px', background: '#fee2e2', borderRadius: '6px', marginBottom: '2px', display: 'flex', justifyContent: 'space-between' }}>
+                        <span>{typeof d === 'string' ? d : `${d.fecha} · ${d.clientes?.nombre}`}</span>
+                        {d.estado && <span style={{ color: '#dc2626' }}>{d.estado}</span>}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+                <button onClick={() => { setMostrandoGestor(false); setPasoGestor('lista') }}
+                  style={{ width: '100%', background: '#fff', border: '1px solid #d1d5db', color: '#374151', padding: '9px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', marginTop: '8px' }}>
+                  ← Volver y corregir
+                </button>
+              </div>
+            )}
+            {validaciones.advertencias.length > 0 && (
+              <div style={{ background: '#fefce8', border: '1px solid #fde047', borderRadius: '10px', padding: '14px', marginBottom: '16px' }}>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#713f12', marginBottom: '6px' }}>⚠️ Advertencias</div>
+                {validaciones.advertencias.map((a, i) => <div key={i} style={{ fontSize: '12px', color: '#713f12' }}>{a.mensaje}</div>)}
+              </div>
+            )}
+            {validaciones.errores.length === 0 && resumenCierre && (
+              <div>
+                <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '10px', padding: '14px', marginBottom: '16px' }}>
+                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#15803d', marginBottom: '4px' }}>✅ Todo listo para cerrar</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Revisá el resumen. Una vez cerrado no se puede editar.</div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
+                  {[
+                    { label: 'Lbs recibidas', value: fmtLbs(resumenCierre.total_lbs_recib), navy: true },
+                    { label: `${resumenCierre.total_despachos} despachos · ${resumenCierre.por_cliente.length} clientes`, value: fmtN(resumenCierre.total_bins) + ' bins' },
+                    { label: 'Utilidad neta', value: `$ ${fmt(resumenCierre.total_utilidad)}` },
+                    { label: 'Total general', value: `$ ${fmt(resumenCierre.total_general)}`, yellow: true },
+                  ].map((m, i) => (
+                    <div key={i} style={{ background: m.navy ? '#022847' : m.yellow ? '#022847' : '#f9fafb', borderRadius: '10px', padding: '12px 14px' }}>
+                      <div style={{ fontSize: '10px', color: m.navy || m.yellow ? '#B5D4F4' : '#9ca3af', marginBottom: '4px' }}>{m.label}</div>
+                      <div style={{ fontSize: '15px', fontWeight: '700', color: m.yellow ? '#fde047' : m.navy ? '#fff' : '#022847' }}>{m.value}</div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', marginBottom: '14px' }}>
+                  {[
+                    { label: 'CostaMarket', value: `$ ${fmt(resumenCierre.total_cm)}`, bg: '#022847', tc: '#fff', sc: '#B5D4F4' },
+                    { label: 'Avaloil', value: `$ ${fmt(resumenCierre.total_av)}`, bg: '#064979', tc: '#fff', sc: '#B5D4F4' },
+                    { label: 'Pacific', value: `$ ${fmt(resumenCierre.total_pacific)}`, bg: '#EAF3DE', tc: '#15803d', sc: '#6b7280' },
+                  ].map((m, i) => (
+                    <div key={i} style={{ background: m.bg, borderRadius: '8px', padding: '10px 12px' }}>
+                      <div style={{ fontSize: '9px', color: m.sc, textTransform: 'uppercase', marginBottom: '3px' }}>{m.label}</div>
+                      <div style={{ fontSize: '13px', fontWeight: '700', color: m.tc }}>{m.value}</div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ background: '#fff', borderRadius: '10px', border: '0.5px solid #e5e7eb', overflow: 'hidden', marginBottom: '14px' }}>
+                  <div style={{ padding: '10px 14px', borderBottom: '0.5px solid #e5e7eb', fontSize: '11px', fontWeight: '600', color: '#022847' }}>Por cliente</div>
+                  {resumenCierre.por_cliente.sort((a, b) => b.lbs_recib - a.lbs_recib).map((c, i) => {
+                    const pct = c.lbs_prog > 0 ? ((c.lbs_recib / c.lbs_prog) * 100).toFixed(1) : 0
+                    const pctColor = parseFloat(pct) >= 95 ? '#15803d' : parseFloat(pct) >= 85 ? '#d97706' : '#dc2626'
+                    return (
+                      <div key={i} style={{ padding: '10px 14px', borderBottom: '0.5px solid #f3f4f6', background: i % 2 === 0 ? '#fff' : '#f9fafb' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
+                          <span style={{ fontSize: '12px', fontWeight: '600', color: '#022847' }}>{c.nombre}</span>
+                          <span style={{ fontSize: '12px', fontWeight: '700', color: '#022847' }}>$ {fmt(c.total_general)}</span>
+                        </div>
+                        <div style={{ display: 'flex', gap: '10px', fontSize: '10px', color: '#6b7280' }}>
+                          <span>{fmtLbs(c.lbs_recib)} lbs</span>
+                          <span style={{ color: pctColor, fontWeight: '600' }}>{pct}%</span>
+                          <span>CM $ {fmt(c.total_cm)}</span>
+                          <span>AV $ {fmt(c.total_av)}</span>
+                          {c.total_pacific > 0 && <span>PAC $ {fmt(c.total_pacific)}</span>}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div style={{ marginBottom: '14px' }}>
+                  <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }}>Notas de cierre (opcional)</label>
+                  <textarea value={notasCierre} onChange={e => setNotasCierre(e.target.value)} rows={3}
+                    placeholder="Observaciones del aguaje..."
+                    style={{ width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '12px', resize: 'vertical', fontFamily: 'inherit' }} />
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button onClick={() => { setPasoGestor('lista'); setResumenCierre(null); setValidaciones(null) }}
+                    style={{ flex: 1, background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '10px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
+                  <button onClick={confirmarCierre} disabled={cargandoCierre}
+                    style={{ flex: 2, background: cargandoCierre ? '#9ca3af' : '#dc2626', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontSize: '13px', cursor: cargandoCierre ? 'not-allowed' : 'pointer', fontWeight: '600' }}>
+                    {cargandoCierre ? 'Cerrando...' : '🔒 Confirmar cierre'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {pasoGestor === 'nuevo' && (
+          <div>
+            {resumenCierre && (
+              <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '10px', padding: '14px', marginBottom: '20px' }}>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#15803d' }}>✅ Aguaje #{resumenCierre.aguaje?.numero} cerrado</div>
+                <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>El PDF se abrió para imprimir.</div>
+              </div>
+            )}
+            <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '20px' }}>
+              <div style={{ fontSize: '14px', fontWeight: '600', color: '#022847', marginBottom: '16px' }}>Crear nuevo aguaje</div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }}>Número de aguaje</label>
+                <input type="number" value={nuevoNumero} onChange={e => setNuevoNumero(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '18px', fontWeight: '700', color: '#022847' }} />
+              </div>
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }}>Año</label>
+                <div style={{ padding: '10px 12px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '16px', fontWeight: '600', color: '#374151' }}>{new Date().getFullYear()}</div>
+              </div>
+              {resumenCierre && (
+                <div style={{ background: '#f0f9ff', borderRadius: '8px', padding: '10px 12px', marginBottom: '16px', fontSize: '11px', color: '#0C447C' }}>
+                  💡 Las tarifas del aguaje #{resumenCierre.aguaje?.numero} se copiarán automáticamente.
+                </div>
+              )}
+              <button onClick={crearNuevoAguaje} disabled={cargandoCierre || !nuevoNumero}
+                style={{ width: '100%', background: cargandoCierre || !nuevoNumero ? '#9ca3af' : '#0D6CB0', color: '#fff', border: 'none', padding: '12px', borderRadius: '8px', fontSize: '14px', cursor: 'pointer', fontWeight: '600' }}>
+                {cargandoCierre ? 'Creando...' : `🚀 Crear aguaje #${nuevoNumero}`}
+              </button>
+            </div>
+            {!resumenCierre && (
+              <button onClick={() => setPasoGestor('lista')} style={{ width: '100%', background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '9px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', marginTop: '12px' }}>← Volver</button>
+            )}
+          </div>
+        )}
+
+      </div>
+    </div>
+  </div>
+)}
 
       </div>
     </div>
