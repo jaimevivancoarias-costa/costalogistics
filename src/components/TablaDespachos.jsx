@@ -574,6 +574,9 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   const [mostrandoLiq, setMostrandoLiq] = useState(null)
   const [mostrandoLogisticaPropia, setMostrandoLogisticaPropia] = useState(null)
   const [logisticaPropiaData, setLogisticaPropiaData] = useState({})
+  const [piscinasPorFincaEdit, setPiscinasPorFincaEdit] = useState({})
+  const [piscinasAgregarFinca, setPiscinasAgregarFinca] = useState([])
+  const [fincaAgregandoId, setFincaAgregandoId] = useState(null)
   const [piscinasSeleccionadasEdit, setPiscinasSeleccionadasEdit] = useState([])
   const [gabarras, setGabarras] = useState([])
   const [transportistas, setTransportistas] = useState([])
@@ -652,9 +655,18 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
     else { setExpandido(id); setEditandoDespacho(null) }
   }
 
+  async function cargarPiscinasFincaEdit(fincaId) {
+    if (piscinasPorFincaEdit[fincaId]) return
+    const { data } = await supabaseCL.from('piscinas').select('id, numero').eq('finca_id', fincaId).eq('activa', true)
+    setPiscinasPorFincaEdit(p => ({ ...p, [fincaId]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) }))
+  }
+
   function abrirEdicionDespacho(d) {
     setEditandoDespacho(d.id)
     setPiscinasSeleccionadasEdit([])
+    // Pre-cargar piscinas de fincas adicionales existentes
+    const fincasAd = d.fincas_adicionales || []
+    fincasAd.forEach(fa => { if (fa.finca_id) cargarPiscinasFincaEdit(fa.finca_id) })
     setEditValues({
       cliente_id: d.cliente_id || '', finca_id: d.finca_id || '', fincas_adicionales: d.fincas_adicionales || [],
       gramaje: d.gramaje || '', lbs_programadas: d.lbs_programadas || '', bins_programados: d.bins_programados || '',
@@ -917,22 +929,57 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                 <div><label style={lbl}>Finca principal</label><SearchSelect options={fincas} value={editValues.finca_id || ''} onChange={v => setEditValues(ev => ({ ...ev, finca_id: v }))} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} /></div>
                                 <div style={{ gridColumn: 'span 3' }}>
                                   <label style={lbl}>Fincas adicionales</label>
-                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
-                                    {(editValues.fincas_adicionales || []).map((f, i) => (
-                                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#f0f4f8', padding: '4px 10px', borderRadius: '20px', fontSize: '12px' }}>
-                                        <span>{f.finca_nombre}{formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}</span>
-                                        <button onClick={() => setEditValues(v => ({ ...v, fincas_adicionales: v.fincas_adicionales.filter((_, idx) => idx !== i) }))} style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: '12px', padding: '0' }}>✕</button>
+                        
+                                  {/* Chips de fincas adicionales ya agregadas */}
+                                  {(editValues.fincas_adicionales || []).map((fa, i) => (
+                                    <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f0f4f8', padding: '8px 12px', borderRadius: '8px', marginBottom: '6px', border: '0.5px solid #e5e7eb' }}>
+                                      <div style={{ flex: 1 }}>
+                                        <div style={{ fontSize: '12px', fontWeight: '600', color: '#022847', marginBottom: '4px' }}>
+                                          {fa.finca_nombre}
+                                        </div>
+                                        {/* Piscinas de esta finca adicional */}
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '4px' }}>
+                                          {(fa.piscinas || []).map(p => (
+                                            <div key={p.id} style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                              P.{p.numero}
+                                              <button onClick={() => setEditValues(ev => ({ ...ev, fincas_adicionales: ev.fincas_adicionales.map((x, xi) => xi !== i ? x : { ...x, piscinas: x.piscinas.filter(pp => pp.id !== p.id) }) }))}
+                                                style={{ background: 'none', border: 'none', color: '#0C447C', cursor: 'pointer', fontSize: '11px', padding: '0', lineHeight: 1 }}>✕</button>
+                                            </div>
+                                          ))}
+                                          {/* Selector para agregar piscina a esta finca */}
+                                          {(piscinasPorFincaEdit[fa.finca_id] || []).filter(p => !(fa.piscinas || []).find(pp => pp.id === p.id)).length > 0 && (
+                                            <select
+                                              style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '6px', border: '1px solid #d1d5db', background: '#fff', color: '#374151', cursor: 'pointer' }}
+                                              value=""
+                                              onChange={e => {
+                                                const pid = e.target.value
+                                                if (!pid) return
+                                                const p = piscinasPorFincaEdit[fa.finca_id]?.find(x => x.id === pid)
+                                                if (!p) return
+                                                setEditValues(ev => ({ ...ev, fincas_adicionales: ev.fincas_adicionales.map((x, xi) => xi !== i ? x : { ...x, piscinas: [...(x.piscinas || []), { id: p.id, numero: parseInt(p.numero) }].sort((a, b) => a.numero - b.numero) }) }))
+                                              }}>
+                                              <option value="">+ Piscina</option>
+                                              {(piscinasPorFincaEdit[fa.finca_id] || []).filter(p => !(fa.piscinas || []).find(pp => pp.id === p.id)).map(p => (
+                                                <option key={p.id} value={p.id}>P.{p.numero}</option>
+                                              ))}
+                                            </select>
+                                          )}
+                                        </div>
                                       </div>
-                                    ))}
-                                  </div>
+                                      <button onClick={() => setEditValues(v => ({ ...v, fincas_adicionales: v.fincas_adicionales.filter((_, idx) => idx !== i) }))}
+                                        style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: '16px', padding: '0 4px', marginLeft: '8px' }}>✕</button>
+                                    </div>
+                                  ))}
+                                  
+                                  {/* Selector para agregar nueva finca adicional */}
                                   <SearchSelect
                                     options={fincas.filter(f => f.id !== editValues.finca_id && !(editValues.fincas_adicionales || []).find(fa => fa.finca_id === f.id))}
                                     value=""
                                     onChange={v => {
                                       const f = fincas.find(x => x.id === v)
                                       if (!f) return
+                                      cargarPiscinasFincaEdit(f.id)
                                       setEditValues(ev => ({ ...ev, fincas_adicionales: [...(ev.fincas_adicionales || []), { finca_id: f.id, finca_nombre: f.nombre, piscinas: [], piscina_id: null, piscina_numero: null }] }))
-                                      setPiscinasSeleccionadasEdit([])
                                     }}
                                     placeholder="+ Agregar finca adicional..."
                                     renderOption={f => f.nombre}
