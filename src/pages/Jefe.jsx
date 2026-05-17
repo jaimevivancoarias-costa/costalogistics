@@ -236,7 +236,7 @@ export default function Jefe() {
       sellos_plastico: dts.reduce((s, dt) => s + (dt.sellos_plastico || 0), 0),
       sellos_botella:  dts.reduce((s, dt) => s + (dt.sello_botella || 0), 0),
       fajas:           dts.reduce((s, dt) => s + (dt.fajas || 0), 0),
-      metabisulfito: dts.reduce((s, dt) => s + Math.max(0, (dt.meta_entregado || 0) - (dt.meta_devuelto || 0)), 0),
+      metabisulfito: 0,
     }
   
     // Precios unitarios como objeto
@@ -254,7 +254,7 @@ export default function Jefe() {
       sellos_plastico: cant.sellos_plastico * preciosMap.sellos_plastico,
       sellos_botella:  cant.sellos_botella  * preciosMap.sellos_botella,
       fajas:           cant.fajas           * preciosMap.fajas,
-      metabisulfito:   cant.metabisulfito   * preciosMap.metabisulfito,
+      metabisulfito:   0,
     }
     const sellos_total = costos.sellos_cable + costos.sellos_plastico + costos.sellos_botella + costos.fajas
     const cant_sellos = cant.sellos_cable + cant.sellos_plastico + cant.sellos_botella + cant.fajas
