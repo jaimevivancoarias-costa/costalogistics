@@ -236,7 +236,7 @@ export default function Jefe() {
       sellos_plastico: dts.reduce((s, dt) => s + (dt.sellos_plastico || 0), 0),
       sellos_botella:  dts.reduce((s, dt) => s + (dt.sello_botella || 0), 0),
       fajas:           dts.reduce((s, dt) => s + (dt.fajas || 0), 0),
-      metabisulfito:   dts.reduce((s, dt) => s + (dt.meta_entregado || 0), 0),
+      metabisulfito: dts.reduce((s, dt) => s + Math.max(0, (dt.meta_entregado || 0) - (dt.meta_devuelto || 0)), 0),
     }
   
     // Precios unitarios como objeto
