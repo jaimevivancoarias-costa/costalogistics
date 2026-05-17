@@ -38,6 +38,7 @@ export default function Jefe() {
   const [nuevoNumero, setNuevoNumero] = useState('')
   const [cargandoCierre, setCargandoCierre] = useState(false)
   const [notasCierre, setNotasCierre] = useState('')
+  const [aguajeViendo, setAguajeViendo] = useState(null) // null = usa el activo
 
   useEffect(() => { cargarDatos() }, [])
 
@@ -452,19 +453,21 @@ export default function Jefe() {
 ${el.innerHTML}
 </body></html>`)
     w.document.close()
-    w.onload = () => {
-      setTimeout(() => {
-        w.print()
-        w.addEventListener('afterprint', () => w.close())
-        setTimeout(() => { try { w.close() } catch (_) {} }, 120000)
-      }, 400)
-    }
+    setTimeout(() => {
+      w.print()
+      w.addEventListener('afterprint', () => w.close())
+      setTimeout(() => { try { w.close() } catch (_) {} }, 120000)
+    }, 800)
   }
 
   // ─── COMPUTATIONS ────────────────────────────────────────────────────────────
   const totalLbsProg = dashDespachos.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
   const numPlanificados = dashDespachos.filter(d => d.estado === 'planificado').length
   const numDespachados = dashDespachos.filter(d => d.estado === 'despachado').length
+
+  // Aguaje que se está mostrando en pantalla (puede ser histórico)
+  const aguajeMostrado = aguajeViendo || aguajeActivo
+  const esSoloLectura = aguajeViendo && aguajeViendo.estado === 'cerrado'
 
   const fmt = n => (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const fmtN = n => (n || 0).toLocaleString()
@@ -529,7 +532,7 @@ ${el.innerHTML}
         @media print { body { padding: 10px 14px; } @page { margin: 1cm; size: A4 landscape; } }
       </style></head><body>${clone.innerHTML}</body></html>`)
       w.document.close()
-      w.onload = () => { setTimeout(() => { w.print(); w.addEventListener('afterprint', () => w.close()); setTimeout(() => { try { w.close() } catch (_) {} }, 120000) }, 400) }
+      setTimeout(() => { w.print(); w.addEventListener('afterprint', () => w.close()); setTimeout(() => { try { w.close() } catch (_) {} }, 120000) }, 800)
     })
   }
 
@@ -549,8 +552,8 @@ ${el.innerHTML}
           {aguajeActivo ? (
             <button onClick={abrirGestor}
               style={{ background: '#064979', color: '#B5D4F4', fontSize: '11px', padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              Aguaje #{aguajeActivo.numero} / {aguajeActivo.anio}
-              <span style={{ fontSize: '9px', opacity: 0.7 }}>▼</span>
+              Aguaje #{aguajeMostrado?.numero} / {aguajeMostrado?.anio}
+              {esSoloLectura && <span style={{ fontSize: '9px', background: '#EAF3DE', color: '#27500A', padding: '1px 6px', borderRadius: '10px', marginLeft: '6px' }}>Solo lectura</span>}
             </button>
           ) : (
             <button onClick={abrirGestor}
@@ -626,13 +629,15 @@ ${el.innerHTML}
                 </div>
               ))}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
-              <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeActivo.id}`)}
-                style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
-                + Nuevo despacho
-              </button>
-            </div>
-            <TablaDespachos aguajeId={aguajeActivo.id} />
+            {!esSoloLectura && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
+                <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeMostrado?.id}`)}
+                  style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  + Nuevo despacho
+                </button>
+              </div>
+            )}
+            <TablaDespachos aguajeId={aguajeMostrado?.id} />
           </>
         )}
 
@@ -676,7 +681,7 @@ ${el.innerHTML}
                 </div>
                 <div className="liq-title-row" style={{ display: 'flex', gap: '40px', marginBottom: '20px' }}>
                   <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', textTransform: 'uppercase' }}>Servicio de Logística</div>
-                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', textTransform: 'uppercase' }}>Aguaje # {aguajeActivo?.numero}</div>
+                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', textTransform: 'uppercase' }}>Aguaje # {aguajeMostrado?.numero}</div>
                 </div>
                 <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
@@ -748,7 +753,7 @@ ${el.innerHTML}
                   </table>
                   {liqData.repone_meta_sal && <div className="nota" style={{ color: '#dc2626', fontWeight: '700', marginTop: '6px', fontSize: '11px' }}>NOTA: CLIENTE REPONE EL META Y LA SAL</div>}
                 </div>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '16px', textTransform: 'uppercase' }}>Servicio de Logística &nbsp;&nbsp; Aguaje # {aguajeActivo?.numero}</div>
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '16px', textTransform: 'uppercase' }}>Servicio de Logística &nbsp;&nbsp; Aguaje # {aguajeMostrado?.numero}</div>
                 {liqData.filas.map((f, fi) => (
                   <div key={fi} style={{ marginBottom: '28px' }}>
                     <div className="fecha-header" style={{ fontSize: '12px', fontWeight: '700', color: '#022847', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{f.fecha}</div>
@@ -797,7 +802,7 @@ ${el.innerHTML}
                   </div>
                 ))}
                 <div className="total-general" style={{ background: '#022847', borderRadius: '10px', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
-                  <div className="tg-label" style={{ color: '#B5D4F4', fontSize: '13px', fontWeight: '700' }}>TOTAL {liqData.cliente?.nombre?.toUpperCase()} — AGUAJE #{aguajeActivo?.numero}</div>
+                  <div className="tg-label" style={{ color: '#B5D4F4', fontSize: '13px', fontWeight: '700' }}>TOTAL {liqData.cliente?.nombre?.toUpperCase()} — AGUAJE #{aguajeMostrado?.numero}</div>
                   <div className="tg-group" style={{ display: 'flex', gap: '32px' }}>
                     <div className="tg-item" style={{ textAlign: 'right' }}>
                       <div className="sub" style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>Lbs recibidas</div>
@@ -883,7 +888,7 @@ ${el.innerHTML}
                   <div>
                     <div style={{ fontSize: '11px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Servicio de Logística</div>
                     <div style={{ fontSize: '18px', fontWeight: '700', color: '#022847' }}>{dcData.cliente?.nombre}</div>
-                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>Aguaje #{aguajeActivo?.numero}</div>
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>Aguaje #{aguajeMostrado?.numero}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontSize: '11px', color: '#9ca3af', marginBottom: '4px' }}>Tarifa terrestre</div>
@@ -1170,11 +1175,13 @@ ${el.innerHTML}
         {vista === 'tarifas' && (
           <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
             <div style={{ padding: '14px 16px', borderBottom: '0.5px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontSize: '13px', fontWeight: '500', color: '#374151' }}>Tarifas aguaje #{aguajeActivo?.numero}</div>
-              <button onClick={() => { setEditandoTarifa('nuevo'); setTarifaValues({ cliente_id: '', terrestre: '', maritima: '' }) }}
-                style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                + Nueva tarifa
-              </button>
+              <div style={{ fontSize: '13px', fontWeight: '500', color: '#374151' }}>Tarifas aguaje #{aguajeMostrado?.numero}</div>
+              {!esSoloLectura && (
+                <button onClick={() => { setEditandoTarifa('nuevo'); setTarifaValues({ cliente_id: '', terrestre: '', maritima: '' }) }}
+                  style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+                  + Nueva tarifa
+                </button>
+              )}
             </div>
             {editandoTarifa === 'nuevo' && (
               <div style={{ padding: '16px', background: '#f0f9ff', borderBottom: '0.5px solid #e5e7eb' }}>
@@ -1234,8 +1241,10 @@ ${el.innerHTML}
                               : <span style={{ color: '#9ca3af', fontSize: '11px' }}>No</span>}
                           </td>
                           <td style={{ padding: '10px 16px' }}>
-                            <button onClick={() => { setEditandoTarifa(t.id); setTarifaValues({ terrestre: t.tarifa_terrestre_usd_lb, maritima: t.tarifa_maritima_usd_lb }) }}
-                              style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
+                            {!esSoloLectura && (
+                              <button onClick={() => { setEditandoTarifa(t.id); setTarifaValues({ terrestre: t.tarifa_terrestre_usd_lb, maritima: t.tarifa_maritima_usd_lb }) }}
+                                style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
+                            )}
                           </td>
                         </>
                       )}
@@ -1279,24 +1288,48 @@ ${el.innerHTML}
                 <div style={{ fontSize: '11px', color: '#B5D4F4', marginTop: '6px', textAlign: 'center' }}>Se validan despachos, tarifas y precios antes de cerrar</div>
               </div>
             )}
-            <button onClick={() => { setPasoGestor('nuevo'); setNuevoNumero(String((todosAguajes[0]?.numero || 0) + 1)) }}
-              style={{ width: '100%', background: '#0D6CB0', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500', marginBottom: '20px' }}>
-              + Crear nuevo aguaje sin cerrar
-            </button>
             <div style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Historial</div>
             {todosAguajes.map((ag, i) => {
               const isActivo = ag.estado === 'borrador' || ag.estado === 'reabierto'
               const isCerrado = ag.estado === 'cerrado'
+              const isViendo = aguajeViendo?.id === ag.id || (isActivo && !aguajeViendo)
               return (
-                <div key={i} onClick={() => { cargarDashboard(ag.id); if (isActivo) setAguajeActivo(ag); setMostrandoGestor(false) }}
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderRadius: '10px', marginBottom: '6px', cursor: 'pointer', background: isActivo ? '#f0f9ff' : '#f9fafb', border: `0.5px solid ${isActivo ? '#bae6fd' : '#e5e7eb'}` }}>
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#022847' }}>Aguaje #{ag.numero} / {ag.anio}</div>
-                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>Clic para ver datos</div>
+                <div key={i} style={{ borderRadius: '10px', marginBottom: '6px', border: `0.5px solid ${isViendo ? '#bae6fd' : '#e5e7eb'}`, overflow: 'hidden' }}>
+                  <div onClick={() => {
+                      cargarDashboard(ag.id)
+                      cargarTarifas(ag.id)
+                      setAguajeViendo(isActivo ? null : ag)
+                      if (isActivo) setAguajeActivo(ag)
+                      setMostrandoGestor(false)
+                    }}
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', cursor: 'pointer', background: isViendo ? '#f0f9ff' : '#f9fafb' }}>
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: '600', color: '#022847' }}>
+                        Aguaje #{ag.numero} / {ag.anio}
+                        {isViendo && <span style={{ marginLeft: '8px', fontSize: '10px', color: '#0D6CB0' }}>● viendo</span>}
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>Clic para ver datos</div>
+                    </div>
+                    <span style={{ fontSize: '11px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600',
+                      background: isActivo ? '#E6F1FB' : isCerrado ? '#EAF3DE' : '#f3f4f6',
+                      color: isActivo ? '#0C447C' : isCerrado ? '#27500A' : '#6b7280' }}>
+                      {isActivo ? '● Activo' : isCerrado ? '✓ Cerrado' : ag.estado}
+                    </span>
                   </div>
-                  <span style={{ fontSize: '11px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600', background: isActivo ? '#E6F1FB' : isCerrado ? '#EAF3DE' : '#f3f4f6', color: isActivo ? '#0C447C' : isCerrado ? '#27500A' : '#6b7280' }}>
-                    {isActivo ? '● Activo' : isCerrado ? '✓ Cerrado' : ag.estado}
-                  </span>
+                  {isCerrado && (
+                    <div style={{ padding: '8px 14px', background: '#fefce8', borderTop: '0.5px solid #fde047', display: 'flex', justifyContent: 'flex-end' }}>
+                      <button onClick={async e => {
+                          e.stopPropagation()
+                          await supabaseCL.from('aguajes').update({ estado: 'reabierto' }).eq('id', ag.id)
+                          const { data } = await supabaseCL.from('aguajes').select('*').order('anio', { ascending: false }).order('numero', { ascending: false })
+                          setTodosAguajes(data || [])
+                          await cargarDatos()
+                        }}
+                        style={{ background: '#d97706', color: '#fff', border: 'none', padding: '5px 14px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer', fontWeight: '600' }}>
+                        🔓 Reabrir
+                      </button>
+                    </div>
+                  )}
                 </div>
               )
             })}
