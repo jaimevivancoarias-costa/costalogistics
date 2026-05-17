@@ -208,24 +208,25 @@ export default function Jefe() {
     const tarifa = dashTarifas.find(t => t.cliente_id === clienteId)
     const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
     const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
-
+  
     const desps = dashDespachos.filter(d => d.cliente_id === clienteId)
     const despIds = desps.map(d => d.id)
-
-    // DTs terrestres reales (tipo terrestre o logistica_propia_chofer)
+  
+    // Lbs programadas totales
+    const lbs_programadas = desps.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
+  
+    // DTs terrestres reales
     const dts = dashDTs.filter(dt =>
       despIds.includes(dt.despacho_id) &&
       (dt.tipo === 'terrestre' || dt.tipo === 'logistica_propia_chofer')
     )
-
-    // Lbs recibidas totales
+  
+    // Guías del cliente con fecha del despacho
     const guiasCliente = dashGuias.filter(g => despIds.includes(g.despacho_id))
     const lbs_recibidas = guiasCliente.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
-
-    // Bins reales (suma de bins_total en DTs)
     const bins_total = dts.reduce((s, dt) => s + (dt.bins_total || 0), 0)
-
-    // Cantidades reales de materiales (suma de todos los DTs)
+  
+    // Cantidades reales de materiales
     const cant = {
       sacos_hielo:     dts.reduce((s, dt) => s + (dt.sacos_hielo || 0), 0),
       bins:            bins_total,
@@ -237,137 +238,110 @@ export default function Jefe() {
       fajas:           dts.reduce((s, dt) => s + (dt.fajas || 0), 0),
       metabisulfito:   dts.reduce((s, dt) => s + (dt.meta_entregado || 0), 0),
     }
-
-    // Precios unitarios
-    const p = concepto => precios.find(x => x.concepto === concepto)?.precio_unitario || 0
-    const pctAdmin = p('gastos_admin') / 100
-
+  
+    // Precios unitarios como objeto
+    const preciosMap = Object.fromEntries(precios.map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
+    const pctAdmin = preciosMap.gastos_admin / 100
+  
     // Costos materiales
     const costos = {
-      sacos_hielo:     cant.sacos_hielo     * p('sacos_hielo'),
-      bins:            cant.bins            * p('bins'),
-      bodega_bins:     cant.bins            * p('bodega_bins'),
-      kavetas_caladas: cant.kavetas_caladas * p('kavetas_caladas'),
-      kavetas_conicas: cant.kavetas_conicas * p('kavetas_conicas'),
-      sellos_cable:    cant.sellos_cable    * p('sellos_cable'),
-      sellos_plastico: cant.sellos_plastico * p('sellos_plastico'),
-      sellos_botella:  cant.sellos_botella  * p('sellos_botella'),
-      fajas:           cant.fajas           * p('fajas'),
-      metabisulfito:   cant.metabisulfito   * p('metabisulfito'),
+      sacos_hielo:     cant.sacos_hielo     * preciosMap.sacos_hielo,
+      bins:            cant.bins            * preciosMap.bins,
+      bodega_bins:     cant.bins            * preciosMap.bodega_bins,
+      kavetas_caladas: cant.kavetas_caladas * preciosMap.kavetas_caladas,
+      kavetas_conicas: cant.kavetas_conicas * preciosMap.kavetas_conicas,
+      sellos_cable:    cant.sellos_cable    * preciosMap.sellos_cable,
+      sellos_plastico: cant.sellos_plastico * preciosMap.sellos_plastico,
+      sellos_botella:  cant.sellos_botella  * preciosMap.sellos_botella,
+      fajas:           cant.fajas           * preciosMap.fajas,
+      metabisulfito:   cant.metabisulfito   * preciosMap.metabisulfito,
     }
-    // Sellos de seguridad = cable + plastico + botella + fajas (total como en Excel)
     const sellos_total = costos.sellos_cable + costos.sellos_plastico + costos.sellos_botella + costos.fajas
     const cant_sellos = cant.sellos_cable + cant.sellos_plastico + cant.sellos_botella + cant.fajas
-
     const total_materiales = Object.values(costos).reduce((s, v) => s + v, 0)
-
-    // Transporte terrestre = suma liquidaciones aprobadas del cliente
+  
+    // Liquidaciones por guía agrupadas
     const liqsCliente = dashLiqs.filter(l => despIds.includes(l.despacho_id))
     const total_transporte = liqsCliente.reduce((s, l) => s + (l.total_pagar || 0), 0)
-
-    // Ingreso bruto
+  
+    // Guías de transporte con fecha del despacho para la tabla
+    const guiasTransporte = dashGuias
+      .filter(g => despIds.includes(g.despacho_id))
+      .map(g => {
+        const desp = desps.find(d => d.id === g.despacho_id)
+        // La liquidación va por transportista, no por guía — agrupamos por despacho
+        return { numero_guia: g.numero_guia, fecha: desp?.fecha || '', bins: g.bins || 0, total_pagar: 0 }
+      })
+  
+    // Agregar total_pagar de liquidaciones por despacho a las guías
+    // Distribuir proporcional a bins si hay múltiples guías por despacho
+    const guiasConTotal = (() => {
+      const result = []
+      desps.forEach(d => {
+        const guiasDesp = dashGuias.filter(g => g.despacho_id === d.id)
+        const liqDesp = dashLiqs.filter(l => l.despacho_id === d.id)
+        const totalLiqDesp = liqDesp.reduce((s, l) => s + (l.total_pagar || 0), 0)
+        const totalBinsDesp = guiasDesp.reduce((s, g) => s + (g.bins || 0), 0)
+        guiasDesp.forEach(g => {
+          const proporcion = totalBinsDesp > 0 ? (g.bins || 0) / totalBinsDesp : 1 / (guiasDesp.length || 1)
+          result.push({
+            numero_guia: g.numero_guia,
+            fecha: d.fecha,
+            bins: g.bins || 0,
+            total_pagar: totalLiqDesp * proporcion,
+          })
+        })
+      })
+      return result.sort((a, b) => a.fecha.localeCompare(b.fecha))
+    })()
+  
     const ingreso_bruto = lbs_recibidas * tarifa_t
-
-    // Gastos admin
     const gastos_admin = ingreso_bruto * pctAdmin
-
-    // Utilidad operativa
     const utilidad_operativa = ingreso_bruto - total_materiales - total_transporte
     const utilidad = utilidad_operativa - gastos_admin
-
+  
     // Detalle a facturar
-    const utilidad_cm = utilidad * 0.5
-    const utilidad_av = utilidad * 0.5
-
-    // Transporte marítimo — por zona de gabarra
-    const gabsCliente = dashGabarras.filter(g => despIds.includes(g.despacho_id))
-    const lbs_puna = guiasCliente
-      .filter(g => g.fincas?.zona === 'Puna')
-      .reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
-    const lbs_jambeli = guiasCliente
-      .filter(g => g.fincas?.zona !== 'Puna')
-      .reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
-    const maritimo_pacific = lbs_puna * tarifa_m
-    const maritimo_cm = lbs_jambeli * tarifa_m
-
-    // Tabla detalle a facturar
     const detalle = [
-      {
-        concepto: 'UTILIDAD LOGÍSTICA',
-        cantidad: utilidad.toFixed(2),
-        pct_cm: 50, monto_cm: utilidad_cm,
-        pct_av: 50, monto_av: utilidad_av,
-        nota: 'TRANSPORTE',
-      },
-      {
-        concepto: 'VENTA DE HIELO',
-        cantidad: cant.sacos_hielo || '',
-        pct_cm: 100, monto_cm: costos.sacos_hielo,
-        pct_av: 0,   monto_av: 0,
-        nota: 'NO INCLUYE IVA',
-      },
-      {
-        concepto: 'ALQUILER DE BINS',
-        cantidad: cant.bins || '',
-        pct_cm: 100, monto_cm: costos.bins,
-        pct_av: 0,   monto_av: 0,
-        nota: 'NO INCLUYE IVA',
-      },
-      {
-        concepto: 'SERVICIO DE BODEGA BINS',
-        cantidad: cant.bins || '',
-        pct_cm: 100, monto_cm: costos.bodega_bins,
-        pct_av: 0,   monto_av: 0,
-        nota: 'NO INCLUYE IVA',
-      },
-      {
-        concepto: 'ALQUILER DE KAVETAS CALADAS',
-        cantidad: cant.kavetas_caladas || '',
-        pct_cm: 100, monto_cm: costos.kavetas_caladas,
-        pct_av: 0,   monto_av: 0,
-        nota: 'NO INCLUYE IVA',
-      },
-      {
-        concepto: 'ALQUILER DE KAVETAS CÓNICAS',
-        cantidad: cant.kavetas_conicas || '',
-        pct_cm: 100, monto_cm: costos.kavetas_conicas,
-        pct_av: 0,   monto_av: 0,
-        nota: 'NO INCLUYE IVA',
-      },
-      {
-        concepto: 'SELLOS DE SEGURIDAD',
-        cantidad: cant_sellos || '',
-        pct_cm: 100, monto_cm: sellos_total,
-        pct_av: 0,   monto_av: 0,
-        nota: 'TRANSPORTE',
-      },
-      {
-        concepto: 'METABISULFITO',
-        cantidad: cant.metabisulfito || '',
-        pct_cm: 100, monto_cm: costos.metabisulfito,
-        pct_av: 0,   monto_av: 0,
-        nota: 'INCLUYE IVA',
-      },
-      {
-        concepto: 'SERVICIO DE TRANSPORTE',
-        cantidad: '',
-        pct_cm: 0,   monto_cm: 0,
-        pct_av: 100, monto_av: total_transporte,
-        nota: 'NO INCLUYE IVA',
-      },
+      { concepto: 'UTILIDAD LOGÍSTICA', cantidad: utilidad, pct_cm: 50, monto_cm: utilidad * 0.5, pct_av: 50, monto_av: utilidad * 0.5, nota: 'TRANSPORTE' },
+      { concepto: 'VENTA DE HIELO', cantidad: cant.sacos_hielo, pct_cm: 100, monto_cm: costos.sacos_hielo, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
+      { concepto: 'ALQUILER DE BINS', cantidad: cant.bins, pct_cm: 100, monto_cm: costos.bins, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
+      { concepto: 'SERVICIO DE BODEGA BINS', cantidad: cant.bins, pct_cm: 100, monto_cm: costos.bodega_bins, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
+      { concepto: 'ALQUILER DE KAVETAS CALADAS', cantidad: cant.kavetas_caladas, pct_cm: 100, monto_cm: costos.kavetas_caladas, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
+      { concepto: 'ALQUILER DE KAVETAS CÓNICAS', cantidad: cant.kavetas_conicas, pct_cm: 100, monto_cm: costos.kavetas_conicas, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
+      { concepto: 'SELLOS DE SEGURIDAD', cantidad: cant_sellos, pct_cm: 100, monto_cm: sellos_total, pct_av: 0, monto_av: 0, nota: 'TRANSPORTE' },
+      { concepto: 'METABISULFITO', cantidad: cant.metabisulfito, pct_cm: 100, monto_cm: costos.metabisulfito, pct_av: 0, monto_av: 0, nota: 'INCLUYE IVA' },
+      { concepto: 'SERVICIO DE TRANSPORTE', cantidad: '', pct_cm: 0, monto_cm: 0, pct_av: 100, monto_av: total_transporte, nota: 'NO INCLUYE IVA' },
     ]
-
     const total_cm = detalle.reduce((s, r) => s + r.monto_cm, 0)
     const total_av = detalle.reduce((s, r) => s + r.monto_av, 0)
-
+  
+    // Marítimo desglosado por finca
+    const maritimoDetalle = []
+    guiasCliente.forEach(g => {
+      const lbs = g.lbs_recibidas || 0
+      if (lbs === 0) return
+      const zona = g.fincas?.zona === 'Puna' ? 'Puna' : 'Jambeli'
+      const finca = g.fincas?.nombre || 'Sin finca'
+      const existing = maritimoDetalle.find(x => x.zona === zona && x.finca === finca)
+      if (existing) { existing.lbs += lbs; existing.total += lbs * tarifa_m }
+      else maritimoDetalle.push({ zona, finca, lbs, total: lbs * tarifa_m })
+    })
+    maritimoDetalle.sort((a, b) => a.zona.localeCompare(b.zona) || a.finca.localeCompare(b.finca))
+  
+    const maritimo_cm = maritimoDetalle.filter(z => z.zona === 'Jambeli').reduce((s, z) => s + z.total, 0)
+    const maritimo_pacific = maritimoDetalle.filter(z => z.zona === 'Puna').reduce((s, z) => s + z.total, 0)
+  
     return {
       cliente, tarifa_t, tarifa_m,
-      lbs_recibidas, bins_total, ingreso_bruto,
-      total_materiales, total_transporte, gastos_admin, gastos_admin_pct: pctAdmin * 100,
+      lbs_programadas, lbs_recibidas, bins_total,
+      ingreso_bruto, total_materiales, total_transporte,
+      gastos_admin, gastos_admin_pct: preciosMap.gastos_admin,
       utilidad_operativa, utilidad,
-      detalle, total_cm, total_av,
-      maritimo_cm, maritimo_pacific, lbs_puna, lbs_jambeli,
       cant, costos,
+      precios: preciosMap,
+      detalle, total_cm, total_av,
+      guiasTransporte: guiasConTotal,
+      maritimoDetalle, maritimo_cm, maritimo_pacific,
     }
   }
 
@@ -834,7 +808,7 @@ ${el.innerHTML}
                 ⚙ Precios unitarios
               </button>
             </div>
-
+        
             {/* Panel edición de precios */}
             {editandoPrecios && (
               <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '20px', marginBottom: '16px' }}>
@@ -861,65 +835,162 @@ ${el.innerHTML}
                 </div>
               </div>
             )}
-
-            {/* Documento detalle de costos */}
+        
+            {/* Documento */}
             {dcViendo && dcData && (
               <div id="doc-detalle-costos" style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '28px 32px', fontFamily: 'Arial, Helvetica, sans-serif' }}>
-
+        
                 {/* Encabezado */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', paddingBottom: '16px', borderBottom: '2px solid #022847' }}>
                   <div>
-                    <div style={{ fontSize: '16px', fontWeight: '700', color: '#022847', textTransform: 'uppercase' }}>Detalle de Costos — Logística</div>
-                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>Aguaje #{aguajeActivo?.numero} · {dcData.cliente?.nombre}</div>
+                    <div style={{ fontSize: '11px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Servicio de Logística</div>
+                    <div style={{ fontSize: '18px', fontWeight: '700', color: '#022847' }}>{dcData.cliente?.nombre}</div>
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>Aguaje #{aguajeActivo?.numero}</div>
                   </div>
-                  <div style={{ textAlign: 'right', fontSize: '11px', color: '#6b7280' }}>
-                    <div>Tarifa terrestre: <strong>${dcData.tarifa_t.toFixed(4)}/lb</strong></div>
-                    {dcData.tarifa_m > 0 && <div>Tarifa marítima: <strong>${dcData.tarifa_m.toFixed(4)}/lb</strong></div>}
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '11px', color: '#9ca3af', marginBottom: '4px' }}>Tarifa terrestre</div>
+                    <div style={{ fontSize: '15px', fontWeight: '700', color: '#022847' }}>$ {dcData.tarifa_t.toFixed(4)} / lb</div>
+                    {dcData.tarifa_m > 0 && <>
+                      <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '6px', marginBottom: '2px' }}>Tarifa marítima</div>
+                      <div style={{ fontSize: '13px', fontWeight: '600', color: '#0891b2' }}>$ {dcData.tarifa_m.toFixed(4)} / lb</div>
+                    </>}
                   </div>
                 </div>
-
-                {/* Resumen operativo */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px', marginBottom: '20px' }}>
-                  {[
-                    { label: 'Lbs recibidas', value: fmtLbs(dcData.lbs_recibidas) },
-                    { label: 'Bins transportados', value: fmtN(dcData.bins_total) },
-                    { label: 'Ingreso bruto', value: `$ ${fmt(dcData.ingreso_bruto)}` },
-                    { label: 'Total transporte', value: `$ ${fmt(dcData.total_transporte)}` },
-                    { label: 'Utilidad neta', value: `$ ${fmt(dcData.utilidad)}`, color: dcData.utilidad >= 0 ? '#15803d' : '#dc2626' },
-                  ].map((m, i) => (
-                    <div key={i} style={{ background: '#f8faff', borderRadius: '8px', padding: '12px 14px', border: '0.5px solid #e5e7eb' }}>
-                      <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{m.label}</div>
-                      <div style={{ fontSize: '15px', fontWeight: '700', color: m.color || '#022847' }}>{m.value}</div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Bloque cálculo utilidad */}
-                <div style={{ background: '#f0f4f8', borderRadius: '10px', padding: '14px 18px', marginBottom: '20px', fontSize: '12px' }}>
-                  <div style={{ fontWeight: '700', color: '#022847', marginBottom: '10px', fontSize: '13px', textTransform: 'uppercase' }}>Cálculo de Utilidad — Transporte Terrestre</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 24px' }}>
-                    {[
-                      { label: 'Ingreso bruto', value: `$ ${fmt(dcData.ingreso_bruto)}`, note: `${fmtLbs(dcData.lbs_recibidas)} lbs × $${dcData.tarifa_t.toFixed(4)}` },
-                      { label: '− Costos materiales', value: `$ ${fmt(dcData.total_materiales)}`, neg: true },
-                      { label: '− Total transporte', value: `$ ${fmt(dcData.total_transporte)}`, neg: true },
-                      { label: '= Utilidad operativa', value: `$ ${fmt(dcData.utilidad_operativa)}`, bold: true },
-                      { label: `− Gastos admin (${dcData.gastos_admin_pct}%)`, value: `$ ${fmt(dcData.gastos_admin)}`, neg: true },
-                      { label: '= UTILIDAD NETA', value: `$ ${fmt(dcData.utilidad)}`, bold: true, big: true, color: dcData.utilidad >= 0 ? '#15803d' : '#dc2626' },
-                    ].map((r, i) => (
-                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: r.big ? '2px solid #022847' : '0.5px solid #dde1e6' }}>
-                        <span style={{ color: r.neg ? '#dc2626' : '#374151', fontWeight: r.bold ? '700' : '400' }}>{r.label}</span>
-                        <div style={{ textAlign: 'right' }}>
-                          <span style={{ fontWeight: r.bold ? '700' : '500', color: r.color || (r.neg ? '#dc2626' : '#111'), fontSize: r.big ? '14px' : '12px' }}>{r.value}</span>
-                          {r.note && <div style={{ fontSize: '10px', color: '#9ca3af' }}>{r.note}</div>}
-                        </div>
+        
+                {/* Cards resumen */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '24px' }}>
+                  <div style={{ background: '#f0f4f8', borderRadius: '10px', padding: '14px 18px', border: '0.5px solid #e5e7eb' }}>
+                    <div style={{ fontSize: '10px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>Lbs programadas</div>
+                    <div style={{ fontSize: '22px', fontWeight: '700', color: '#022847' }}>{fmtLbs(dcData.lbs_programadas)}</div>
+                  </div>
+                  <div style={{ background: '#f0f4f8', borderRadius: '10px', padding: '14px 18px', border: '0.5px solid #e5e7eb' }}>
+                    <div style={{ fontSize: '10px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>Lbs recibidas</div>
+                    <div style={{ fontSize: '22px', fontWeight: '700', color: '#022847' }}>{fmtLbs(dcData.lbs_recibidas)}</div>
+                    {dcData.lbs_programadas > 0 && (
+                      <div style={{ fontSize: '11px', marginTop: '4px', fontWeight: '500', color: dcData.lbs_recibidas >= dcData.lbs_programadas ? '#15803d' : '#dc2626' }}>
+                        {dcData.lbs_recibidas >= dcData.lbs_programadas ? '+' : ''}{fmtLbs(dcData.lbs_recibidas - dcData.lbs_programadas)} lbs diferencia
                       </div>
-                    ))}
+                    )}
+                  </div>
+                  <div style={{ background: '#022847', borderRadius: '10px', padding: '14px 18px' }}>
+                    <div style={{ fontSize: '10px', color: '#B5D4F4', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>Ingreso bruto</div>
+                    <div style={{ fontSize: '22px', fontWeight: '700', color: '#fff' }}>$ {fmt(dcData.ingreso_bruto)}</div>
+                    <div style={{ fontSize: '11px', color: '#B5D4F4', marginTop: '4px' }}>
+                      {fmtLbs(dcData.lbs_recibidas)} lbs × $ {dcData.tarifa_t.toFixed(4)}
+                    </div>
                   </div>
                 </div>
-
-                {/* TABLA DETALLE A FACTURAR — exacta al formato Excel */}
-                <div style={{ fontSize: '13px', fontWeight: '700', color: '#022847', marginBottom: '10px', textTransform: 'uppercase' }}>Detalle a Facturar</div>
-                <div style={{ overflowX: 'auto', marginBottom: '20px' }}>
+        
+                {/* Tabla costos de materiales + transporte (igual al Excel parte superior) */}
+                <div style={{ marginBottom: '24px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Costos</div>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                    <thead>
+                      <tr style={{ background: '#022847' }}>
+                        <th style={{ padding: '7px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'left', fontSize: '10px', fontWeight: '700' }}>CONCEPTO</th>
+                        <th style={{ padding: '7px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>TARIFA $</th>
+                        <th style={{ padding: '7px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>CANTIDAD</th>
+                        <th style={{ padding: '7px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>TOTAL $</th>
+                        <th style={{ padding: '7px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>%</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[
+                        { label: 'Sacos de Hielo',                    tarifa: dcData.precios.sacos_hielo,     cant: dcData.cant.sacos_hielo,     total: dcData.costos.sacos_hielo },
+                        { label: 'Alquiler Bins',                     tarifa: dcData.precios.bins,             cant: dcData.cant.bins,             total: dcData.costos.bins },
+                        { label: 'Almacenaje, Lavado y despacho bins',tarifa: dcData.precios.bodega_bins,      cant: dcData.cant.bins,             total: dcData.costos.bodega_bins },
+                        { label: 'Alquiler Kavetas Caladas',          tarifa: dcData.precios.kavetas_caladas,  cant: dcData.cant.kavetas_caladas,  total: dcData.costos.kavetas_caladas },
+                        { label: 'Alquiler Kavetas Cónicas',          tarifa: dcData.precios.kavetas_conicas,  cant: dcData.cant.kavetas_conicas,  total: dcData.costos.kavetas_conicas },
+                        { label: 'Sellos de Cable',                   tarifa: dcData.precios.sellos_cable,     cant: dcData.cant.sellos_cable,     total: dcData.costos.sellos_cable },
+                        { label: 'Sellos de Plástico',                tarifa: dcData.precios.sellos_plastico,  cant: dcData.cant.sellos_plastico,  total: dcData.costos.sellos_plastico },
+                        { label: 'Sellos de Botella',                 tarifa: dcData.precios.sellos_botella,   cant: dcData.cant.sellos_botella,   total: dcData.costos.sellos_botella },
+                        { label: 'Sellos de Faja',                    tarifa: dcData.precios.fajas,            cant: dcData.cant.fajas,            total: dcData.costos.fajas },
+                        { label: 'Metabisulfito',                     tarifa: dcData.precios.metabisulfito,    cant: dcData.cant.metabisulfito,    total: dcData.costos.metabisulfito },
+                      ].map((row, i) => (
+                        <tr key={i} style={{ background: i % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6' }}>{row.label}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626', fontWeight: '500' }}>$ {row.tarifa?.toFixed(2)}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{row.cant > 0 ? fmtN(row.cant) : ''}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(row.total)}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>
+                            {dcData.ingreso_bruto > 0 ? ((row.total / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                          </td>
+                        </tr>
+                      ))}
+                      {/* Total materiales */}
+                      <tr style={{ background: '#e8edf2', fontWeight: '700' }}>
+                        <td colSpan={3} style={{ padding: '6px 10px', border: '1px solid #ccc', fontWeight: '700' }}>TOTAL COSTOS MATERIALES</td>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_materiales)}</td>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', color: '#6b7280' }}>
+                          {dcData.ingreso_bruto > 0 ? ((dcData.total_materiales / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+        
+                  {/* Transporte terrestre (guías) */}
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', marginTop: '8px' }}>
+                    <thead>
+                      <tr style={{ background: '#1e4d8c' }}>
+                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'left', fontSize: '10px', fontWeight: '700' }}>GUÍA #</th>
+                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'center', fontSize: '10px', fontWeight: '700' }}>FECHA</th>
+                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>BINS / KAVETAS</th>
+                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>TRANSPORTE TERRESTRE $</th>
+                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>%</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dcData.guiasTransporte.map((g, i) => (
+                        <tr key={i} style={{ background: i % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', fontWeight: '600', color: '#0369a1' }}>{g.numero_guia}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center' }}>{g.fecha}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtN(g.bins)}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(g.total_pagar)}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>
+                            {dcData.ingreso_bruto > 0 ? ((g.total_pagar / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                          </td>
+                        </tr>
+                      ))}
+                      <tr style={{ background: '#e8edf2', fontWeight: '700' }}>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', fontWeight: '700' }}>TOTAL TRANSPORTE</td>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc' }} />
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtN(dcData.bins_total)}</td>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_transporte)}</td>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', color: '#6b7280' }}>
+                          {dcData.ingreso_bruto > 0 ? ((dcData.total_transporte / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                        </td>
+                      </tr>
+                      {/* Utilidad operativa */}
+                      <tr style={{ background: '#f0f4f8' }}>
+                        <td colSpan={3} style={{ padding: '6px 10px', border: '1px solid #ccc', fontWeight: '600' }}>UTILIDAD OPERATIVA</td>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(dcData.utilidad_operativa)}</td>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', color: '#6b7280' }}>
+                          {dcData.ingreso_bruto > 0 ? ((dcData.utilidad_operativa / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                        </td>
+                      </tr>
+                      {/* Gastos admin */}
+                      <tr style={{ background: '#fff' }}>
+                        <td colSpan={3} style={{ padding: '5px 10px', border: '1px solid #dde1e6', color: '#6b7280' }}>
+                          Gastos Administrativos ({dcData.gastos_admin_pct}%)
+                        </td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280', whiteSpace: 'nowrap' }}>$ {fmt(dcData.gastos_admin)}</td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>{dcData.gastos_admin_pct}%</td>
+                      </tr>
+                      {/* UTILIDAD */}
+                      <tr style={{ background: '#022847' }}>
+                        <td colSpan={3} style={{ padding: '8px 10px', border: '1px solid #b0b8c4', fontWeight: '700', fontSize: '13px', color: '#fff' }}>UTILIDAD</td>
+                        <td style={{ padding: '8px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', fontSize: '14px', color: '#fde047', whiteSpace: 'nowrap' }}>$ {fmt(dcData.utilidad)}</td>
+                        <td style={{ padding: '8px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', color: '#fde047' }}>
+                          {dcData.ingreso_bruto > 0 ? ((dcData.utilidad / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+        
+                {/* DETALLE A FACTURAR */}
+                <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Detalle a Facturar</div>
+                <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
                     <thead>
                       <tr>
@@ -930,28 +1001,25 @@ ${el.innerHTML}
                         <th style={{ background: '#022847', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'center' }}></th>
                       </tr>
                       <tr style={{ background: '#e8edf2' }}>
-                        <th style={{ padding: '5px 10px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: 'left', background: '#e8edf2', color: '#111' }}></th>
-                        <th style={{ padding: '5px 10px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: 'center', background: '#e8edf2', color: '#111' }}></th>
-                        <th style={{ padding: '5px 10px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: 'center', background: '#e8edf2', color: '#111' }}>%</th>
-                        <th style={{ padding: '5px 10px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: 'right', background: '#e8edf2', color: '#111' }}>MONTO</th>
-                        <th style={{ padding: '5px 10px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: 'center', background: '#e8edf2', color: '#111' }}>%</th>
-                        <th style={{ padding: '5px 10px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: 'right', background: '#e8edf2', color: '#111' }}>MONTO</th>
-                        <th style={{ padding: '5px 10px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: 'center', background: '#e8edf2', color: '#111' }}>NOTA</th>
+                        {['', '', '%', 'MONTO', '%', 'MONTO', 'NOTA'].map((h, i) => (
+                          <th key={i} style={{ padding: '5px 10px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: i >= 2 ? 'center' : 'left', background: '#e8edf2', color: '#111' }}>{h}</th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
                       {dcData.detalle.map((row, i) => (
                         <tr key={i} style={{ background: i % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
                           <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', fontWeight: i === 0 ? '700' : '400' }}>{row.concepto}</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center' }}>{row.cantidad !== '' ? fmtN(row.cantidad) : ''}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', fontWeight: i === 0 ? '700' : '400' }}>
+                            {i === 0 ? `$${fmt(row.cantidad)}` : (row.cantidad !== '' ? fmtN(row.cantidad) : '')}
+                          </td>
                           <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', color: '#dc2626', fontWeight: '600' }}>{row.pct_cm}%</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', fontWeight: '500' }}>$ {fmt(row.monto_cm)}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(row.monto_cm)}</td>
                           <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', color: '#dc2626', fontWeight: '600' }}>{row.pct_av}%</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', fontWeight: '500' }}>$ {fmt(row.monto_av)}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(row.monto_av)}</td>
                           <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', fontSize: '10px', color: '#6b7280' }}>{row.nota}</td>
                         </tr>
                       ))}
-                      {/* Fila total */}
                       <tr style={{ background: '#022847' }}>
                         <td colSpan={2} style={{ padding: '7px 10px', border: '1px solid #b0b8c4', fontWeight: '700', fontSize: '12px', color: '#fff' }}>TOTAL</td>
                         <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
@@ -963,50 +1031,95 @@ ${el.innerHTML}
                     </tbody>
                   </table>
                 </div>
-
-                {/* Transporte marítimo */}
+        
+                {/* TRANSPORTE MARÍTIMO */}
                 {dcData.tarifa_m > 0 && (
                   <>
-                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#022847', marginBottom: '10px', textTransform: 'uppercase' }}>Transporte Marítimo</div>
-                    <div style={{ overflowX: 'auto', marginBottom: '20px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Transporte Marítimo</div>
+                    <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
                         <thead>
-                          <tr>
-                            <th style={{ background: '#0891b2', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'left' }}>ZONA</th>
-                            <th style={{ background: '#0891b2', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'right' }}>LBS RECIBIDAS</th>
-                            <th style={{ background: '#0891b2', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'right' }}>TARIFA USD/LB</th>
-                            <th style={{ background: '#0891b2', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'right' }}>TOTAL</th>
-                            <th style={{ background: '#0891b2', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'center' }}>FACTURA</th>
+                          <tr style={{ background: '#0891b2' }}>
+                            {['ZONA', 'FINCAS', 'LBS RECIBIDAS', 'TARIFA USD/LB', 'TOTAL', 'FACTURA'].map((h, i) => (
+                              <th key={i} style={{ padding: '7px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: i >= 2 ? 'right' : 'left', fontSize: '10px', fontWeight: '700' }}>{h}</th>
+                            ))}
                           </tr>
                         </thead>
                         <tbody>
-                          {dcData.lbs_jambeli > 0 && (
-                            <tr style={{ background: '#f0f9ff' }}>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', fontWeight: '600' }}>Jambeli</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(dcData.lbs_jambeli)}</td>
+                          {/* Jambeli */}
+                          {dcData.maritimoDetalle.filter(z => z.zona === 'Jambeli').map((z, i) => (
+                            <tr key={'j' + i} style={{ background: '#f0f9ff' }}>
+                              {i === 0 ? (
+                                <td rowSpan={dcData.maritimoDetalle.filter(x => x.zona === 'Jambeli').length}
+                                  style={{ padding: '6px 10px', border: '1px solid #dde1e6', fontWeight: '700', verticalAlign: 'top' }}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                    <span>Jambeli</span>
+                                    <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '10px', padding: '1px 6px', borderRadius: '20px', fontWeight: '600', display: 'inline-block', width: 'fit-content' }}>CostaMarket</span>
+                                  </div>
+                                </td>
+                              ) : null}
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', color: '#374151' }}>{z.finca}</td>
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(z.lbs)}</td>
                               <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>$ {dcData.tarifa_m.toFixed(4)}</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600' }}>$ {fmt(dcData.maritimo_cm)}</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'center' }}>
-                                <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '600' }}>CostaMarket</span>
-                              </td>
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(z.total)}</td>
+                              {i === 0 ? (
+                                <td rowSpan={dcData.maritimoDetalle.filter(x => x.zona === 'Jambeli').length}
+                                  style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'center', verticalAlign: 'middle' }}>
+                                  <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600' }}>CostaMarket</span>
+                                </td>
+                              ) : null}
+                            </tr>
+                          ))}
+                          {/* Subtotal Jambeli */}
+                          {dcData.maritimoDetalle.some(z => z.zona === 'Jambeli') && (
+                            <tr style={{ background: '#dbeafe', fontWeight: '700' }}>
+                              <td colSpan={2} style={{ padding: '5px 10px', border: '1px solid #ccc' }}>Subtotal Jambeli</td>
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtLbs(dcData.maritimoDetalle.filter(z => z.zona === 'Jambeli').reduce((s, z) => s + z.lbs, 0))}</td>
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc' }} />
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(dcData.maritimo_cm)}</td>
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc' }} />
                             </tr>
                           )}
-                          {dcData.lbs_puna > 0 && (
-                            <tr style={{ background: '#f0fdf4' }}>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', fontWeight: '600' }}>Puna (Pacific)</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(dcData.lbs_puna)}</td>
+                          {/* Puna */}
+                          {dcData.maritimoDetalle.filter(z => z.zona === 'Puna').map((z, i) => (
+                            <tr key={'p' + i} style={{ background: '#f0fdf4' }}>
+                              {i === 0 ? (
+                                <td rowSpan={dcData.maritimoDetalle.filter(x => x.zona === 'Puna').length}
+                                  style={{ padding: '6px 10px', border: '1px solid #dde1e6', fontWeight: '700', verticalAlign: 'top' }}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                    <span>Puna</span>
+                                    <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '1px 6px', borderRadius: '20px', fontWeight: '600', display: 'inline-block', width: 'fit-content' }}>Pacific</span>
+                                  </div>
+                                </td>
+                              ) : null}
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', color: '#374151' }}>{z.finca}</td>
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(z.lbs)}</td>
                               <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>$ {dcData.tarifa_m.toFixed(4)}</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600' }}>$ {fmt(dcData.maritimo_pacific)}</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'center' }}>
-                                <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '600' }}>Pacific</span>
-                              </td>
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(z.total)}</td>
+                              {i === 0 ? (
+                                <td rowSpan={dcData.maritimoDetalle.filter(x => x.zona === 'Puna').length}
+                                  style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'center', verticalAlign: 'middle' }}>
+                                  <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600' }}>Pacific</span>
+                                </td>
+                              ) : null}
+                            </tr>
+                          ))}
+                          {/* Subtotal Puna */}
+                          {dcData.maritimoDetalle.some(z => z.zona === 'Puna') && (
+                            <tr style={{ background: '#dcfce7', fontWeight: '700' }}>
+                              <td colSpan={2} style={{ padding: '5px 10px', border: '1px solid #ccc' }}>Subtotal Puna (Pacific)</td>
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtLbs(dcData.maritimoDetalle.filter(z => z.zona === 'Puna').reduce((s, z) => s + z.lbs, 0))}</td>
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc' }} />
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(dcData.maritimo_pacific)}</td>
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc' }} />
                             </tr>
                           )}
+                          {/* Total marítimo */}
                           <tr style={{ background: '#022847' }}>
-                            <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', fontWeight: '700', color: '#fff' }}>TOTAL MARÍTIMO</td>
+                            <td colSpan={2} style={{ padding: '7px 10px', border: '1px solid #b0b8c4', fontWeight: '700', color: '#fff' }}>TOTAL MARÍTIMO</td>
                             <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', color: '#fff', fontWeight: '600' }}>{fmtLbs(dcData.lbs_recibidas)}</td>
                             <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
-                            <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', color: '#fde047', fontSize: '13px' }}>$ {fmt(dcData.maritimo_cm + dcData.maritimo_pacific)}</td>
+                            <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', color: '#fde047', fontSize: '13px', whiteSpace: 'nowrap' }}>$ {fmt(dcData.maritimo_cm + dcData.maritimo_pacific)}</td>
                             <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
                           </tr>
                         </tbody>
@@ -1014,34 +1127,26 @@ ${el.innerHTML}
                     </div>
                   </>
                 )}
-
-                {/* Resumen final */}
-                <div style={{ background: '#022847', borderRadius: '10px', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ color: '#B5D4F4', fontSize: '13px', fontWeight: '700' }}>
-                    RESUMEN — {dcData.cliente?.nombre?.toUpperCase()} · AGUAJE #{aguajeActivo?.numero}
-                  </div>
-                  <div style={{ display: 'flex', gap: '28px' }}>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>Total CostaMarket</div>
-                      <div style={{ fontSize: '18px', fontWeight: '700', color: '#fff', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_cm + dcData.maritimo_cm)}</div>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>Total Avaloil</div>
-                      <div style={{ fontSize: '18px', fontWeight: '700', color: '#fff', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_av)}</div>
-                    </div>
-                    {dcData.maritimo_pacific > 0 && (
-                      <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>Total Pacific</div>
-                        <div style={{ fontSize: '18px', fontWeight: '700', color: '#fff', whiteSpace: 'nowrap' }}>$ {fmt(dcData.maritimo_pacific)}</div>
+        
+                {/* Precios unitarios al pie */}
+                <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px', marginTop: '8px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Precios unitarios aplicados</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {precios.filter(p => p.concepto !== 'gastos_admin').map(p => (
+                      <div key={p.concepto} style={{ background: '#f0f4f8', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', border: '0.5px solid #e5e7eb' }}>
+                        <span style={{ color: '#9ca3af' }}>{p.label}: </span>
+                        <span style={{ fontWeight: '600', color: '#022847' }}>$ {parseFloat(p.precio_unitario).toFixed(2)}</span>
                       </div>
-                    )}
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>TOTAL GENERAL</div>
-                      <div style={{ fontSize: '20px', fontWeight: '700', color: '#fde047', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_cm + dcData.total_av + dcData.maritimo_pacific)}</div>
-                    </div>
+                    ))}
+                    {precios.filter(p => p.concepto === 'gastos_admin').map(p => (
+                      <div key={p.concepto} style={{ background: '#fefce8', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', border: '0.5px solid #fde047' }}>
+                        <span style={{ color: '#9ca3af' }}>{p.label}: </span>
+                        <span style={{ fontWeight: '600', color: '#713f12' }}>{parseFloat(p.precio_unitario).toFixed(1)}%</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
-
+        
               </div>
             )}
           </div>
