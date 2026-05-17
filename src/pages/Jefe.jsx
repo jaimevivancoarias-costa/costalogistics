@@ -263,7 +263,7 @@ export default function Jefe() {
   </tbody></table>
   <div class="ftr"><div>CostaLogistics · Cierre automático</div><div>${new Date().toLocaleString('es-EC')}</div></div></body></html>`)
     w.document.close()
-    w.onload = () => { setTimeout(() => { w.print(); w.addEventListener('afterprint', () => w.close()) }, 400) }
+    setTimeout(() => { w.print(); w.addEventListener('afterprint', () => w.close()) }, 800)
   }
 
   // ─── COMPUTAR LIQUIDACION ────────────────────────────────────────────────────
