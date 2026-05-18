@@ -23,6 +23,8 @@ export default function Jefe() {
   const [dashLiqs, setDashLiqs] = useState([])
   const [dashTarifas, setDashTarifas] = useState([])
   const [liqClienteId, setLiqClienteId] = useState('')
+  const [aguajeSeleccionado, setAguajeSeleccionado] = useState(null)
+  const [todosAguajesAnio, setTodosAguajesAnio] = useState([])
   const [liqViendo, setLiqViendo] = useState(false)
   const [dcClienteId, setDcClienteId] = useState('')
   const [dcViendo, setDcViendo] = useState(false)
@@ -39,6 +41,8 @@ export default function Jefe() {
   const [cargandoCierre, setCargandoCierre] = useState(false)
   const [notasCierre, setNotasCierre] = useState('')
   const [aguajeViendo, setAguajeViendo] = useState(null) // null = usa el activo
+  const [izajeValores, setIzajeValores] = useState({}) // { clienteId: { valor, reverso } }
+  const [editandoIzaje, setEditandoIzaje] = useState(null) // clienteId
 
   useEffect(() => { cargarDatos() }, [])
 
@@ -52,7 +56,7 @@ export default function Jefe() {
     if (aguaje) {
       await Promise.all([
         cargarTarifas(aguaje.id),
-        cargarNotificaciones(aguaje.id),
+        cargarNotificaciones(),
         cargarDashboard(aguaje.id),
       ])
     }
@@ -62,6 +66,11 @@ export default function Jefe() {
     ])
     setClientes(cl || [])
     setPrecios(prec || [])
+    const { data: ags } = await supabaseCL
+      .from('aguajes').select('*')
+      .eq('anio', new Date().getFullYear())
+      .order('numero', { ascending: false })
+    setTodosAguajesAnio(ags || [])
     setLoading(false)
   }
 
@@ -86,18 +95,36 @@ export default function Jefe() {
     }
   }
 
-  async function cargarNotificaciones(aguajeId) {
+  async function cargarNotificaciones() {
+    // Cargar de TODOS los aguajes del año en curso
+    const { data: aguajesAnio } = await supabaseCL
+      .from('aguajes').select('id, numero').eq('anio', new Date().getFullYear())
+    if (!aguajesAnio?.length) { setNotificaciones([]); return }
+  
     const { data: despachos } = await supabaseCL
-      .from('despachos').select('id, clientes(nombre), fecha').eq('aguaje_id', aguajeId)
+      .from('despachos')
+      .select('id, clientes(nombre), fecha, aguaje_id')
+      .in('aguaje_id', aguajesAnio.map(a => a.id))
     if (!despachos?.length) { setNotificaciones([]); return }
+  
     const { data: liqs } = await supabaseCL
       .from('liquidacion_despacho')
       .select('id, despacho_id, total_pagar, aprobada, transportistas(chofer_nombre, placa)')
-      .in('despacho_id', despachos.map(d => d.id)).eq('aprobada', false)
+      .in('despacho_id', despachos.map(d => d.id))
+      .eq('aprobada', false)
     if (!liqs?.length) { setNotificaciones([]); return }
+  
     const notifs = liqs.map(l => {
       const despacho = despachos.find(d => d.id === l.despacho_id)
-      return { liq_id: l.id, despacho_id: l.despacho_id, transportista: `${l.transportistas?.chofer_nombre} — ${l.transportistas?.placa}`, cliente: despacho?.clientes?.nombre, fecha: despacho?.fecha, total_pagar: l.total_pagar }
+      const aguaje = aguajesAnio.find(a => a.id === despacho?.aguaje_id)
+      return {
+        liq_id: l.id, despacho_id: l.despacho_id,
+        transportista: `${l.transportistas?.chofer_nombre} — ${l.transportistas?.placa}`,
+        cliente: despacho?.clientes?.nombre,
+        fecha: despacho?.fecha,
+        total_pagar: l.total_pagar,
+        aguaje_numero: aguaje?.numero,
+      }
     })
     setNotificaciones(notifs)
   }
@@ -109,7 +136,7 @@ export default function Jefe() {
       const { data: pendientes } = await supabaseCL.from('liquidacion_despacho').select('id').eq('despacho_id', notif.despacho_id).eq('aprobada', false)
       if (!pendientes?.length) await supabaseCL.from('despachos').update({ estado: 'finalizado' }).eq('id', notif.despacho_id)
     }
-    await cargarNotificaciones(aguajeActivo.id)
+    await cargarNotificaciones()
     await cargarDatos()
   }
 
@@ -273,7 +300,8 @@ export default function Jefe() {
     const tarifa = dashTarifas.find(t => t.cliente_id === clienteId)
     const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
     const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
-    const desps = dashDespachos.filter(d => d.cliente_id === clienteId).sort((a, b) => a.fecha.localeCompare(b.fecha))
+    const aguajeId = aguajeSeleccionado?.id || aguajeActivo?.id
+    const desps = dashDespachos.filter(d => d.cliente_id === clienteId && d.aguaje_id === aguajeId).sort((a, b) => a.fecha.localeCompare(b.fecha))
     const filas = desps.map(d => {
       const guiasD = dashGuias.filter(g => g.despacho_id === d.id)
       const dtsD = dashDTs.filter(dt => dt.despacho_id === d.id)
@@ -309,16 +337,19 @@ export default function Jefe() {
       })
       return { fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, tarifa_t, total_t, tarifa_m, total_m, guias }
     })
-    const totales = {
-      lbs_prog: filas.reduce((s, f) => s + f.lbs_prog, 0),
-      lbs_recib: filas.reduce((s, f) => s + f.lbs_recib, 0),
-      dif: filas.reduce((s, f) => s + f.dif, 0),
-      meta: filas.reduce((s, f) => s + f.meta, 0),
-      sal: filas.reduce((s, f) => s + f.sal, 0),
-      total_t: filas.reduce((s, f) => s + f.total_t, 0),
-      total_m: filas.reduce((s, f) => s + f.total_m, 0),
-    }
-    return { cliente, tarifa_t, tarifa_m, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false }
+    const izaje = izajeValores[clienteId] || { valor: 0, reverso: 0 }
+      const totales = {
+        lbs_prog: filas.reduce((s, f) => s + f.lbs_prog, 0),
+        lbs_recib: filas.reduce((s, f) => s + f.lbs_recib, 0),
+        dif: filas.reduce((s, f) => s + f.dif, 0),
+        meta: filas.reduce((s, f) => s + f.meta, 0),
+        sal: filas.reduce((s, f) => s + f.sal, 0),
+        total_t: filas.reduce((s, f) => s + f.total_t, 0),
+        total_m: filas.reduce((s, f) => s + f.total_m, 0),
+        izaje: parseFloat(izaje.valor) || 0,
+        reverso_izaje: parseFloat(izaje.reverso) || 0,
+      }
+      return { cliente, tarifa_t, tarifa_m, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false, izaje }
   }
 
   // ─── COMPUTAR DETALLE DE COSTOS ──────────────────────────────────────────────
@@ -327,7 +358,8 @@ export default function Jefe() {
     const tarifa = dashTarifas.find(t => t.cliente_id === clienteId)
     const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
     const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
-    const desps = dashDespachos.filter(d => d.cliente_id === clienteId)
+    const aguajeId = aguajeSeleccionado?.id || aguajeActivo?.id
+    const desps = dashDespachos.filter(d => d.cliente_id === clienteId && d.aguaje_id === aguajeId).sort((a, b) => a.fecha.localeCompare(b.fecha))
     const despIds = desps.map(d => d.id)
     const lbs_programadas = desps.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
     const dts = dashDTs.filter(dt =>
@@ -467,6 +499,7 @@ ${el.innerHTML}
 
   // Aguaje que se está mostrando en pantalla (puede ser histórico)
   const aguajeMostrado = aguajeViendo || aguajeActivo
+  const aguajeParaReportes = aguajeSeleccionado || aguajeMostrado
   const esSoloLectura = aguajeViendo && aguajeViendo.estado === 'cerrado'
 
   const fmt = n => (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -645,11 +678,30 @@ ${el.innerHTML}
         {vista === 'liquidacion' && (
           <div>
             <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '16px 20px', marginBottom: '16px', display: 'flex', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+              <div style={{ minWidth: '160px' }}>
+            <label style={lbl}>Aguaje</label>
+            <select style={inp} value={aguajeSeleccionado?.id || ''} 
+              onChange={e => {
+                const ag = todosAguajesAnio.find(a => a.id === e.target.value)
+                setAguajeSeleccionado(ag || null)
+                setLiqClienteId('')
+                setLiqViendo(false)
+                if (ag) cargarDashboard(ag.id)
+              }}>
+              {todosAguajesAnio.map(a => (
+                <option key={a.id} value={a.id}>
+                  Aguaje #{a.numero} {a.estado === 'cerrado' ? '✓' : '●'}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '16px 20px', marginBottom: '16px', display: 'flex', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: '200px' }}>
                 <label style={lbl}>Seleccionar cliente</label>
                 <select style={inp} value={liqClienteId} onChange={e => { setLiqClienteId(e.target.value); setLiqViendo(false) }}>
                   <option value="">Seleccionar cliente...</option>
-                  {clientes.filter(c => dashDespachos.some(d => d.cliente_id === c.id)).map(c => (
+                  {clientes.filter(c => dashDespachos.some(d => d.cliente_id === c.id && d.aguaje_id === (aguajeSeleccionado?.id || aguajeActivo?.id))).map(c => (
                     <option key={c.id} value={c.id}>{c.nombre}</option>
                   ))}
                 </select>
@@ -681,7 +733,7 @@ ${el.innerHTML}
                 </div>
                 <div className="liq-title-row" style={{ display: 'flex', gap: '40px', marginBottom: '20px' }}>
                   <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', textTransform: 'uppercase' }}>Servicio de Logística</div>
-                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', textTransform: 'uppercase' }}>Aguaje # {aguajeMostrado?.numero}</div>
+                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', textTransform: 'uppercase' }}>Aguaje # {aguajeParaReportes?.numero}</div>
                 </div>
                 <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
@@ -753,7 +805,58 @@ ${el.innerHTML}
                   </table>
                   {liqData.repone_meta_sal && <div className="nota" style={{ color: '#dc2626', fontWeight: '700', marginTop: '6px', fontSize: '11px' }}>NOTA: CLIENTE REPONE EL META Y LA SAL</div>}
                 </div>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '16px', textTransform: 'uppercase' }}>Servicio de Logística &nbsp;&nbsp; Aguaje # {aguajeMostrado?.numero}</div>
+                {/* Panel Izaje */}
+                <div style={{ background: '#f0f9ff', border: '0.5px solid #bae6fd', borderRadius: '10px', padding: '14px 18px', marginBottom: '20px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Izaje de Bins</div>
+                    {!editandoIzaje && (
+                      <button onClick={() => setEditandoIzaje(liqClienteId)}
+                        style={{ background: 'none', border: '1px solid #bae6fd', color: '#0369a1', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
+                        ✏ Editar
+                      </button>
+                    )}
+                  </div>
+                  {editandoIzaje === liqClienteId ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '10px', alignItems: 'flex-end' }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }}>Izaje bins ($)</label>
+                        <input type="number" step="0.01"
+                          style={{ width: '100%', padding: '7px 9px', border: '1px solid #bae6fd', borderRadius: '7px', fontSize: '13px', background: '#fff' }}
+                          value={izajeValores[liqClienteId]?.valor || ''}
+                          onChange={e => setIzajeValores(v => ({ ...v, [liqClienteId]: { ...v[liqClienteId], valor: e.target.value } }))}
+                          placeholder="ej. 222.00" />
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '11px', color: '#dc2626', marginBottom: '3px', fontWeight: '500' }}>Reverso gasto izaje ($)</label>
+                        <input type="number" step="0.01"
+                          style={{ width: '100%', padding: '7px 9px', border: '1px solid #fca5a5', borderRadius: '7px', fontSize: '13px', background: '#fff' }}
+                          value={izajeValores[liqClienteId]?.reverso || ''}
+                          onChange={e => setIzajeValores(v => ({ ...v, [liqClienteId]: { ...v[liqClienteId], reverso: e.target.value } }))}
+                          placeholder="ej. 222.00" />
+                      </div>
+                      <button onClick={() => setEditandoIzaje(null)}
+                        style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+                        ✓ OK
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: '24px', fontSize: '12px' }}>
+                      <div>
+                        <span style={{ color: '#6b7280' }}>Izaje: </span>
+                        <span style={{ fontWeight: '600', color: '#0369a1' }}>
+                          {liqData.totales.izaje > 0 ? `$ ${fmt(liqData.totales.izaje)}` : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span style={{ color: '#6b7280' }}>Reverso: </span>
+                        <span style={{ fontWeight: '600', color: '#dc2626' }}>
+                          {liqData.totales.reverso_izaje > 0 ? `$ ${fmt(liqData.totales.reverso_izaje)}` : '—'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '16px', textTransform: 'uppercase' }}>Servicio de Logística &nbsp;&nbsp; Aguaje # {aguajeParaReportes?.numero}</div>
                 {liqData.filas.map((f, fi) => (
                   <div key={fi} style={{ marginBottom: '28px' }}>
                     <div className="fecha-header" style={{ fontSize: '12px', fontWeight: '700', color: '#022847', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{f.fecha}</div>
@@ -820,11 +923,13 @@ ${el.innerHTML}
                     )}
                     <div className="tg-item" style={{ textAlign: 'right' }}>
                       <div className="sub" style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>TOTAL GENERAL</div>
-                      <div className="val-yellow" style={{ fontSize: '20px', fontWeight: '700', color: '#fde047', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.total_t + liqData.totales.total_m)}</div>
+                      <div className="val-yellow" style={{ fontSize: '20px', fontWeight: '700', color: '#fde047', whiteSpace: 'nowrap' }}>
+                      $ {fmt(liqData.totales.total_t + liqData.totales.total_m + liqData.totales.izaje - liqData.totales.reverso_izaje)}
                     </div>
                   </div>
                 </div>
               </div>
+            </div>
             )}
           </div>
         )}
@@ -837,7 +942,7 @@ ${el.innerHTML}
                 <label style={lbl}>Seleccionar cliente</label>
                 <select style={inp} value={dcClienteId} onChange={e => { setDcClienteId(e.target.value); setDcViendo(false) }}>
                   <option value="">Seleccionar cliente...</option>
-                  {clientes.filter(c => dashDespachos.some(d => d.cliente_id === c.id)).map(c => (
+                  {clientes.filter(c => dashDespachos.some(d => d.cliente_id === c.id && d.aguaje_id === (aguajeSeleccionado?.id || aguajeActivo?.id))).map(c => (
                     <option key={c.id} value={c.id}>{c.nombre}</option>
                   ))}
                 </select>
