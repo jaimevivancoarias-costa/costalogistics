@@ -679,24 +679,22 @@ ${el.innerHTML}
           <div>
             <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '16px 20px', marginBottom: '16px', display: 'flex', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
               <div style={{ minWidth: '160px' }}>
-            <label style={lbl}>Aguaje</label>
-            <select style={inp} value={aguajeSeleccionado?.id || ''} 
-              onChange={e => {
-                const ag = todosAguajesAnio.find(a => a.id === e.target.value)
-                setAguajeSeleccionado(ag || null)
-                setLiqClienteId('')
-                setLiqViendo(false)
-                if (ag) cargarDashboard(ag.id)
-              }}>
-              {todosAguajesAnio.map(a => (
-                <option key={a.id} value={a.id}>
-                  Aguaje #{a.numero} {a.estado === 'cerrado' ? '✓' : '●'}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '16px 20px', marginBottom: '16px', display: 'flex', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+                <label style={lbl}>Aguaje</label>
+                <select style={inp} value={aguajeSeleccionado?.id || ''}
+                  onChange={e => {
+                    const ag = todosAguajesAnio.find(a => a.id === e.target.value)
+                    setAguajeSeleccionado(ag || null)
+                    setLiqClienteId('')
+                    setLiqViendo(false)
+                    if (ag) cargarDashboard(ag.id)
+                  }}>
+                  {todosAguajesAnio.map(a => (
+                    <option key={a.id} value={a.id}>
+                      Aguaje #{a.numero} {a.estado === 'cerrado' ? '✓' : '●'}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div style={{ flex: 1, minWidth: '200px' }}>
                 <label style={lbl}>Seleccionar cliente</label>
                 <select style={inp} value={liqClienteId} onChange={e => { setLiqClienteId(e.target.value); setLiqViendo(false) }}>
@@ -930,9 +928,10 @@ ${el.innerHTML}
                 </div>
               </div>
             </div>
-            )}
           </div>
         )}
+      </div>
+    )}
 
         {/* ── DETALLE DE COSTOS ─────────────────────────────────────────────────── */}
         {vista === 'detalle_costos' && (
