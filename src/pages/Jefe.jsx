@@ -416,11 +416,11 @@ export default function Jefe() {
     const ingreso_bruto = lbs_recibidas * tarifa_t
     const gastos_admin = ingreso_bruto * pctAdmin
     const utilidad_operativa = ingreso_bruto - total_materiales - total_transporte
-    const utilidad = utilidad_operativa + izaje_total - reverso_izaje_val - gastos_admin
     const izaje_tarifa = 6.00
     const izaje_cant = parseFloat(izajeCantidad[clienteId] || 0)
     const izaje_total = izaje_tarifa * izaje_cant
     const reverso_izaje_val = parseFloat(reversoIzaje[clienteId] || 0)
+    const utilidad = utilidad_operativa + izaje_total - reverso_izaje_val - gastos_admin
     const detalle = [
       { concepto: 'UTILIDAD LOGÍSTICA', cantidad: utilidad, pct_cm: 50, monto_cm: utilidad * 0.5, pct_av: 50, monto_av: utilidad * 0.5, nota: 'TRANSPORTE' },
       { concepto: 'VENTA DE HIELO', cantidad: cant.sacos_hielo, pct_cm: 100, monto_cm: costos.sacos_hielo, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
