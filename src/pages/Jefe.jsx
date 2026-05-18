@@ -44,9 +44,6 @@ export default function Jefe() {
   const [izajeCantidad, setIzajeCantidad] = useState({})  // { clienteId: cantidad }
   const [reversoIzaje, setReversoIzaje] = useState({})     // { clienteId: monto }
   const [editandoIzaje, setEditandoIzaje] = useState(null)
-  const [izajeTarifa, setIzajeTarifa] = useState({})   // { clienteId: tarifa }
-  const [izajeCantidad, setIzajeCantidad] = useState({}) // { clienteId: cantidad }
-  const [reversoIzaje, setReversoIzaje] = useState({})   // { clienteId: monto }
 
   useEffect(() => { cargarDatos() }, [])
 
@@ -341,19 +338,18 @@ export default function Jefe() {
       })
       return { fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, tarifa_t, total_t, tarifa_m, total_m, guias }
     })
-    const izaje = izajeValores[clienteId] || { valor: 0, reverso: 0 }
       const totales = {
-        lbs_prog: filas.reduce((s, f) => s + f.lbs_prog, 0),
-        lbs_recib: filas.reduce((s, f) => s + f.lbs_recib, 0),
-        dif: filas.reduce((s, f) => s + f.dif, 0),
-        meta: filas.reduce((s, f) => s + f.meta, 0),
-        sal: filas.reduce((s, f) => s + f.sal, 0),
-        total_t: filas.reduce((s, f) => s + f.total_t, 0),
-        total_m: filas.reduce((s, f) => s + f.total_m, 0),
-        izaje: parseFloat(izaje.valor) || 0,
-        reverso_izaje: parseFloat(izaje.reverso) || 0,
-      }
-      return { cliente, tarifa_t, tarifa_m, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false, izaje }
+      lbs_prog: filas.reduce((s, f) => s + f.lbs_prog, 0),
+      lbs_recib: filas.reduce((s, f) => s + f.lbs_recib, 0),
+      dif: filas.reduce((s, f) => s + f.dif, 0),
+      meta: filas.reduce((s, f) => s + f.meta, 0),
+      sal: filas.reduce((s, f) => s + f.sal, 0),
+      total_t: filas.reduce((s, f) => s + f.total_t, 0),
+      total_m: filas.reduce((s, f) => s + f.total_m, 0),
+      izaje: 0,
+      reverso_izaje: 0,
+    }
+    return { cliente, tarifa_t, tarifa_m, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false }
   }
 
   // ─── COMPUTAR DETALLE DE COSTOS ──────────────────────────────────────────────
@@ -1138,58 +1134,6 @@ ${el.innerHTML}
                     </tbody>
                   </table>
                 </div>
-                {/* Panel Izaje */}
-                <div style={{ background: '#f0f9ff', border: '0.5px solid #bae6fd', borderRadius: '10px', padding: '14px 18px', marginBottom: '20px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Izaje de Bins</div>
-                    {!editandoIzaje && (
-                      <button onClick={() => setEditandoIzaje(dcClienteId)}
-                        style={{ background: 'none', border: '1px solid #bae6fd', color: '#0369a1', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
-                        ✏ Editar
-                      </button>
-                    )}
-                  </div>
-                  {editandoIzaje === dcClienteId ? (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '10px', alignItems: 'flex-end' }}>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }}>Izaje bins ($)</label>
-                        <input type="number" step="0.01"
-                          style={{ width: '100%', padding: '7px 9px', border: '1px solid #bae6fd', borderRadius: '7px', fontSize: '13px', background: '#fff' }}
-                          value={izajeValores[dcClienteId]?.valor || ''}
-                          onChange={e => setIzajeValores(v => ({ ...v, [dcClienteId]: { ...v[dcClienteId], valor: e.target.value } }))}
-                          placeholder="ej. 222.00" />
-                      </div>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '11px', color: '#dc2626', marginBottom: '3px', fontWeight: '500' }}>Reverso gasto izaje ($)</label>
-                        <input type="number" step="0.01"
-                          style={{ width: '100%', padding: '7px 9px', border: '1px solid #fca5a5', borderRadius: '7px', fontSize: '13px', background: '#fff' }}
-                          value={izajeValores[dcClienteId]?.reverso || ''}
-                          onChange={e => setIzajeValores(v => ({ ...v, [dcClienteId]: { ...v[dcClienteId], reverso: e.target.value } }))}
-                          placeholder="ej. 222.00" />
-                      </div>
-                      <button onClick={() => setEditandoIzaje(null)}
-                        style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                        ✓ OK
-                      </button>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', gap: '24px', fontSize: '12px' }}>
-                      <div>
-                        <span style={{ color: '#6b7280' }}>Izaje: </span>
-                        <span style={{ fontWeight: '600', color: '#0369a1' }}>
-                          {(izajeValores[dcClienteId]?.valor || 0) > 0 ? `$ ${fmt(parseFloat(izajeValores[dcClienteId]?.valor))}` : '—'}
-                        </span>
-                      </div>
-                      <div>
-                        <span style={{ color: '#6b7280' }}>Reverso: </span>
-                        <span style={{ fontWeight: '600', color: '#dc2626' }}>
-                          {(izajeValores[dcClienteId]?.reverso || 0) > 0 ? `$ ${fmt(parseFloat(izajeValores[dcClienteId]?.reverso))}` : '—'}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-                <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Detalle a Facturar</div>
                 <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
                     <thead>
