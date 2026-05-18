@@ -41,8 +41,12 @@ export default function Jefe() {
   const [cargandoCierre, setCargandoCierre] = useState(false)
   const [notasCierre, setNotasCierre] = useState('')
   const [aguajeViendo, setAguajeViendo] = useState(null) // null = usa el activo
-  const [izajeValores, setIzajeValores] = useState({}) // { clienteId: { valor, reverso } }
-  const [editandoIzaje, setEditandoIzaje] = useState(null) // clienteId
+  const [izajeCantidad, setIzajeCantidad] = useState({})  // { clienteId: cantidad }
+  const [reversoIzaje, setReversoIzaje] = useState({})     // { clienteId: monto }
+  const [editandoIzaje, setEditandoIzaje] = useState(null)
+  const [izajeTarifa, setIzajeTarifa] = useState({})   // { clienteId: tarifa }
+  const [izajeCantidad, setIzajeCantidad] = useState({}) // { clienteId: cantidad }
+  const [reversoIzaje, setReversoIzaje] = useState({})   // { clienteId: monto }
 
   useEffect(() => { cargarDatos() }, [])
 
@@ -417,6 +421,10 @@ export default function Jefe() {
     const gastos_admin = ingreso_bruto * pctAdmin
     const utilidad_operativa = ingreso_bruto - total_materiales - total_transporte
     const utilidad = utilidad_operativa - gastos_admin
+    const izaje_tarifa = 6.00
+    const izaje_cant = parseFloat(izajeCantidad[clienteId] || 0)
+    const izaje_total = izaje_tarifa * izaje_cant
+    const reverso_izaje_val = parseFloat(reversoIzaje[clienteId] || 0)
     const detalle = [
       { concepto: 'UTILIDAD LOGÍSTICA', cantidad: utilidad, pct_cm: 50, monto_cm: utilidad * 0.5, pct_av: 50, monto_av: utilidad * 0.5, nota: 'TRANSPORTE' },
       { concepto: 'VENTA DE HIELO', cantidad: cant.sacos_hielo, pct_cm: 100, monto_cm: costos.sacos_hielo, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
@@ -425,6 +433,7 @@ export default function Jefe() {
       { concepto: 'ALQUILER DE KAVETAS CALADAS', cantidad: cant.kavetas_caladas, pct_cm: 100, monto_cm: costos.kavetas_caladas, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
       { concepto: 'ALQUILER DE KAVETAS CÓNICAS', cantidad: cant.kavetas_conicas, pct_cm: 100, monto_cm: costos.kavetas_conicas, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
       { concepto: 'SELLOS DE SEGURIDAD', cantidad: cant_sellos, pct_cm: 100, monto_cm: sellos_total, pct_av: 0, monto_av: 0, nota: 'TRANSPORTE' },
+      { concepto: 'IZAJE BINS', cantidad: izaje_cant, pct_cm: 100, monto_cm: izaje_total, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
       { concepto: 'METABISULFITO', cantidad: 0, pct_cm: 100, monto_cm: 0, pct_av: 0, monto_av: 0, nota: 'INCLUYE IVA' },
       { concepto: 'SERVICIO DE TRANSPORTE', cantidad: '', pct_cm: 0, monto_cm: 0, pct_av: 100, monto_av: total_transporte, nota: 'NO INCLUYE IVA' },
     ]
@@ -1011,7 +1020,6 @@ ${el.innerHTML}
                         { label: 'Sellos de Plástico', tarifa: dcData.precios.sellos_plastico, cant: dcData.cant.sellos_plastico, total: dcData.costos.sellos_plastico },
                         { label: 'Sellos de Botella', tarifa: dcData.precios.sellos_botella, cant: dcData.cant.sellos_botella, total: dcData.costos.sellos_botella },
                         { label: 'Sellos de Faja', tarifa: dcData.precios.fajas, cant: dcData.cant.fajas, total: dcData.costos.fajas },
-                        { label: 'Metabisulfito', tarifa: dcData.precios.metabisulfito, cant: dcData.cant.metabisulfito, total: dcData.costos.metabisulfito },
                       ].map((row, i) => (
                         <tr key={i} style={{ background: i % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
                           <td style={{ padding: '5px 10px', border: '1px solid #dde1e6' }}>{row.label}</td>
@@ -1023,6 +1031,32 @@ ${el.innerHTML}
                           </td>
                         </tr>
                       ))}
+                      {/* Fila editable Izaje Bins */}
+                      <tr style={{ background: '#f0f9ff' }}>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', fontWeight: '500' }}>Izaje Bins</td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626', fontWeight: '500' }}>$ 6.00</td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>
+                          <input type="number" min="0"
+                            style={{ width: '70px', padding: '2px 4px', border: '1px solid #bae6fd', borderRadius: '4px', fontSize: '12px', textAlign: 'right' }}
+                            value={izajeCantidad[dcClienteId] || ''}
+                            onChange={e => setIzajeCantidad(v => ({ ...v, [dcClienteId]: e.target.value }))}
+                            placeholder="0" />
+                        </td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                          $ {fmt(6.00 * parseFloat(izajeCantidad[dcClienteId] || 0))}
+                        </td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>
+                          {dcData.ingreso_bruto > 0 ? ((6.00 * parseFloat(izajeCantidad[dcClienteId] || 0) / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                        </td>
+                      </tr>
+                      {/* Metabisulfito */}
+                      <tr style={{ background: '#fff' }}>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6' }}>Metabisulfito</td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626', fontWeight: '500' }}>$ {dcData.precios.metabisulfito?.toFixed(2)}</td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}></td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ 0.00</td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}></td>
+                      </tr>
                       <tr style={{ background: '#e8edf2', fontWeight: '700' }}>
                         <td colSpan={3} style={{ padding: '6px 10px', border: '1px solid #ccc', fontWeight: '700' }}>TOTAL COSTOS MATERIALES</td>
                         <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_materiales)}</td>
@@ -1072,6 +1106,21 @@ ${el.innerHTML}
                       </tr>
                       <tr style={{ background: '#fff' }}>
                         <td colSpan={3} style={{ padding: '5px 10px', border: '1px solid #dde1e6', color: '#6b7280' }}>
+                          Reverso gasto de Izaje
+                        </td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <input type="number" min="0"
+                            style={{ width: '90px', padding: '2px 4px', border: '1px solid #fca5a5', borderRadius: '4px', fontSize: '12px', textAlign: 'right' }}
+                            value={reversoIzaje[dcClienteId] || ''}
+                            onChange={e => setReversoIzaje(v => ({ ...v, [dcClienteId]: e.target.value }))}
+                            placeholder="0.00" />
+                        </td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>
+                          {dcData.ingreso_bruto > 0 ? ((parseFloat(reversoIzaje[dcClienteId] || 0) / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                        </td>
+                      </tr>
+                      <tr style={{ background: '#fff' }}>
+                        <td colSpan={3} style={{ padding: '5px 10px', border: '1px solid #dde1e6', color: '#6b7280' }}>
                           Gastos Administrativos ({dcData.gastos_admin_pct}%)
                         </td>
                         <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280', whiteSpace: 'nowrap' }}>$ {fmt(dcData.gastos_admin)}</td>
@@ -1079,9 +1128,11 @@ ${el.innerHTML}
                       </tr>
                       <tr style={{ background: '#022847' }}>
                         <td colSpan={3} style={{ padding: '8px 10px', border: '1px solid #b0b8c4', fontWeight: '700', fontSize: '13px', color: '#fff' }}>UTILIDAD</td>
-                        <td style={{ padding: '8px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', fontSize: '14px', color: '#fde047', whiteSpace: 'nowrap' }}>$ {fmt(dcData.utilidad)}</td>
+                        <td style={{ padding: '8px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', fontSize: '14px', color: '#fde047', whiteSpace: 'nowrap' }}>
+                          $ {fmt(dcData.utilidad + 6.00 * parseFloat(izajeCantidad[dcClienteId] || 0) - parseFloat(reversoIzaje[dcClienteId] || 0))}
+                        </td>
                         <td style={{ padding: '8px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', color: '#fde047' }}>
-                          {dcData.ingreso_bruto > 0 ? ((dcData.utilidad / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                          {dcData.ingreso_bruto > 0 ? (((dcData.utilidad + 6.00 * parseFloat(izajeCantidad[dcClienteId] || 0) - parseFloat(reversoIzaje[dcClienteId] || 0)) / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
                         </td>
                       </tr>
                     </tbody>
