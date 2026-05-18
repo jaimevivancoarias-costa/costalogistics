@@ -416,7 +416,7 @@ export default function Jefe() {
     const ingreso_bruto = lbs_recibidas * tarifa_t
     const gastos_admin = ingreso_bruto * pctAdmin
     const utilidad_operativa = ingreso_bruto - total_materiales - total_transporte
-    const utilidad = utilidad_operativa - gastos_admin
+    const utilidad = utilidad_operativa + izaje_total - reverso_izaje_val - gastos_admin
     const izaje_tarifa = 6.00
     const izaje_cant = parseFloat(izajeCantidad[clienteId] || 0)
     const izaje_total = izaje_tarifa * izaje_cant
@@ -1125,10 +1125,10 @@ ${el.innerHTML}
                       <tr style={{ background: '#022847' }}>
                         <td colSpan={3} style={{ padding: '8px 10px', border: '1px solid #b0b8c4', fontWeight: '700', fontSize: '13px', color: '#fff' }}>UTILIDAD</td>
                         <td style={{ padding: '8px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', fontSize: '14px', color: '#fde047', whiteSpace: 'nowrap' }}>
-                          $ {fmt(dcData.utilidad + 6.00 * parseFloat(izajeCantidad[dcClienteId] || 0) - parseFloat(reversoIzaje[dcClienteId] || 0))}
+                          $ {fmt(dcData.utilidad)}
                         </td>
                         <td style={{ padding: '8px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', color: '#fde047' }}>
-                          {dcData.ingreso_bruto > 0 ? (((dcData.utilidad + 6.00 * parseFloat(izajeCantidad[dcClienteId] || 0) - parseFloat(reversoIzaje[dcClienteId] || 0)) / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                          {dcData.ingreso_bruto > 0 ? ((dcData.utilidad / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
                         </td>
                       </tr>
                     </tbody>
