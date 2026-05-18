@@ -922,16 +922,15 @@ ${el.innerHTML}
                     <div className="tg-item" style={{ textAlign: 'right' }}>
                       <div className="sub" style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>TOTAL GENERAL</div>
                       <div className="val-yellow" style={{ fontSize: '20px', fontWeight: '700', color: '#fde047', whiteSpace: 'nowrap' }}>
-                      $ {fmt(liqData.totales.total_t + liqData.totales.total_m + liqData.totales.izaje - liqData.totales.reverso_izaje)}
+                        $ {fmt(liqData.totales.total_t + liqData.totales.total_m + liqData.totales.izaje - liqData.totales.reverso_izaje)}
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         )}
-      </div>
-    )}
 
         {/* ── DETALLE DE COSTOS ─────────────────────────────────────────────────── */}
         {vista === 'detalle_costos' && (
