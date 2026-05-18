@@ -93,6 +93,14 @@ export default function Jefe() {
       setDashDTs(dts || [])
       setDashLiqs(liqs || [])
       setDashTarifas(tars || [])
+      const izajeCants = {}
+      const reversos = {}
+      ;(tars || []).forEach(t => {
+        if (t.izaje_cantidad) izajeCants[t.cliente_id] = String(t.izaje_cantidad)
+        if (t.reverso_izaje) reversos[t.cliente_id] = String(t.reverso_izaje)
+      })
+      setIzajeCantidad(izajeCants)
+      setReversoIzaje(reversos)
     }
   }
 
@@ -1036,7 +1044,14 @@ ${el.innerHTML}
                           <input type="number" min="0"
                             style={{ width: '70px', padding: '2px 4px', border: '1px solid #bae6fd', borderRadius: '4px', fontSize: '12px', textAlign: 'right' }}
                             value={izajeCantidad[dcClienteId] || ''}
-                            onChange={e => setIzajeCantidad(v => ({ ...v, [dcClienteId]: e.target.value }))}
+                            onChange={async e => {
+                              const val = e.target.value
+                              setIzajeCantidad(v => ({ ...v, [dcClienteId]: val }))
+                              await supabaseCL.from('tarifas_cliente_aguaje')
+                                .update({ izaje_cantidad: parseInt(val) || 0 })
+                                .eq('aguaje_id', aguajeSeleccionado?.id || aguajeActivo?.id)
+                                .eq('cliente_id', dcClienteId)
+                            }}
                             placeholder="0" />
                         </td>
                         <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>
@@ -1109,7 +1124,14 @@ ${el.innerHTML}
                           <input type="number" min="0"
                             style={{ width: '90px', padding: '2px 4px', border: '1px solid #fca5a5', borderRadius: '4px', fontSize: '12px', textAlign: 'right' }}
                             value={reversoIzaje[dcClienteId] || ''}
-                            onChange={e => setReversoIzaje(v => ({ ...v, [dcClienteId]: e.target.value }))}
+                            onChange={async e => {
+                              const val = e.target.value
+                              setReversoIzaje(v => ({ ...v, [dcClienteId]: val }))
+                              await supabaseCL.from('tarifas_cliente_aguaje')
+                                .update({ reverso_izaje: parseFloat(val) || 0 })
+                                .eq('aguaje_id', aguajeSeleccionado?.id || aguajeActivo?.id)
+                                .eq('cliente_id', dcClienteId)
+                            }}
                             placeholder="0.00" />
                         </td>
                         <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>
