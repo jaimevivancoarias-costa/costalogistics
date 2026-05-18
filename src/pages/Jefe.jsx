@@ -397,6 +397,11 @@ export default function Jefe() {
     const sellos_total = costos.sellos_cable + costos.sellos_plastico + costos.sellos_botella + costos.fajas
     const cant_sellos = cant.sellos_cable + cant.sellos_plastico + cant.sellos_botella + cant.fajas
     const total_materiales = Object.values(costos).reduce((s, v) => s + v, 0)
+    const izaje_tarifa = 6.00
+    const izaje_cant = parseFloat(izajeCantidad[clienteId] || 0)
+    const izaje_total = izaje_tarifa * izaje_cant
+    const reverso_izaje_val = parseFloat(reversoIzaje[clienteId] || 0)
+    const total_materiales_con_izaje = total_materiales + izaje_total
     const liqsCliente = dashLiqs.filter(l => despIds.includes(l.despacho_id))
     const total_transporte = liqsCliente.reduce((s, l) => s + (l.total_pagar || 0), 0)
     const guiasConTotal = (() => {
@@ -415,12 +420,8 @@ export default function Jefe() {
     })()
     const ingreso_bruto = lbs_recibidas * tarifa_t
     const gastos_admin = ingreso_bruto * pctAdmin
-    const utilidad_operativa = ingreso_bruto - total_materiales - total_transporte
-    const izaje_tarifa = 6.00
-    const izaje_cant = parseFloat(izajeCantidad[clienteId] || 0)
-    const izaje_total = izaje_tarifa * izaje_cant
-    const reverso_izaje_val = parseFloat(reversoIzaje[clienteId] || 0)
-    const utilidad = utilidad_operativa + izaje_total - reverso_izaje_val - gastos_admin
+    const utilidad_operativa = ingreso_bruto - total_materiales_con_izaje - total_transporte
+    const utilidad = utilidad_operativa - reverso_izaje_val - gastos_admin
     const detalle = [
       { concepto: 'UTILIDAD LOGÍSTICA', cantidad: utilidad, pct_cm: 50, monto_cm: utilidad * 0.5, pct_av: 50, monto_av: utilidad * 0.5, nota: 'TRANSPORTE' },
       { concepto: 'VENTA DE HIELO', cantidad: cant.sacos_hielo, pct_cm: 100, monto_cm: costos.sacos_hielo, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
@@ -451,7 +452,7 @@ export default function Jefe() {
     return {
       cliente, tarifa_t, tarifa_m,
       lbs_programadas, lbs_recibidas, bins_total,
-      ingreso_bruto, total_materiales, total_transporte,
+      ingreso_bruto, total_materiales, total_materiales_con_izaje, total_transporte,
       gastos_admin, gastos_admin_pct: preciosMap.gastos_admin,
       utilidad_operativa, utilidad,
       cant, costos, precios: preciosMap,
@@ -1055,9 +1056,9 @@ ${el.innerHTML}
                       </tr>
                       <tr style={{ background: '#e8edf2', fontWeight: '700' }}>
                         <td colSpan={3} style={{ padding: '6px 10px', border: '1px solid #ccc', fontWeight: '700' }}>TOTAL COSTOS MATERIALES</td>
-                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_materiales)}</td>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_materiales_con_izaje)}</td>
                         <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', color: '#6b7280' }}>
-                          {dcData.ingreso_bruto > 0 ? ((dcData.total_materiales / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
+                          {dcData.ingreso_bruto > 0 ? ((dcData.total_materiales_con_izaje / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
                         </td>
                       </tr>
                     </tbody>
