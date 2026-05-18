@@ -803,57 +803,6 @@ ${el.innerHTML}
                   </table>
                   {liqData.repone_meta_sal && <div className="nota" style={{ color: '#dc2626', fontWeight: '700', marginTop: '6px', fontSize: '11px' }}>NOTA: CLIENTE REPONE EL META Y LA SAL</div>}
                 </div>
-                {/* Panel Izaje */}
-                <div style={{ background: '#f0f9ff', border: '0.5px solid #bae6fd', borderRadius: '10px', padding: '14px 18px', marginBottom: '20px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Izaje de Bins</div>
-                    {!editandoIzaje && (
-                      <button onClick={() => setEditandoIzaje(liqClienteId)}
-                        style={{ background: 'none', border: '1px solid #bae6fd', color: '#0369a1', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
-                        ✏ Editar
-                      </button>
-                    )}
-                  </div>
-                  {editandoIzaje === liqClienteId ? (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '10px', alignItems: 'flex-end' }}>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }}>Izaje bins ($)</label>
-                        <input type="number" step="0.01"
-                          style={{ width: '100%', padding: '7px 9px', border: '1px solid #bae6fd', borderRadius: '7px', fontSize: '13px', background: '#fff' }}
-                          value={izajeValores[liqClienteId]?.valor || ''}
-                          onChange={e => setIzajeValores(v => ({ ...v, [liqClienteId]: { ...v[liqClienteId], valor: e.target.value } }))}
-                          placeholder="ej. 222.00" />
-                      </div>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '11px', color: '#dc2626', marginBottom: '3px', fontWeight: '500' }}>Reverso gasto izaje ($)</label>
-                        <input type="number" step="0.01"
-                          style={{ width: '100%', padding: '7px 9px', border: '1px solid #fca5a5', borderRadius: '7px', fontSize: '13px', background: '#fff' }}
-                          value={izajeValores[liqClienteId]?.reverso || ''}
-                          onChange={e => setIzajeValores(v => ({ ...v, [liqClienteId]: { ...v[liqClienteId], reverso: e.target.value } }))}
-                          placeholder="ej. 222.00" />
-                      </div>
-                      <button onClick={() => setEditandoIzaje(null)}
-                        style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
-                        ✓ OK
-                      </button>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', gap: '24px', fontSize: '12px' }}>
-                      <div>
-                        <span style={{ color: '#6b7280' }}>Izaje: </span>
-                        <span style={{ fontWeight: '600', color: '#0369a1' }}>
-                          {liqData.totales.izaje > 0 ? `$ ${fmt(liqData.totales.izaje)}` : '—'}
-                        </span>
-                      </div>
-                      <div>
-                        <span style={{ color: '#6b7280' }}>Reverso: </span>
-                        <span style={{ fontWeight: '600', color: '#dc2626' }}>
-                          {liqData.totales.reverso_izaje > 0 ? `$ ${fmt(liqData.totales.reverso_izaje)}` : '—'}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
                 <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '16px', textTransform: 'uppercase' }}>Servicio de Logística &nbsp;&nbsp; Aguaje # {aguajeParaReportes?.numero}</div>
                 {liqData.filas.map((f, fi) => (
                   <div key={fi} style={{ marginBottom: '28px' }}>
@@ -934,10 +883,27 @@ ${el.innerHTML}
 
         {/* ── DETALLE DE COSTOS ─────────────────────────────────────────────────── */}
         {vista === 'detalle_costos' && (
-          <div>
-            <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '16px 20px', marginBottom: '16px', display: 'flex', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: '200px' }}>
-                <label style={lbl}>Seleccionar cliente</label>
+        <div>
+          <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '16px 20px', marginBottom: '16px', display: 'flex', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ minWidth: '160px' }}>
+              <label style={lbl}>Aguaje</label>
+              <select style={inp} value={aguajeSeleccionado?.id || ''}
+                onChange={e => {
+                  const ag = todosAguajesAnio.find(a => a.id === e.target.value)
+                  setAguajeSeleccionado(ag || null)
+                  setDcClienteId('')
+                  setDcViendo(false)
+                  if (ag) cargarDashboard(ag.id)
+                }}>
+                {todosAguajesAnio.map(a => (
+                  <option key={a.id} value={a.id}>
+                    Aguaje #{a.numero} {a.estado === 'cerrado' ? '✓' : '●'}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div style={{ flex: 1, minWidth: '200px' }}>
+              <label style={lbl}>Seleccionar cliente</label>
                 <select style={inp} value={dcClienteId} onChange={e => { setDcClienteId(e.target.value); setDcViendo(false) }}>
                   <option value="">Seleccionar cliente...</option>
                   {clientes.filter(c => dashDespachos.some(d => d.cliente_id === c.id && d.aguaje_id === (aguajeSeleccionado?.id || aguajeActivo?.id))).map(c => (
@@ -1120,6 +1086,57 @@ ${el.innerHTML}
                       </tr>
                     </tbody>
                   </table>
+                </div>
+                {/* Panel Izaje */}
+                <div style={{ background: '#f0f9ff', border: '0.5px solid #bae6fd', borderRadius: '10px', padding: '14px 18px', marginBottom: '20px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Izaje de Bins</div>
+                    {!editandoIzaje && (
+                      <button onClick={() => setEditandoIzaje(dcClienteId)}
+                        style={{ background: 'none', border: '1px solid #bae6fd', color: '#0369a1', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
+                        ✏ Editar
+                      </button>
+                    )}
+                  </div>
+                  {editandoIzaje === dcClienteId ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '10px', alignItems: 'flex-end' }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }}>Izaje bins ($)</label>
+                        <input type="number" step="0.01"
+                          style={{ width: '100%', padding: '7px 9px', border: '1px solid #bae6fd', borderRadius: '7px', fontSize: '13px', background: '#fff' }}
+                          value={izajeValores[dcClienteId]?.valor || ''}
+                          onChange={e => setIzajeValores(v => ({ ...v, [dcClienteId]: { ...v[dcClienteId], valor: e.target.value } }))}
+                          placeholder="ej. 222.00" />
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '11px', color: '#dc2626', marginBottom: '3px', fontWeight: '500' }}>Reverso gasto izaje ($)</label>
+                        <input type="number" step="0.01"
+                          style={{ width: '100%', padding: '7px 9px', border: '1px solid #fca5a5', borderRadius: '7px', fontSize: '13px', background: '#fff' }}
+                          value={izajeValores[dcClienteId]?.reverso || ''}
+                          onChange={e => setIzajeValores(v => ({ ...v, [dcClienteId]: { ...v[dcClienteId], reverso: e.target.value } }))}
+                          placeholder="ej. 222.00" />
+                      </div>
+                      <button onClick={() => setEditandoIzaje(null)}
+                        style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+                        ✓ OK
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: '24px', fontSize: '12px' }}>
+                      <div>
+                        <span style={{ color: '#6b7280' }}>Izaje: </span>
+                        <span style={{ fontWeight: '600', color: '#0369a1' }}>
+                          {(izajeValores[dcClienteId]?.valor || 0) > 0 ? `$ ${fmt(parseFloat(izajeValores[dcClienteId]?.valor))}` : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span style={{ color: '#6b7280' }}>Reverso: </span>
+                        <span style={{ fontWeight: '600', color: '#dc2626' }}>
+                          {(izajeValores[dcClienteId]?.reverso || 0) > 0 ? `$ ${fmt(parseFloat(izajeValores[dcClienteId]?.reverso))}` : '—'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Detalle a Facturar</div>
                 <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
