@@ -113,7 +113,7 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, onGuard
           <input type="number" inputMode="numeric" style={inp} value={form.lbs_programadas} onChange={e => setForm(f => ({ ...f, lbs_programadas: e.target.value }))} placeholder="0" />
         </div>
       </div>
-      <div style={{ marginBottom: '10px' }}>
+      
         <label style={lbl}>Observacion</label>
         <input type="text" style={inp} value={form.observacion} onChange={e => setForm(f => ({ ...f, observacion: e.target.value }))} placeholder="ej. Esto pesca en la madrugada del lunes" />
       </div>
