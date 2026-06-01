@@ -162,6 +162,7 @@ export default function NuevoDespacho() {
   const [piscinasBote, setPiscinasBote] = useState([])
 
   const [transportistasMaritimos, setTransportistasMaritimos] = useState([])
+  const [piscinasPorFincaCarro, setPiscinasPorFincaCarro] = useState({})
 
   const [fincasAdicionales, setFincasAdicionales] = useState([])
   const [agregandoFinca, setAgregandoFinca] = useState(false)
@@ -313,8 +314,32 @@ export default function NuevoDespacho() {
     if (gabarrasSeleccionadas.length > 0) {
       await supabaseCL.from('despacho_transportistas').insert(gabarrasSeleccionadas.map(g => ({ despacho_id: despacho.id, gabarra_id: g.gabarra_id, finca_id: g.finca_id || null, piscina_id: g.piscina_id || null, lbs_programadas: g.lbs_programadas || 0, observacion: g.observacion || null, tipo: 'maritimo' })))
     }
-    if (transportistasMaritimos.length > 0) {
-      await supabaseCL.from('despacho_transportistas').insert(transportistasMaritimos.map(t => ({ despacho_id: despacho.id, transportista_id: t.id, tipo: 'maritimo_chofer', chofer_nombre_despacho: choferNombresMaritimos[t.id] || null })))
+    for (const g of gabarrasSeleccionadas) {
+      const { data: dtGabarra } = await supabaseCL.from('despacho_transportistas').insert({
+        despacho_id: despacho.id, gabarra_id: g.gabarra_id, tipo: 'maritimo',
+        lbs_programadas: g.lbs_programadas || 0, observacion: g.observacion || null
+      }).select().single()
+      if (dtGabarra && g.carros?.length) {
+        await supabaseCL.from('despacho_transportistas').insert(g.carros.map(c => ({
+          despacho_id: despacho.id,
+          transportista_id: c.transportista_id || null,
+          tipo: 'maritimo_carro',
+          chofer_nombre_despacho: c.chofer_nombre_despacho || null,
+          cliente_id: c.cliente_id || null,
+          finca_id: c.finca_id || null,
+          piscina_id: c.piscina_id || null,
+          bins_total: parseInt(c.bins) || 0,
+          lbs_programadas: parseFloat(c.lbs_programadas) || 0,
+          sacos_hielo: parseInt(c.sacos_hielo) || 0,
+          sellos_cable: parseInt(c.sellos_cable) || 0,
+          sellos_plastico: parseInt(c.sellos_plastico) || 0,
+          sello_botella: parseInt(c.sello_botella) || 0,
+          fajas: parseInt(c.fajas) || 0,
+          kavetas_caladas: parseInt(c.kavetas_caladas) || 0,
+          kavetas_conicas: parseInt(c.kavetas_conicas) || 0,
+          gabarra_parent_id: dtGabarra.id,
+        })))
+      }
     }
     setLoading(false)
     navigate('/')
@@ -508,51 +533,117 @@ export default function NuevoDespacho() {
             )}
           </div>
 
-          {/* Transportistas maritimos */}
+          {/* Gabarras con carros */}
           <div style={{ margin: '0 16px 16px', background: '#f0f4f8', borderRadius: '8px', padding: '12px 14px' }}>
-            <div style={{ fontSize: '11px', fontWeight: '600', color: '#022847', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Transportistas maritimos (choferes)</div>
-            <div style={{ marginBottom: '10px' }}>
-              <SearchSelect
-                options={transportistas.filter(t => !transportistasMaritimos.find(s => s.id === t.id))}
-                value=""
-                onChange={id => { agregarTransportistaMaritimo(id); setMostrandoNuevaPlacaND(false) }}
-                placeholder="Buscar por placa..."
-                renderOption={t => t.placa}
-                renderValue={t => t.placa} />
-              <button onClick={() => setMostrandoNuevaPlacaND(v => !v)}
-                style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
-                {mostrandoNuevaPlacaND ? 'Cancelar' : '+ Nueva placa'}
-              </button>
-              {mostrandoNuevaPlacaND && (
-                <NuevaPlacaInline
-                  onGuardado={nuevo => {
-                    setTransportistas(prev => [...prev, nuevo])
-                    setTransportistasMaritimos(prev => [...prev, nuevo])
-                    setChoferNombresMaritimos(prev => ({ ...prev, [nuevo.id]: nuevo.chofer_nombre }))
-                    setMostrandoNuevaPlacaND(false)
-                  }}
-                  onCancelar={() => setMostrandoNuevaPlacaND(false)} />
-              )}
-            </div>
-            {transportistasMaritimos.length === 0 ? (
-              <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>No hay transportistas agregados</div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {transportistasMaritimos.map(t => (
-                  <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#fff', borderRadius: '6px', padding: '8px 10px', border: '0.5px solid #e5e7eb' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
-                      <div style={{ fontWeight: '600', fontSize: '13px', color: '#022847', fontFamily: 'monospace', minWidth: '100px' }}>{t.placa}</div>
-                      <input
-                        style={{ padding: '4px 8px', border: '1px solid #bae6fd', borderRadius: '6px', fontSize: '12px', flex: 1 }}
-                        value={choferNombresMaritimos[t.id] || ''}
-                        onChange={e => setChoferNombresMaritimos(prev => ({ ...prev, [t.id]: e.target.value }))}
-                        placeholder="Nombre chofer en este despacho..." />
+            <div style={{ fontSize: '11px', fontWeight: '600', color: '#022847', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Planificación marítima</div>
+            {gabarrasSeleccionadas.map((g, gi) => (
+              <div key={gi} style={{ background: '#E6F1FB', border: '0.5px solid #B5D4F4', borderRadius: '8px', padding: '12px', marginBottom: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                  <div>
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: '#042C53' }}>{g.nombre}</span>
+                    {g.lbs_programadas > 0 && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#0C447C' }}>{g.lbs_programadas.toLocaleString()} lbs</span>}
+                  </div>
+                  <button onClick={() => quitarBote(gi)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                </div>
+                {(g.carros || []).map((carro, ci) => (
+                  <div key={ci} style={{ background: '#fff', border: '0.5px solid #B5D4F4', borderRadius: '6px', padding: '10px', marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '11px', fontWeight: '600', color: '#0C447C', textTransform: 'uppercase' }}>Carro {ci + 1}</span>
+                      <button onClick={() => {
+                        setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.filter((_, idx) => idx !== ci) }))
+                      }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
                     </div>
-                    <button onClick={() => quitarTransportistaMaritimo(t.id)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer', marginLeft: '8px' }}>✕</button>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+                      <div>
+                        <label style={lbl}>Placa</label>
+                        <SearchSelect
+                          options={transportistas}
+                          value={carro.transportista_id || ''}
+                          onChange={v => {
+                            const t = transportistas.find(x => x.id === v)
+                            setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, transportista_id: v, chofer_nombre_despacho: t?.chofer_nombre || '' }) }))
+                          }}
+                          placeholder="Buscar placa..."
+                          renderOption={t => t.placa}
+                          renderValue={t => t.placa} />
+                      </div>
+                      <div>
+                        <label style={lbl}>Nombre chofer</label>
+                        <input style={inp} value={carro.chofer_nombre_despacho || ''}
+                          onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, chofer_nombre_despacho: e.target.value }) }))}
+                          placeholder="Nombre en este despacho..." />
+                      </div>
+                      <div>
+                        <label style={lbl}>Cliente</label>
+                        <SearchSelect
+                          options={clientes}
+                          value={carro.cliente_id || ''}
+                          onChange={v => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, cliente_id: v }) }))}
+                          placeholder="Buscar cliente..."
+                          renderOption={c => c.nombre}
+                          renderValue={c => c.nombre} />
+                      </div>
+                      <div>
+                        <label style={lbl}>Finca</label>
+                        <SearchSelect
+                          options={fincas}
+                          value={carro.finca_id || ''}
+                          onChange={v => {
+                            setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, finca_id: v, piscina_id: '' }) }))
+                            if (v && !piscinasPorFincaCarro[v]) {
+                              supabaseCL.from('piscinas').select('id, numero').eq('finca_id', v).eq('activa', true)
+                                .then(({ data }) => setPiscinasPorFincaCarro(p => ({ ...p, [v]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
+                            }
+                          }}
+                          placeholder="Buscar finca..."
+                          renderOption={f => f.nombre}
+                          renderValue={f => f.nombre} />
+                      </div>
+                      <div>
+                        <label style={lbl}>Piscina</label>
+                        <SearchSelect
+                          options={piscinasPorFincaCarro[carro.finca_id] || []}
+                          value={carro.piscina_id || ''}
+                          onChange={v => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, piscina_id: v }) }))}
+                          placeholder="Piscina..."
+                          renderOption={p => `P.${p.numero}`}
+                          renderValue={p => `P.${p.numero}`} />
+                      </div>
+                      <div>
+                        <label style={lbl}>Bins</label>
+                        <input type="number" style={inp} value={carro.bins || ''}
+                          onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, bins: e.target.value }) }))}
+                          placeholder="0" />
+                      </div>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+                      {[
+                        { label: 'Lbs prog.', field: 'lbs_programadas' },
+                        { label: 'Sacos hielo', field: 'sacos_hielo' },
+                        { label: 'Sellos cable', field: 'sellos_cable' },
+                        { label: 'Sellos plástico', field: 'sellos_plastico' },
+                        { label: 'Sellos botella', field: 'sello_botella' },
+                        { label: 'Fajas', field: 'fajas' },
+                        { label: 'Kavetas caladas', field: 'kavetas_caladas' },
+                        { label: 'Kavetas cónicas', field: 'kavetas_conicas' },
+                      ].map(({ label, field }) => (
+                        <div key={field}>
+                          <label style={lbl}>{label}</label>
+                          <input type="number" style={inp} value={carro[field] || ''}
+                            onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, [field]: e.target.value }) }))}
+                            placeholder="0" />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ))}
+                <button onClick={() => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: [...(x.carros || []), { transportista_id: '', chofer_nombre_despacho: '', cliente_id: form.cliente_id || '', finca_id: '', piscina_id: '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '' }] }))}
+                  style={{ background: '#0C447C', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '4px' }}>
+                  + Agregar carro
+                </button>
               </div>
-            )}
+            ))}
+            {gabarrasSeleccionadas.length === 0 && <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin gabarras agregadas</div>}
           </div>
 
           {/* Materiales */}
