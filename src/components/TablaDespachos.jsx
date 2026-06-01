@@ -77,6 +77,8 @@ function SearchSelect({ options, value, onChange, placeholder, renderOption, ren
 function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, onGuardado, onCancelar }) {
   const [form, setForm] = useState({ gabarra_id: '', lbs_programadas: '', observacion: '' })
   const [loading, setLoading] = useState(false)
+  const [mostrandoNuevaGabarra, setMostrandoNuevaGabarra] = useState(false)
+  const [mostrandoNuevaPlaca, setMostrandoNuevaPlaca] = useState(false)
   async function guardar() {
     if (!form.gabarra_id) { alert('Selecciona la gabarra'); return }
     setLoading(true)
@@ -91,7 +93,20 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, onGuard
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
         <div>
           <label style={lbl}>Gabarra / bote *</label>
-          <SearchSelect options={gabarras.filter(g => !maritimosExistentes.find(m => m.gabarra_id === g.id))} value={form.gabarra_id} onChange={v => setForm(f => ({ ...f, gabarra_id: v }))} placeholder="Buscar gabarra..." renderOption={g => g.nombre} renderValue={g => g.nombre} />
+          <SearchSelect options={gabarras.filter(g => !maritimosExistentes.find(m => m.gabarra_id === g.id))} value={form.gabarra_id} onChange={v => { setForm(f => ({ ...f, gabarra_id: v })); setMostrandoNuevaGabarra(false) }} placeholder="Buscar gabarra..." renderOption={g => g.nombre} renderValue={g => g.nombre} />
+          <button onClick={() => setMostrandoNuevaGabarra(v => !v)}
+            style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+            {mostrandoNuevaGabarra ? 'Cancelar' : '+ Nueva gabarra'}
+          </button>
+          {mostrandoNuevaGabarra && (
+            <NuevaGabarraInline
+              onGuardado={nueva => {
+                gabarras.push(nueva)
+                setForm(f => ({ ...f, gabarra_id: nueva.id }))
+                setMostrandoNuevaGabarra(false)
+              }}
+              onCancelar={() => setMostrandoNuevaGabarra(false)} />
+          )}
         </div>
         <div>
           <label style={lbl}>Lbs programadas</label>
@@ -105,6 +120,90 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, onGuard
       <div style={{ display: 'flex', gap: '6px' }}>
         <button onClick={guardar} disabled={loading} style={{ background: loading ? '#93c5fd' : '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>{loading ? 'Guardando...' : 'Agregar gabarra'}</button>
         <button onClick={onCancelar} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
+      </div>
+    </div>
+  )
+}
+
+function NuevaPlacaInline({ onGuardado, onCancelar }) {
+  const [form, setForm] = useState({ placa: '', chofer_nombre: '', tipo: 'interno', chofer_cedula: '', chofer_celular: '' })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }
+  const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
+
+  async function guardar() {
+    if (!form.placa || !form.chofer_nombre) { setError('Placa y nombre son obligatorios'); return }
+    setSaving(true); setError('')
+    const placa = form.placa.toUpperCase()
+    if (placa !== 'SIN-PLACA') {
+      const { data: existe } = await supabaseCL.from('transportistas').select('id, chofer_nombre').eq('placa', placa)
+      if (existe?.length > 0) { setError(`Placa ${placa} ya registrada para: ${existe[0].chofer_nombre}`); setSaving(false); return }
+    }
+    const { data: nuevo, error: err } = await supabaseCL.from('transportistas').insert({
+      placa, chofer_nombre: form.chofer_nombre.toUpperCase(),
+      chofer_cedula: form.chofer_cedula || null, chofer_celular: form.chofer_celular || null,
+      tipo: form.tipo, activo: true
+    }).select().single()
+    if (err) { setError('Error al guardar'); setSaving(false); return }
+    onGuardado(nuevo)
+  }
+
+  return (
+    <div style={{ background: '#fefce8', border: '1px solid #fde047', borderRadius: '8px', padding: '12px', marginTop: '8px' }}>
+      <div style={{ fontSize: '11px', fontWeight: '600', color: '#713f12', marginBottom: '10px', textTransform: 'uppercase' }}>Registrar nueva placa</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+        <div><label style={lbl}>Placa *</label><input style={inp} value={form.placa} onChange={e => setForm(f => ({ ...f, placa: e.target.value }))} placeholder="GBP-7533" /></div>
+        <div><label style={lbl}>Nombre chofer *</label><input style={inp} value={form.chofer_nombre} onChange={e => setForm(f => ({ ...f, chofer_nombre: e.target.value }))} placeholder="JUAN PEREZ" /></div>
+        <div><label style={lbl}>Tipo</label>
+          <select style={inp} value={form.tipo} onChange={e => setForm(f => ({ ...f, tipo: e.target.value }))}>
+            <option value="interno">Interno (CostaMarket)</option>
+            <option value="externo">Externo (cliente)</option>
+          </select>
+        </div>
+      </div>
+      {error && <div style={{ fontSize: '11px', color: '#dc2626', marginBottom: '8px' }}>{error}</div>}
+      <div style={{ display: 'flex', gap: '6px' }}>
+        <button onClick={guardar} disabled={saving} style={{ background: saving ? '#fde047' : '#713f12', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>{saving ? 'Guardando...' : 'Guardar y agregar'}</button>
+        <button onClick={onCancelar} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
+      </div>
+    </div>
+  )
+}
+
+function NuevaGabarraInline({ onGuardado, onCancelar }) {
+  const [form, setForm] = useState({ nombre: '', entidad: 'CostaMarket' })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }
+  const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
+
+  async function guardar() {
+    if (!form.nombre) { setError('Nombre es obligatorio'); return }
+    setSaving(true); setError('')
+    const { data: nuevo, error: err } = await supabaseCL.from('gabarras').insert({
+      nombre: form.nombre.toUpperCase(), entidad: form.entidad, activa: true
+    }).select().single()
+    if (err) { setError('Error al guardar'); setSaving(false); return }
+    onGuardado(nuevo)
+  }
+
+  return (
+    <div style={{ background: '#fefce8', border: '1px solid #fde047', borderRadius: '8px', padding: '12px', marginTop: '8px' }}>
+      <div style={{ fontSize: '11px', fontWeight: '600', color: '#713f12', marginBottom: '10px', textTransform: 'uppercase' }}>Registrar nueva gabarra</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+        <div><label style={lbl}>Nombre *</label><input style={inp} value={form.nombre} onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))} placeholder="COSTAMARKET II" /></div>
+        <div><label style={lbl}>Entidad</label>
+          <select style={inp} value={form.entidad} onChange={e => setForm(f => ({ ...f, entidad: e.target.value }))}>
+            <option value="CostaMarket">CostaMarket</option>
+            <option value="Pacific">Pacific</option>
+          </select>
+        </div>
+      </div>
+      {error && <div style={{ fontSize: '11px', color: '#dc2626', marginBottom: '8px' }}>{error}</div>}
+      <div style={{ display: 'flex', gap: '6px' }}>
+        <button onClick={guardar} disabled={saving} style={{ background: saving ? '#fde047' : '#713f12', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>{saving ? 'Guardando...' : 'Guardar y agregar'}</button>
+        <button onClick={onCancelar} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
       </div>
     </div>
   )
@@ -208,30 +307,47 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         · Lbs prog.: <strong>{despacho.lbs_programadas?.toLocaleString()}</strong>
       </div>
       {!transportistaExistente && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
-          <div>
-            <label style={lblV}>Placa *</label>
-            <SearchSelect
-              options={transportistas}
-              value={transportistaId}
-              onChange={v => {
-                setTransportistaId(v)
-                const t = transportistas.find(x => x.id === v)
-                setChoferNombreDespacho(t?.chofer_nombre || '')
-              }}
-              placeholder="Buscar placa..."
-              renderOption={t => t.placa}
-              renderValue={t => t.placa} />
-          </div>
-          <div>
-            <label style={lblV}>Nombre chofer en este despacho</label>
-            <input style={inp} value={choferNombreDespacho}
-              onChange={e => setChoferNombreDespacho(e.target.value)}
-              placeholder="Nombre del chofer..." />
-            <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>
-              Modificable si el vehículo lo maneja otro chofer
+        <div style={{ marginBottom: '14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '6px' }}>
+            <div>
+              <label style={lblV}>Placa *</label>
+              <SearchSelect
+                options={transportistas}
+                value={transportistaId}
+                onChange={v => {
+                  setTransportistaId(v)
+                  const t = transportistas.find(x => x.id === v)
+                  setChoferNombreDespacho(t?.chofer_nombre || '')
+                  setMostrandoNuevaPlaca(false)
+                }}
+                placeholder="Buscar placa..."
+                renderOption={t => t.placa}
+                renderValue={t => t.placa} />
+              <button onClick={() => setMostrandoNuevaPlaca(v => !v)}
+                style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+                {mostrandoNuevaPlaca ? 'Cancelar' : '+ Nueva placa'}
+              </button>
+            </div>
+            <div>
+              <label style={lblV}>Nombre chofer en este despacho</label>
+              <input style={inp} value={choferNombreDespacho}
+                onChange={e => setChoferNombreDespacho(e.target.value)}
+                placeholder="Nombre del chofer..." />
+              <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>
+                Modificable si el vehículo lo maneja otro chofer
+              </div>
             </div>
           </div>
+          {mostrandoNuevaPlaca && (
+            <NuevaPlacaInline
+              onGuardado={nuevo => {
+                setTransportistas(prev => [...prev, nuevo])
+                setTransportistaId(nuevo.id)
+                setChoferNombreDespacho(nuevo.chofer_nombre)
+                setMostrandoNuevaPlaca(false)
+              }}
+              onCancelar={() => setMostrandoNuevaPlaca(false)} />
+          )}
         </div>
       )}
       {transportistaExistente && (
@@ -342,6 +458,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
   const [loading, setLoading] = useState(false)
   const [mostrandoNuevoChofer, setMostrandoNuevoChofer] = useState(false)
+  const [mostrandoNuevaPlacaLP, setMostrandoNuevaPlacaLP] = useState(false)
   const [nuevoChofer, setNuevoChofer] = useState({ placa: '', chofer_nombre: '', chofer_cedula: '', chofer_celular: '', tipo: 'externo' })
   const [guardandoChofer, setGuardandoChofer] = useState(false)
 
@@ -463,7 +580,24 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
           </div>
         )}
         <div style={{ marginBottom: '10px' }}>
-          <SearchSelect options={transportistasDisponibles} value="" onChange={id => agregarChofer(id)} placeholder="Buscar por placa..." renderOption={t => t.placa} renderValue={t => t.placa} />
+          <SearchSelect options={transportistasDisponibles} value="" onChange={id => {
+            agregarChofer(id)
+            setMostrandoNuevaPlacaLP(false)
+          }} placeholder="Buscar por placa..." renderOption={t => t.placa} renderValue={t => t.placa} />
+          <button onClick={() => setMostrandoNuevaPlacaLP(v => !v)}
+            style={{ background: 'none', border: 'none', color: '#15803d', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+            {mostrandoNuevaPlacaLP ? 'Cancelar' : '+ Nueva placa'}
+          </button>
+          {mostrandoNuevaPlacaLP && (
+            <NuevaPlacaInline
+              onGuardado={nuevo => {
+                setChoferes(prev => [...prev, nuevo])
+                setChoferNombresDespacho(prev => ({ ...prev, [nuevo.id]: nuevo.chofer_nombre }))
+                setGuiasPorChofer(prev => ({ ...prev, [nuevo.id]: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }] }))
+                setMostrandoNuevaPlacaLP(false)
+              }}
+              onCancelar={() => setMostrandoNuevaPlacaLP(false)} />
+          )}
         </div>
         {choferes.map(chofer => {
           if (!chofer?.id) return null
@@ -610,6 +744,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   const [agregandoChofer, setAgregandoChofer] = useState(null)
   const [liqPorDespacho, setLiqPorDespacho] = useState({})
   const [agregandoChoferData, setAgregandoChoferData] = useState(null)
+  const [mostrandoNuevaPlacaMaritimo, setMostrandoNuevaPlacaMaritimo] = useState(false)
   const [loading, setLoading] = useState(true)
   const [expandido, setExpandido] = useState(null)
   const [editandoDespacho, setEditandoDespacho] = useState(null)
@@ -939,10 +1074,24 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                             onChange={id => {
                                               const t = transportistas.find(x => x.id === id)
                                               setAgregandoChoferData({ transportista_id: id, chofer_nombre_despacho: t?.chofer_nombre || '' })
+                                              setMostrandoNuevaPlacaMaritimo(false)
                                             }}
                                             placeholder="Buscar placa..."
                                             renderOption={t => t.placa}
                                             renderValue={t => t.placa} />
+                                          <button onClick={() => setMostrandoNuevaPlacaMaritimo(v => !v)}
+                                            style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+                                            {mostrandoNuevaPlacaMaritimo ? 'Cancelar' : '+ Nueva placa'}
+                                          </button>
+                                          {mostrandoNuevaPlacaMaritimo && (
+                                            <NuevaPlacaInline
+                                              onGuardado={nuevo => {
+                                                setTransportistas(prev => [...prev, nuevo])
+                                                setAgregandoChoferData({ transportista_id: nuevo.id, chofer_nombre_despacho: nuevo.chofer_nombre })
+                                                setMostrandoNuevaPlacaMaritimo(false)
+                                              }}
+                                              onCancelar={() => setMostrandoNuevaPlacaMaritimo(false)} />
+                                          )}
                                         </div>
                                         <div>
                                           <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '3px' }}>Nombre chofer</div>
@@ -959,9 +1108,10 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                           await supabaseCL.from('despacho_transportistas').insert({ despacho_id: d.id, transportista_id: agregandoChoferData.transportista_id, tipo: 'maritimo_chofer', chofer_nombre_despacho: agregandoChoferData.chofer_nombre_despacho || null })
                                           setAgregandoChofer(null)
                                           setAgregandoChoferData(null)
+                                          setMostrandoNuevaPlacaMaritimo(false)
                                           cargarDespachos()
                                         }} style={{ background: '#022847', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Agregar</button>
-                                        <button onClick={() => { setAgregandoChofer(null); setAgregandoChoferData(null) }} style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: '11px', cursor: 'pointer' }}>Cancelar</button>
+                                        <button onClick={() => { setAgregandoChofer(null); setAgregandoChoferData(null); setMostrandoNuevaPlacaMaritimo(false) }} style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: '11px', cursor: 'pointer' }}>Cancelar</button>
                                       </div>
                                     </div>
                                   )}
