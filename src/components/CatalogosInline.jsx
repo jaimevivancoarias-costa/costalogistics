@@ -30,11 +30,13 @@ export default function CatalogosInline() {
   async function guardarTransportista() {
     if (!formTransp.placa || !formTransp.chofer_nombre) { alert('Placa y nombre son obligatorios'); return }
     if (!editandoTransp) {
-      const { data: existe } = await supabaseCL.from('transportistas').select('id, chofer_nombre').eq('placa', formTransp.placa.toUpperCase())
-      if (existe?.length > 0) {
-        const nombres = existe.map(e => e.chofer_nombre).join(', ')
-        const continuar = window.confirm(`La placa ${formTransp.placa.toUpperCase()} ya está registrada para: ${nombres}\n\n¿Quieres agregar otro chofer con esta misma placa?`)
-        if (!continuar) return
+      const placa = formTransp.placa.toUpperCase()
+      if (placa !== 'SIN-PLACA') {
+        const { data: existe } = await supabaseCL.from('transportistas').select('id, chofer_nombre').eq('placa', placa)
+        if (existe?.length > 0) {
+          alert(`La placa ${placa} ya está registrada para: ${existe[0].chofer_nombre}.\n\nSi el vehículo cambió de chofer, editá el registro existente.`)
+          return
+        }
       }
     }
     setSaving(true)
