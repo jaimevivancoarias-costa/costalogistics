@@ -1131,7 +1131,14 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                       <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '6px', fontWeight: '600', textTransform: 'uppercase' }}>Choferes</div>
                                       {choferes.map((tm, i) => (
                                         <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px', padding: '6px 8px', background: '#f0f4f8', borderRadius: '6px' }}>
-                                          <div><div style={{ fontSize: '12px', fontWeight: '500' }}>{tm.transportistas?.chofer_nombre}</div><div style={{ fontSize: '11px', color: '#6b7280' }}>{tm.transportistas?.placa}</div></div>
+                                          <div>
+                                            <div style={{ fontSize: '12px', fontWeight: '500' }}>
+                                              {tm.transportistas?.placa}
+                                              <span style={{ marginLeft: '8px', color: '#374151', fontWeight: '400' }}>
+                                                {tm.chofer_nombre_despacho || tm.transportistas?.chofer_nombre}
+                                              </span>
+                                            </div>
+                                          </div>
                                           {!soloLectura && <button onClick={async () => { await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
                                         </div>
                                       ))}
