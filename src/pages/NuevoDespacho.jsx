@@ -147,8 +147,6 @@ export default function NuevoDespacho() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const aguajeId = searchParams.get('aguaje')
-
-  const [programas, setProgramas] = useState([])
   const [gabarras, setGabarras] = useState([])
   const [transportistas, setTransportistas] = useState([])
   const [clientes, setClientes] = useState([])
@@ -157,7 +155,6 @@ export default function NuevoDespacho() {
   const [loading, setLoading] = useState(false)
   const mesActual = new Date().getMonth() + 1
   const [multiplicador, setMultiplicador] = useState(mesActual >= 2 && mesActual <= 5 ? 23 : 22)
-  const [noProgramado, setNoProgramado] = useState(false)
 
   const [gabarrasSeleccionadas, setGabarrasSeleccionadas] = useState([])
   const [agregandoBote, setAgregandoBote] = useState(false)
@@ -175,7 +172,6 @@ export default function NuevoDespacho() {
   const [mostrandoNuevaGabarraND, setMostrandoNuevaGabarraND] = useState(false)
 
   const [form, setForm] = useState({
-    programa_id: '', cliente_id: '', finca_id: '', piscina_id: '',
     fecha: new Date().toISOString().split('T')[0],
     lbs_programadas: '', bins_programados: '', sacos_hielo: '',
     sello_tipo: 'cable', sello_cantidad: '', sello_botella_cantidad: 0,
@@ -226,17 +222,7 @@ export default function NuevoDespacho() {
       supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
       supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
     ])
-    const { data: progData } = await supabaseCL.from('programa_pesca')
-      .select('id, fecha, lbs_programadas, gramaje, finca_id, piscina_id')
-      .eq('aguaje_id', aguajeId).order('fecha')
-    const { data: despachosExistentes } = await supabaseCL.from('despachos')
-      .select('programa_id').eq('aguaje_id', aguajeId).not('programa_id', 'is', null)
-    const usados = new Set(despachosExistentes?.map(d => d.programa_id) || [])
     const fincasData = fi.data || []
-    const programasConFinca = (progData || [])
-      .filter(p => !usados.has(p.id))
-      .map(p => ({ ...p, finca_nombre: fincasData.find(f => f.id === p.finca_id)?.nombre || 'Sin finca' }))
-    setProgramas(programasConFinca)
     setGabarras(g.data || [])
     setTransportistas(t.data || [])
     setClientes(c.data || [])
@@ -248,13 +234,6 @@ export default function NuevoDespacho() {
     setPiscinas((data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)))
   }
 
-  function seleccionarPrograma(programaId) {
-    const p = programas.find(x => x.id === programaId)
-    if (!p) return
-    const b = Math.ceil(p.lbs_programadas / 1000)
-    setForm(f => ({ ...f, programa_id: programaId, finca_id: p.finca_id || '', piscina_id: p.piscina_id || '', fecha: p.fecha, lbs_programadas: p.lbs_programadas, bins_programados: '', sacos_hielo: b * multiplicador, sello_cantidad: b * 4 }))
-    if (p.finca_id) cargarPiscinas(p.finca_id)
-  }
 
   function set(field, value) { setForm(f => ({ ...f, [field]: value })) }
 
@@ -315,13 +294,10 @@ export default function NuevoDespacho() {
   function quitarFinca(i) { setFincasAdicionales(prev => prev.filter((_, idx) => idx !== i)) }
 
   async function guardar() {
-    if (!noProgramado && !form.programa_id) { alert('Selecciona un item del programa o marca como no programado'); return }
-    if (!form.lbs_programadas || !form.fecha) { alert('Fecha y lbs programadas son obligatorios'); return }
-    if (!form.cliente_id) { alert('Selecciona el cliente'); return }
-    if (noProgramado && !form.motivo_no_programado) { alert('Ingresa el motivo'); return }
+    if (!form.lbs_programadas || !form.fecha || !form.cliente_id) { alert('Cliente, fecha y lbs son obligatorios'); return }
     setLoading(true)
     const { data: despacho, error } = await supabaseCL.from('despachos').insert({
-      aguaje_id: aguajeId, programa_id: noProgramado ? null : form.programa_id,
+      aguaje_id: aguajeId, programa_id: null,
       cliente_id: form.cliente_id, finca_id: form.finca_id || null, piscina_id: form.piscina_id || null,
       fincas_adicionales: fincasAdicionales.length > 0 ? fincasAdicionales : [],
       fecha: form.fecha, lbs_programadas: parseFloat(form.lbs_programadas), bins_programados: bins,
@@ -330,7 +306,7 @@ export default function NuevoDespacho() {
       faja_cantidad: parseInt(form.faja_cantidad) || 0, kavetas_caladas: parseInt(form.kavetas_caladas) || 0,
       kavetas_conicas: parseInt(form.kavetas_conicas) || 0, meta_entregado: parseFloat(form.meta_entregado) || 0,
       sal_entregada: parseFloat(form.sal_entregada) || 0, observacion: form.observacion || null,
-      no_programado: noProgramado, motivo_no_programado: noProgramado ? form.motivo_no_programado : null,
+      no_programado: false, motivo_no_programado: null,
       ingresado_por: perfil?.id, estado: 'planificado',
     }).select().single()
     if (error) { alert('Error al guardar: ' + error.message); setLoading(false); return }
@@ -383,36 +359,6 @@ export default function NuevoDespacho() {
       <div style={{ padding: '20px', maxWidth: '860px', margin: '0 auto' }}>
         <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
 
-          {/* Selector programa */}
-          <div style={{ background: '#064979', padding: '12px 16px' }}>
-            <div style={{ color: '#fff', fontSize: '13px', fontWeight: '500' }}>Selecciona el despacho programado</div>
-            <div style={{ color: '#85B7EB', fontSize: '11px' }}>Elige la finca y fecha del programa de pesca del aguaje</div>
-          </div>
-
-          <div style={{ padding: '16px' }}>
-            <div style={{ marginBottom: '12px' }}>
-              <label style={lbl}>Programa de pesca</label>
-              <SearchSelect
-                options={programas}
-                value={form.programa_id}
-                onChange={id => seleccionarPrograma(id)}
-                placeholder="Buscar por finca, fecha o lbs..."
-                renderOption={p => `${p.fecha} — ${p.finca_nombre} — ${Number(p.lbs_programadas).toLocaleString()} lbs`}
-                renderValue={p => `${p.fecha} — ${p.finca_nombre} — ${Number(p.lbs_programadas).toLocaleString()} lbs`}
-                disabled={noProgramado}
-              />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <input type="checkbox" id="noProg" checked={noProgramado} onChange={e => setNoProgramado(e.target.checked)} />
-              <label htmlFor="noProg" style={{ fontSize: '13px', color: '#dc2626', cursor: 'pointer' }}>Despacho no programado</label>
-            </div>
-            {noProgramado && (
-              <div style={{ marginTop: '12px' }}>
-                <label style={{ ...lbl, color: '#dc2626' }}>Motivo *</label>
-                <input type="text" style={{ ...inp, borderColor: '#fca5a5' }} value={form.motivo_no_programado} onChange={e => set('motivo_no_programado', e.target.value)} placeholder="Explica el motivo..." />
-              </div>
-            )}
-          </div>
 
           {/* Planificacion */}
           <div style={{ background: '#f0f9ff', borderTop: '0.5px solid #bae6fd', padding: '10px 16px' }}>
@@ -426,11 +372,7 @@ export default function NuevoDespacho() {
             </div>
             <div>
               <label style={lbl}>Finca origen (principal)</label>
-              {noProgramado ? (
-                <SearchSelect options={fincas} value={form.finca_id} onChange={v => set('finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
-              ) : (
-                <input type="text" style={{ ...inp, background: '#f9fafb' }} value={fincas.find(f => f.id === form.finca_id)?.nombre || ''} readOnly placeholder="Se llena desde el programa" />
-              )}
+              <SearchSelect options={fincas} value={form.finca_id} onChange={v => set('finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
             </div>
             <div>
               <label style={lbl}>Piscinas</label>
