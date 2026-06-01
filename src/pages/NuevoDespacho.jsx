@@ -47,6 +47,101 @@ function SearchSelect({ options, value, onChange, placeholder, renderOption, ren
   )
 }
 
+function NuevaPlacaInline({ onGuardado, onCancelar }) {
+  const [form, setForm] = useState({ placa: '', chofer_nombre: '', tipo: 'externo' })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }
+  const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
+
+  async function guardar() {
+    if (!form.placa || !form.chofer_nombre) { setError('Placa y nombre son obligatorios'); return }
+    setSaving(true); setError('')
+    const placa = form.placa.toUpperCase()
+    if (placa !== 'SIN-PLACA') {
+      const { data: existe } = await supabaseCL.from('transportistas').select('id, chofer_nombre').eq('placa', placa)
+      if (existe?.length > 0) {
+        setError(`La placa ${placa} ya está registrada para: ${existe[0].chofer_nombre}. Buscala en la lista.`)
+        setSaving(false); return
+      }
+    }
+    const { data: nuevo } = await supabaseCL.from('transportistas').insert({
+      placa, chofer_nombre: form.chofer_nombre.toUpperCase(), tipo: form.tipo, activo: true
+    }).select().single()
+    setSaving(false)
+    if (nuevo) onGuardado(nuevo)
+  }
+
+  return (
+    <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '8px', padding: '12px', marginTop: '8px' }}>
+      <div style={{ fontSize: '11px', fontWeight: '600', color: '#0369a1', marginBottom: '10px', textTransform: 'uppercase' }}>Registrar nueva placa</div>
+      {error && <div style={{ background: '#fef2f2', color: '#dc2626', fontSize: '11px', padding: '6px 10px', borderRadius: '6px', marginBottom: '8px' }}>{error}</div>}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+        <div><label style={lbl}>Placa *</label><input style={inp} value={form.placa} onChange={e => setForm(v => ({ ...v, placa: e.target.value }))} placeholder="GBP-7533" /></div>
+        <div><label style={lbl}>Nombre chofer *</label><input style={inp} value={form.chofer_nombre} onChange={e => setForm(v => ({ ...v, chofer_nombre: e.target.value }))} placeholder="JUAN PEREZ" /></div>
+        <div><label style={lbl}>Tipo</label>
+          <select style={inp} value={form.tipo} onChange={e => setForm(v => ({ ...v, tipo: e.target.value }))}>
+            <option value="externo">Externo (cliente)</option>
+            <option value="interno">Interno (CostaMarket)</option>
+          </select>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: '6px' }}>
+        <button onClick={guardar} disabled={saving}
+          style={{ background: saving ? '#93c5fd' : '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
+          {saving ? 'Guardando...' : 'Guardar y usar'}
+        </button>
+        <button onClick={onCancelar}
+          style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function NuevaGabarraInline({ onGuardado, onCancelar }) {
+  const [form, setForm] = useState({ nombre: '', entidad: 'CostaMarket' })
+  const [saving, setSaving] = useState(false)
+  const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }
+  const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
+
+  async function guardar() {
+    if (!form.nombre) { alert('Nombre es obligatorio'); return }
+    setSaving(true)
+    const { data: nueva } = await supabaseCL.from('gabarras').insert({
+      nombre: form.nombre.toUpperCase(), entidad: form.entidad, activa: true
+    }).select().single()
+    setSaving(false)
+    if (nueva) onGuardado(nueva)
+  }
+
+  return (
+    <div style={{ background: '#f0f4f8', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px', marginTop: '8px' }}>
+      <div style={{ fontSize: '11px', fontWeight: '600', color: '#022847', marginBottom: '10px', textTransform: 'uppercase' }}>Registrar nueva gabarra</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+        <div><label style={lbl}>Nombre *</label><input style={inp} value={form.nombre} onChange={e => setForm(v => ({ ...v, nombre: e.target.value }))} placeholder="BOTE COSTA BRAVA" /></div>
+        <div><label style={lbl}>Entidad</label>
+          <select style={inp} value={form.entidad} onChange={e => setForm(v => ({ ...v, entidad: e.target.value }))}>
+            <option value="CostaMarket">CostaMarket</option>
+            <option value="Pacific">Pacific</option>
+          </select>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: '6px' }}>
+        <button onClick={guardar} disabled={saving}
+          style={{ background: saving ? '#93c5fd' : '#022847', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
+          {saving ? 'Guardando...' : 'Guardar y usar'}
+        </button>
+        <button onClick={onCancelar}
+          style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export default function NuevoDespacho() {
   const { perfil } = useAuth()
   const navigate = useNavigate()
@@ -75,6 +170,9 @@ export default function NuevoDespacho() {
   const [agregandoFinca, setAgregandoFinca] = useState(false)
   const [fincaForm, setFincaForm] = useState({ finca_id: '', piscina_id: '' })
   const [piscinasFinca, setPiscinasFinca] = useState([])
+
+  const [mostrandoNuevaPlacaND, setMostrandoNuevaPlacaND] = useState(false)
+  const [mostrandoNuevaGabarraND, setMostrandoNuevaGabarraND] = useState(false)
 
   const [form, setForm] = useState({
     programa_id: '', cliente_id: '', finca_id: '', piscina_id: '',
@@ -426,7 +524,20 @@ export default function NuevoDespacho() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
                   <div>
                     <label style={lbl}>Gabarra / bote *</label>
-                    <SearchSelect options={gabarras} value={boteForm.gabarra_id} onChange={v => setBoteForm(f => ({ ...f, gabarra_id: v }))} placeholder="Buscar gabarra..." renderOption={g => g.nombre} renderValue={g => g.nombre} />
+                    <SearchSelect options={gabarras} value={boteForm.gabarra_id} onChange={v => { setBoteForm(f => ({ ...f, gabarra_id: v })); setMostrandoNuevaGabarraND(false) }} placeholder="Buscar gabarra..." renderOption={g => g.nombre} renderValue={g => g.nombre} />
+                    <button onClick={() => setMostrandoNuevaGabarraND(v => !v)}
+                      style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+                      {mostrandoNuevaGabarraND ? 'Cancelar' : '+ Nueva gabarra'}
+                    </button>
+                    {mostrandoNuevaGabarraND && (
+                      <NuevaGabarraInline
+                        onGuardado={nueva => {
+                          setGabarras(prev => [...prev, nueva])
+                          setBoteForm(f => ({ ...f, gabarra_id: nueva.id }))
+                          setMostrandoNuevaGabarraND(false)
+                        }}
+                        onCancelar={() => setMostrandoNuevaGabarraND(false)} />
+                    )}
                   </div>
                   <div>
                     <label style={lbl}>Lbs programadas</label>
@@ -462,11 +573,24 @@ export default function NuevoDespacho() {
               <SearchSelect
                 options={transportistas.filter(t => !transportistasMaritimos.find(s => s.id === t.id))}
                 value=""
-                onChange={id => agregarTransportistaMaritimo(id)}
-                placeholder="Buscar y agregar transportista..."
-                renderOption={t => `${t.chofer_nombre} — ${t.placa}`}
-                renderValue={t => `${t.chofer_nombre} — ${t.placa}`}
-              />
+                onChange={id => { agregarTransportistaMaritimo(id); setMostrandoNuevaPlacaND(false) }}
+                placeholder="Buscar por placa..."
+                renderOption={t => t.placa}
+                renderValue={t => t.placa} />
+              <button onClick={() => setMostrandoNuevaPlacaND(v => !v)}
+                style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+                {mostrandoNuevaPlacaND ? 'Cancelar' : '+ Nueva placa'}
+              </button>
+              {mostrandoNuevaPlacaND && (
+                <NuevaPlacaInline
+                  onGuardado={nuevo => {
+                    setTransportistas(prev => [...prev, nuevo])
+                    setTransportistasMaritimos(prev => [...prev, nuevo])
+                    setChoferNombresMaritimos(prev => ({ ...prev, [nuevo.id]: nuevo.chofer_nombre }))
+                    setMostrandoNuevaPlacaND(false)
+                  }}
+                  onCancelar={() => setMostrandoNuevaPlacaND(false)} />
+              )}
             </div>
             {transportistasMaritimos.length === 0 ? (
               <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>No hay transportistas agregados</div>
