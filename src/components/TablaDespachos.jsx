@@ -234,6 +234,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   )
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
   const [loading, setLoading] = useState(false)
+  const [mostrandoNuevaPlaca, setMostrandoNuevaPlaca] = useState(false)
   const binsTotal = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
 
   useEffect(() => {
