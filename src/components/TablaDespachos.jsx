@@ -463,7 +463,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
           </div>
         )}
         <div style={{ marginBottom: '10px' }}>
-          <SearchSelect options={transportistasDisponibles} value="" onChange={id => agregarChofer(id)} placeholder="Buscar y agregar chofer existente..." renderOption={t => `${t.chofer_nombre} — ${t.placa}`} renderValue={t => `${t.chofer_nombre} — ${t.placa}`} />
+          <SearchSelect options={transportistasDisponibles} value="" onChange={id => agregarChofer(id)} placeholder="Buscar por placa..." renderOption={t => t.placa} renderValue={t => t.placa} />
         </div>
         {choferes.map(chofer => {
           if (!chofer?.id) return null
@@ -474,12 +474,12 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                 <div>
                   <span style={{ fontWeight: '600', fontSize: '13px', color: '#022847' }}>{chofer.placa}</span>
-                  <span style={{ marginLeft: '8px', fontSize: '12px', color: '#6b7280' }}>{choferNombresDespacho[chofer.id] || chofer.chofer_nombre}</span>
                   <input
-                    style={{ marginLeft: '10px', padding: '3px 8px', border: '1px solid #bae6fd', borderRadius: '6px', fontSize: '12px', width: '180px' }}
+                    style={{ marginLeft: '10px', padding: '3px 8px', border: '1px solid #bae6fd', borderRadius: '6px', fontSize: '12px', width: '200px' }}
                     value={choferNombresDespacho[chofer.id] || ''}
                     onChange={e => setChoferNombresDespacho(prev => ({ ...prev, [chofer.id]: e.target.value }))}
-                    placeholder="Nombre en este despacho..." />
+                    placeholder="Nombre chofer en este despacho..." />
+                  <div style={{ fontSize: '10px', color: '#9ca3af', marginTop: '2px' }}>Modificable si el vehículo lo maneja otro chofer</div>
                   <span style={{ marginLeft: '8px', background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{binsCamion} bins</span>
                   <span style={{ marginLeft: '6px', background: chofer.tipo === 'interno' ? '#EAF3DE' : '#f3f4f6', color: chofer.tipo === 'interno' ? '#27500A' : '#6b7280', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{chofer.tipo === 'interno' ? 'Interno' : 'Externo'}</span>
                 </div>
