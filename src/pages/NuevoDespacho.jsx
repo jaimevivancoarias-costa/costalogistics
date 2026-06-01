@@ -172,11 +172,17 @@ export default function NuevoDespacho() {
 
   function quitarBote(i) { setGabarrasSeleccionadas(prev => prev.filter((_, idx) => idx !== i)) }
 
+  const [choferNombresMaritimos, setChoferNombresMaritimos] = useState({})
+
   function agregarTransportistaMaritimo(id) {
     if (!id || transportistasMaritimos.find(t => t.id === id)) return
     const t = transportistas.find(x => x.id === id)
-    if (t) setTransportistasMaritimos(prev => [...prev, t])
+    if (t) {
+      setTransportistasMaritimos(prev => [...prev, t])
+      setChoferNombresMaritimos(prev => ({ ...prev, [id]: t.chofer_nombre }))
+    }
   }
+
 
   function quitarTransportistaMaritimo(id) { setTransportistasMaritimos(prev => prev.filter(t => t.id !== id)) }
 
@@ -234,7 +240,7 @@ export default function NuevoDespacho() {
       await supabaseCL.from('despacho_transportistas').insert(gabarrasSeleccionadas.map(g => ({ despacho_id: despacho.id, gabarra_id: g.gabarra_id, finca_id: g.finca_id || null, piscina_id: g.piscina_id || null, lbs_programadas: g.lbs_programadas || 0, observacion: g.observacion || null, tipo: 'maritimo' })))
     }
     if (transportistasMaritimos.length > 0) {
-      await supabaseCL.from('despacho_transportistas').insert(transportistasMaritimos.map(t => ({ despacho_id: despacho.id, transportista_id: t.id, tipo: 'maritimo_chofer' })))
+      await supabaseCL.from('despacho_transportistas').insert(transportistasMaritimos.map(t => ({ despacho_id: despacho.id, transportista_id: t.id, tipo: 'maritimo_chofer', chofer_nombre_despacho: choferNombresMaritimos[t.id] || null })))
     }
     setLoading(false)
     navigate('/')
@@ -289,13 +295,12 @@ export default function NuevoDespacho() {
             <div style={{ marginBottom: '12px' }}>
               <label style={lbl}>Programa de pesca</label>
               <SearchSelect
-                options={programas}
-                value={form.programa_id}
-                onChange={id => seleccionarPrograma(id)}
-                placeholder="Buscar por finca, fecha o lbs..."
-                renderOption={p => `${p.fecha} — ${p.finca_nombre} — ${Number(p.lbs_programadas).toLocaleString()} lbs`}
-                renderValue={p => `${p.fecha} — ${p.finca_nombre} — ${Number(p.lbs_programadas).toLocaleString()} lbs`}
-                disabled={noProgramado}
+                options={transportistas.filter(t => !transportistasMaritimos.find(s => s.id === t.id))}
+                value=""
+                onChange={id => agregarTransportistaMaritimo(id)}
+                placeholder="Buscar por placa..."
+                renderOption={t => t.placa}
+                renderValue={t => t.placa}
               />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -468,11 +473,15 @@ export default function NuevoDespacho() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {transportistasMaritimos.map(t => (
                   <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#fff', borderRadius: '6px', padding: '8px 10px', border: '0.5px solid #e5e7eb' }}>
-                    <div>
-                      <div style={{ fontSize: '12px', fontWeight: '500', color: '#111827' }}>{t.chofer_nombre}</div>
-                      <div style={{ fontSize: '11px', color: '#6b7280' }}>{t.placa}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+                      <div style={{ fontWeight: '600', fontSize: '13px', color: '#022847', fontFamily: 'monospace', minWidth: '100px' }}>{t.placa}</div>
+                      <input
+                        style={{ padding: '4px 8px', border: '1px solid #bae6fd', borderRadius: '6px', fontSize: '12px', flex: 1 }}
+                        value={choferNombresMaritimos[t.id] || ''}
+                        onChange={e => setChoferNombresMaritimos(prev => ({ ...prev, [t.id]: e.target.value }))}
+                        placeholder="Nombre chofer en este despacho..." />
                     </div>
-                    <button onClick={() => quitarTransportistaMaritimo(t.id)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                    <button onClick={() => quitarTransportistaMaritimo(t.id)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer', marginLeft: '8px' }}>✕</button>
                   </div>
                 ))}
               </div>
