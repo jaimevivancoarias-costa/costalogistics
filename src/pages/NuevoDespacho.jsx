@@ -295,12 +295,13 @@ export default function NuevoDespacho() {
             <div style={{ marginBottom: '12px' }}>
               <label style={lbl}>Programa de pesca</label>
               <SearchSelect
-                options={transportistas.filter(t => !transportistasMaritimos.find(s => s.id === t.id))}
-                value=""
-                onChange={id => agregarTransportistaMaritimo(id)}
-                placeholder="Buscar por placa..."
-                renderOption={t => t.placa}
-                renderValue={t => t.placa}
+                options={programas}
+                value={form.programa_id}
+                onChange={id => seleccionarPrograma(id)}
+                placeholder="Buscar por finca, fecha o lbs..."
+                renderOption={p => `${p.fecha} — ${p.finca_nombre} — ${Number(p.lbs_programadas).toLocaleString()} lbs`}
+                renderValue={p => `${p.fecha} — ${p.finca_nombre} — ${Number(p.lbs_programadas).toLocaleString()} lbs`}
+                disabled={noProgramado}
               />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
