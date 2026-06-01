@@ -609,6 +609,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   const [agregandoMaritimo, setAgregandoMaritimo] = useState(null)
   const [agregandoChofer, setAgregandoChofer] = useState(null)
   const [liqPorDespacho, setLiqPorDespacho] = useState({})
+  const [agregandoChoferData, setAgregandoChoferData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [expandido, setExpandido] = useState(null)
   const [editandoDespacho, setEditandoDespacho] = useState(null)
@@ -929,8 +930,39 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                   {agregandoMaritimo === d.id && (<FormMaritimoInline despachoId={d.id} gabarras={gabarras} maritimosExistentes={maritimos} onGuardado={() => { setAgregandoMaritimo(null); cargarDespachos() }} onCancelar={() => setAgregandoMaritimo(null)} />)}
                                   {agregandoChofer === d.id && (
                                     <div style={{ background: '#f0f4f8', borderRadius: '8px', padding: '10px', marginBottom: '8px' }}>
-                                      <SearchSelect options={transportistas.filter(t => !choferes.find(c => c.transportista_id === t.id))} value="" onChange={async id => { if (!id) return; await supabaseCL.from('despacho_transportistas').insert({ despacho_id: d.id, transportista_id: id, tipo: 'maritimo_chofer' }); setAgregandoChofer(null); cargarDespachos() }} placeholder="Buscar chofer..." renderOption={t => `${t.chofer_nombre} — ${t.placa}`} renderValue={t => `${t.chofer_nombre} — ${t.placa}`} />
-                                      <button onClick={() => setAgregandoChofer(null)} style={{ marginTop: '6px', background: 'none', border: 'none', color: '#6b7280', fontSize: '11px', cursor: 'pointer' }}>Cancelar</button>
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+                                        <div>
+                                          <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '3px' }}>Placa</div>
+                                          <SearchSelect
+                                            options={transportistas.filter(t => !choferes.find(c => c.transportista_id === t.id))}
+                                            value={agregandoChoferData?.transportista_id || ''}
+                                            onChange={id => {
+                                              const t = transportistas.find(x => x.id === id)
+                                              setAgregandoChoferData({ transportista_id: id, chofer_nombre_despacho: t?.chofer_nombre || '' })
+                                            }}
+                                            placeholder="Buscar placa..."
+                                            renderOption={t => t.placa}
+                                            renderValue={t => t.placa} />
+                                        </div>
+                                        <div>
+                                          <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '3px' }}>Nombre chofer</div>
+                                          <input
+                                            style={{ width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '13px' }}
+                                            value={agregandoChoferData?.chofer_nombre_despacho || ''}
+                                            onChange={e => setAgregandoChoferData(prev => ({ ...prev, chofer_nombre_despacho: e.target.value }))}
+                                            placeholder="Nombre en este despacho..." />
+                                        </div>
+                                      </div>
+                                      <div style={{ display: 'flex', gap: '6px' }}>
+                                        <button onClick={async () => {
+                                          if (!agregandoChoferData?.transportista_id) return
+                                          await supabaseCL.from('despacho_transportistas').insert({ despacho_id: d.id, transportista_id: agregandoChoferData.transportista_id, tipo: 'maritimo_chofer', chofer_nombre_despacho: agregandoChoferData.chofer_nombre_despacho || null })
+                                          setAgregandoChofer(null)
+                                          setAgregandoChoferData(null)
+                                          cargarDespachos()
+                                        }} style={{ background: '#022847', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Agregar</button>
+                                        <button onClick={() => { setAgregandoChofer(null); setAgregandoChoferData(null) }} style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: '11px', cursor: 'pointer' }}>Cancelar</button>
+                                      </div>
                                     </div>
                                   )}
                                   {maritimos.length === 0 && choferes.length === 0 && agregandoMaritimo !== d.id && agregandoChofer !== d.id && (<div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin datos maritimos</div>)}
