@@ -115,6 +115,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
   const [transportistaId, setTransportistaId] = useState(transportistaExistente?.transportista_id || '')
+  const [choferNombreDespacho, setChoferNombreDespacho] = useState(transportistaExistente?.chofer_nombre_despacho || '')
   const [materiales, setMateriales] = useState({
     sacos_hielo: transportistaExistente?.sacos_hielo || 0, sellos_cable: transportistaExistente?.sellos_cable || 0,
     sellos_plastico: transportistaExistente?.sellos_plastico || 0, sello_botella: transportistaExistente?.sello_botella || 0,
@@ -160,7 +161,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     setLoading(true)
     let dtId = transportistaExistente?.id
     if (transportistaExistente?.id) {
-      await supabaseCL.from('despacho_transportistas').update({ ...materiales, bins_total: binsTotal }).eq('id', transportistaExistente.id)
+      await supabaseCL.from('despacho_transportistas').update({ ...materiales, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null }).eq('id', transportistaExistente.id)
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
       const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).single()
       if (liqExistente) {
@@ -209,13 +210,38 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       {!transportistaExistente && (
         <div style={{ marginBottom: '14px' }}>
           <label style={lblV}>Transportista *</label>
-          <SearchSelect options={transportistas} value={transportistaId} onChange={v => setTransportistaId(v)} placeholder="Buscar transportista..." renderOption={t => `${t.chofer_nombre} — ${t.placa}`} renderValue={t => `${t.chofer_nombre} — ${t.placa}`} />
+          <SearchSelect options={transportistas} value={transportistaId}
+            onChange={v => {
+              setTransportistaId(v)
+              const t = transportistas.find(x => x.id === v)
+              setChoferNombreDespacho(t?.chofer_nombre || '')
+            }}
+            placeholder="Buscar por placa o nombre..."
+            renderOption={t => `${t.placa} — ${t.chofer_nombre}`}
+            renderValue={t => `${t.placa} — ${t.chofer_nombre}`} />
+        </div>
+      )}
+      {transportistaId && (
+        <div style={{ marginBottom: '14px' }}>
+          <label style={lblV}>Nombre chofer en este despacho</label>
+          <input style={inp} value={choferNombreDespacho}
+            onChange={e => setChoferNombreDespacho(e.target.value)}
+            placeholder="Nombre del chofer para este despacho..." />
+          <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '3px' }}>
+            Podés cambiar el nombre si el vehículo lo maneja otro chofer en este despacho
+          </div>
         </div>
       )}
       {transportistaExistente && (
-        <div style={{ marginBottom: '14px', padding: '8px 12px', background: '#f0f4f8', borderRadius: '8px' }}>
-          <span style={{ fontWeight: '600' }}>{transportistaExistente.transportistas?.chofer_nombre}</span>
-          <span style={{ marginLeft: '8px', color: '#6b7280', fontFamily: 'monospace' }}>{transportistaExistente.transportistas?.placa}</span>
+        <div style={{ marginBottom: '14px' }}>
+          <div style={{ padding: '8px 12px', background: '#f0f4f8', borderRadius: '8px', marginBottom: '8px' }}>
+            <span style={{ fontWeight: '600' }}>{transportistaExistente.transportistas?.placa}</span>
+            <span style={{ marginLeft: '8px', color: '#6b7280' }}>{transportistaExistente.transportistas?.chofer_nombre}</span>
+          </div>
+          <label style={lblV}>Nombre chofer en este despacho</label>
+          <input style={inp} value={choferNombreDespacho}
+            onChange={e => setChoferNombreDespacho(e.target.value)}
+            placeholder="Nombre del chofer para este despacho..." />
         </div>
       )}
       <div style={{ marginBottom: '14px' }}>
