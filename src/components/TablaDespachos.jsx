@@ -338,13 +338,17 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
 
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
 
+  const [choferNombresDespacho, setChoferNombresDespacho] = useState({})
+
   function agregarChofer(id) {
     if (!id || choferes.find(c => c?.id === id)) return
     const t = transportistas.find(x => x.id === id)
     if (!t) return
     setChoferes(prev => [...prev, t])
+    setChoferNombresDespacho(prev => ({ ...prev, [id]: t.chofer_nombre }))
     setGuiasPorChofer(prev => ({ ...prev, [id]: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }] }))
   }
+
 
   async function guardarNuevoChofer() {
     if (!nuevoChofer.placa || !nuevoChofer.chofer_nombre) { alert('Placa y nombre son obligatorios'); return }
@@ -395,7 +399,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
     await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, tipo: 'logistica_propia', bins_total: binsTotal, ...materiales })
     for (const chofer of choferes) {
       if (!chofer?.id) continue
-      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: chofer.id, tipo: 'logistica_propia_chofer', bins_total: (guiasPorChofer[chofer.id] || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) }).select().single()
+      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: chofer.id, tipo: 'logistica_propia_chofer', chofer_nombre_despacho: choferNombresDespacho[chofer.id] || null, bins_total: (guiasPorChofer[chofer.id] || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) }).select().single()
       const guias = guiasPorChofer[chofer.id] || []
       if (guias.length && dt?.id) {
         await supabaseCL.from('guias').insert(guias.map(g => ({ despacho_id: despacho.id, despacho_transportista_id: dt.id, transportista_id: chofer.id, cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null, piscina_id: g.piscina_id || null, numero_guia: g.numero_guia, lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0, lbs_recibidas: g.lbs_recibidas !== '' ? parseFloat(g.lbs_recibidas) : null, bins: parseInt(g.bins) || 0, estado: g.lbs_recibidas !== '' ? 'recibido' : 'pendiente' })))
@@ -460,8 +464,13 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
             <div key={chofer.id} style={{ background: '#fff', border: '0.5px solid #bbf7d0', borderRadius: '8px', padding: '12px', marginTop: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                 <div>
-                  <span style={{ fontWeight: '600', fontSize: '13px', color: '#022847' }}>{chofer.chofer_nombre}</span>
-                  <span style={{ marginLeft: '8px', fontSize: '12px', color: '#6b7280', fontFamily: 'monospace' }}>{chofer.placa}</span>
+                  <span style={{ fontWeight: '600', fontSize: '13px', color: '#022847' }}>{chofer.placa}</span>
+                  <span style={{ marginLeft: '8px', fontSize: '12px', color: '#6b7280' }}>{choferNombresDespacho[chofer.id] || chofer.chofer_nombre}</span>
+                  <input
+                    style={{ marginLeft: '10px', padding: '3px 8px', border: '1px solid #bae6fd', borderRadius: '6px', fontSize: '12px', width: '180px' }}
+                    value={choferNombresDespacho[chofer.id] || ''}
+                    onChange={e => setChoferNombresDespacho(prev => ({ ...prev, [chofer.id]: e.target.value }))}
+                    placeholder="Nombre en este despacho..." />
                   <span style={{ marginLeft: '8px', background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{binsCamion} bins</span>
                   <span style={{ marginLeft: '6px', background: chofer.tipo === 'interno' ? '#EAF3DE' : '#f3f4f6', color: chofer.tipo === 'interno' ? '#27500A' : '#6b7280', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{chofer.tipo === 'interno' ? 'Interno' : 'Externo'}</span>
                 </div>
