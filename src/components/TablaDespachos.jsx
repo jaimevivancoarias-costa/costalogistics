@@ -208,40 +208,49 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         · Lbs prog.: <strong>{despacho.lbs_programadas?.toLocaleString()}</strong>
       </div>
       {!transportistaExistente && (
-        <div style={{ marginBottom: '14px' }}>
-          <label style={lblV}>Transportista *</label>
-          <SearchSelect options={transportistas} value={transportistaId}
-            onChange={v => {
-              setTransportistaId(v)
-              const t = transportistas.find(x => x.id === v)
-              setChoferNombreDespacho(t?.chofer_nombre || '')
-            }}
-            placeholder="Buscar por placa o nombre..."
-            renderOption={t => `${t.placa} — ${t.chofer_nombre}`}
-            renderValue={t => `${t.placa} — ${t.chofer_nombre}`} />
-        </div>
-      )}
-      {transportistaId && (
-        <div style={{ marginBottom: '14px' }}>
-          <label style={lblV}>Nombre chofer en este despacho</label>
-          <input style={inp} value={choferNombreDespacho}
-            onChange={e => setChoferNombreDespacho(e.target.value)}
-            placeholder="Nombre del chofer para este despacho..." />
-          <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '3px' }}>
-            Podés cambiar el nombre si el vehículo lo maneja otro chofer en este despacho
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+          <div>
+            <label style={lblV}>Placa *</label>
+            <SearchSelect
+              options={transportistas}
+              value={transportistaId}
+              onChange={v => {
+                setTransportistaId(v)
+                const t = transportistas.find(x => x.id === v)
+                setChoferNombreDespacho(t?.chofer_nombre || '')
+              }}
+              placeholder="Buscar placa..."
+              renderOption={t => t.placa}
+              renderValue={t => t.placa} />
+          </div>
+          <div>
+            <label style={lblV}>Nombre chofer en este despacho</label>
+            <input style={inp} value={choferNombreDespacho}
+              onChange={e => setChoferNombreDespacho(e.target.value)}
+              placeholder="Nombre del chofer..." />
+            <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>
+              Modificable si el vehículo lo maneja otro chofer
+            </div>
           </div>
         </div>
       )}
       {transportistaExistente && (
-        <div style={{ marginBottom: '14px' }}>
-          <div style={{ padding: '8px 12px', background: '#f0f4f8', borderRadius: '8px', marginBottom: '8px' }}>
-            <span style={{ fontWeight: '600' }}>{transportistaExistente.transportistas?.placa}</span>
-            <span style={{ marginLeft: '8px', color: '#6b7280' }}>{transportistaExistente.transportistas?.chofer_nombre}</span>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+          <div>
+            <label style={lblV}>Placa</label>
+            <div style={{ padding: '8px 12px', background: '#f0f4f8', borderRadius: '8px', fontWeight: '600', color: '#022847', fontSize: '13px' }}>
+              {transportistaExistente.transportistas?.placa}
+            </div>
           </div>
-          <label style={lblV}>Nombre chofer en este despacho</label>
-          <input style={inp} value={choferNombreDespacho}
-            onChange={e => setChoferNombreDespacho(e.target.value)}
-            placeholder="Nombre del chofer para este despacho..." />
+          <div>
+            <label style={lblV}>Nombre chofer en este despacho</label>
+            <input style={inp} value={choferNombreDespacho}
+              onChange={e => setChoferNombreDespacho(e.target.value)}
+              placeholder="Nombre del chofer..." />
+            <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>
+              Modificable si el vehículo lo maneja otro chofer
+            </div>
+          </div>
         </div>
       )}
       <div style={{ marginBottom: '14px' }}>
