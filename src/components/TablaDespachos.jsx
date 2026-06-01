@@ -664,11 +664,12 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   function abrirEdicionDespacho(d) {
     setEditandoDespacho(d.id)
     setPiscinasSeleccionadasEdit([])
-    // Pre-cargar piscinas de fincas adicionales existentes
     const fincasAd = d.fincas_adicionales || []
     fincasAd.forEach(fa => { if (fa.finca_id) cargarPiscinasFincaEdit(fa.finca_id) })
+    if (d.finca_id) cargarPiscinasFincaEdit(d.finca_id)
     setEditValues({
-      cliente_id: d.cliente_id || '', finca_id: d.finca_id || '', fincas_adicionales: d.fincas_adicionales || [],
+      cliente_id: d.cliente_id || '', finca_id: d.finca_id || '', piscina_id: d.piscina_id || '',
+      fincas_adicionales: d.fincas_adicionales || [],
       gramaje: d.gramaje || '', lbs_programadas: d.lbs_programadas || '', bins_programados: d.bins_programados || '',
       sacos_hielo: d.sacos_hielo ?? 0, sellos_cable: d.sellos_cable ?? 0, sellos_plastico: d.sellos_plastico ?? 0,
       sello_botella_cantidad: d.sello_botella_cantidad ?? 0, faja_cantidad: d.faja_cantidad ?? 0,
@@ -678,8 +679,9 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   }
 
   async function guardarEdicionDespacho(d) {
-    await supabaseCL.from('despachos').update({
+   await supabaseCL.from('despachos').update({
       cliente_id: editValues.cliente_id || null, finca_id: editValues.finca_id || null,
+      piscina_id: editValues.piscina_id || null,
       fincas_adicionales: editValues.fincas_adicionales || [], gramaje: editValues.gramaje || null,
       lbs_programadas: parseFloat(editValues.lbs_programadas) || 0, bins_programados: parseInt(editValues.bins_programados) || 0,
       sacos_hielo: parseInt(editValues.sacos_hielo) || 0, sellos_cable: parseInt(editValues.sellos_cable) || 0,
@@ -926,7 +928,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                 </div>
                                 <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={editValues.lbs_programadas} onChange={e => setEditValues(v => ({ ...v, lbs_programadas: e.target.value }))} /></div>
                                 <div><label style={lbl}>Bins</label><input type="number" inputMode="numeric" style={inp} value={editValues.bins_programados} onChange={e => setEditValues(v => ({ ...v, bins_programados: e.target.value }))} /></div>
-                                <div><label style={lbl}>Finca principal</label><SearchSelect options={fincas} value={editValues.finca_id || ''} onChange={v => setEditValues(ev => ({ ...ev, finca_id: v }))} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} /></div>
+                                <div><label style={lbl}>Finca principal</label><SearchSelect options={fincas} value={editValues.finca_id || ''} onChange={v => { setEditValues(ev => ({ ...ev, finca_id: v })); cargarPiscinasFincaEdit(v) }} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} /></div>
+                                <div><label style={lbl}>Piscina principal</label><SearchSelect options={piscinasPorFincaEdit[editValues.finca_id] || []} value={editValues.piscina_id || ''} onChange={v => setEditValues(ev => ({ ...ev, piscina_id: v }))} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} /></div>
                                 <div style={{ gridColumn: 'span 3' }}>
                                   <label style={lbl}>Fincas adicionales</label>
                         
