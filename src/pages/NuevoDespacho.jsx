@@ -115,11 +115,11 @@ export default function NuevoDespacho() {
   }, [boteForm.finca_id])
 
   useEffect(() => {
-    if (fincaForm.finca_id) {
-      supabaseCL.from('piscinas').select('id, numero').eq('finca_id', fincaForm.finca_id).eq('activa', true)
+    if (form.finca_id) {
+      supabaseCL.from('piscinas').select('id, numero').eq('finca_id', form.finca_id).eq('activa', true)
         .then(({ data }) => setPiscinasFinca((data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero))))
     } else setPiscinasFinca([])
-  }, [fincaForm.finca_id])
+  }, [form.finca_id, fincaForm.finca_id])
 
   async function cargarCatalogos() {
     const [g, t, c, fi] = await Promise.all([
