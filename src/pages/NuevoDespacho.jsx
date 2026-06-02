@@ -335,6 +335,7 @@ export default function NuevoDespacho() {
           kavetas_caladas: parseInt(c.kavetas_caladas) || 0,
           kavetas_conicas: parseInt(c.kavetas_conicas) || 0,
           gabarra_parent_id: dtGabarra.id,
+          observacion: c.observacion || null,
         })))
       }
     }
@@ -474,67 +475,6 @@ export default function NuevoDespacho() {
             )}
           </div>
 
-          {/* Gabarras maritimas */}
-          <div style={{ margin: '0 16px 16px', background: '#f0f4f8', borderRadius: '8px', padding: '12px 14px' }}>
-            <div style={{ fontSize: '11px', fontWeight: '600', color: '#022847', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Gabarras / botes maritimos</div>
-            {gabarrasSeleccionadas.map((g, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', background: '#fff', borderRadius: '6px', padding: '8px 10px', border: '0.5px solid #e5e7eb', marginBottom: '6px' }}>
-                <div>
-                  <div style={{ fontSize: '12px', fontWeight: '500' }}>{g.nombre}</div>
-                  {g.finca_nombre && <div style={{ fontSize: '11px', color: '#374151' }}>{g.finca_nombre}{g.piscina_numero ? ` P.${g.piscina_numero}` : ''}</div>}
-                  {g.lbs_programadas > 0 && <div style={{ fontSize: '11px', color: '#374151' }}>{g.lbs_programadas.toLocaleString()} lbs</div>}
-                  {g.observacion && <div style={{ fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {g.observacion}</div>}
-                </div>
-                <button onClick={() => quitarBote(i)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
-              </div>
-            ))}
-            {agregandoBote ? (
-              <div style={{ background: '#fff', borderRadius: '8px', padding: '12px', border: '0.5px solid #e5e7eb', marginTop: '8px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
-                  <div>
-                    <label style={lbl}>Gabarra / bote *</label>
-                    <SearchSelect options={gabarras} value={boteForm.gabarra_id} onChange={v => { setBoteForm(f => ({ ...f, gabarra_id: v })); setMostrandoNuevaGabarraND(false) }} placeholder="Buscar gabarra..." renderOption={g => g.nombre} renderValue={g => g.nombre} />
-                    <button onClick={() => setMostrandoNuevaGabarraND(v => !v)}
-                      style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
-                      {mostrandoNuevaGabarraND ? 'Cancelar' : '+ Nueva gabarra'}
-                    </button>
-                    {mostrandoNuevaGabarraND && (
-                      <NuevaGabarraInline
-                        onGuardado={nueva => {
-                          setGabarras(prev => [...prev, nueva])
-                          setBoteForm(f => ({ ...f, gabarra_id: nueva.id }))
-                          setMostrandoNuevaGabarraND(false)
-                        }}
-                        onCancelar={() => setMostrandoNuevaGabarraND(false)} />
-                    )}
-                  </div>
-                  <div>
-                    <label style={lbl}>Lbs programadas</label>
-                    <input type="number" inputMode="numeric" style={inp} value={boteForm.lbs_programadas} onChange={e => setBoteForm(f => ({ ...f, lbs_programadas: e.target.value }))} placeholder="0" />
-                  </div>
-                  <div>
-                    <label style={lbl}>Finca origen (si distinta)</label>
-                    <SearchSelect options={fincas} value={boteForm.finca_id} onChange={v => setBoteForm(f => ({ ...f, finca_id: v, piscina_id: '' }))} placeholder="Misma finca principal..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
-                  </div>
-                  <div>
-                    <label style={lbl}>Piscina</label>
-                    <SearchSelect options={piscinasBote} value={boteForm.piscina_id} onChange={v => setBoteForm(f => ({ ...f, piscina_id: v }))} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
-                  </div>
-                </div>
-                <div style={{ marginBottom: '10px' }}>
-                  <label style={lbl}>Observacion</label>
-                  <input type="text" style={inp} value={boteForm.observacion} onChange={e => setBoteForm(f => ({ ...f, observacion: e.target.value }))} placeholder="ej. Esto pesca en la madrugada del lunes" />
-                </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  <button onClick={agregarBote} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Agregar gabarra</button>
-                  <button onClick={() => setAgregandoBote(false)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
-                </div>
-              </div>
-            ) : (
-              <button onClick={() => setAgregandoBote(true)} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '6px' }}>+ Agregar gabarra</button>
-            )}
-          </div>
-
           {/* Gabarras con carros */}
           <div style={{ margin: '0 16px 16px', background: '#f0f4f8', borderRadius: '8px', padding: '12px 14px' }}>
             <div style={{ fontSize: '11px', fontWeight: '600', color: '#022847', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Planificación marítima</div>
@@ -575,12 +515,15 @@ export default function NuevoDespacho() {
                           { label: 'Kavetas cónicas', field: 'kavetas_conicas' },
                           { label: 'Metabisulfito (kg)', field: 'meta_entregado' },
                           { label: 'Sal (kg)', field: 'sal_entregada' },
-                        ].map(({ label, field }) => (
-                          <div key={field}>
-                            <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>{label}</label>
-                            <input type="number" style={inp} value={carro[field] || ''} onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, [field]: e.target.value }) }))} placeholder="0" />
-                          </div>
-                        ))}
+                      ].map(({ label, field }) => (
+                        <div key={field}>
+                          <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>{label}</label>
+                          <input type="number" style={inp} value={carro[field] || ''} onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, [field]: e.target.value }) }))} placeholder="0" />
+                        </div>
+                      ))}
+                      <div style={{ gridColumn: 'span 4', marginTop: '4px' }}>
+                        <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>Observacion</label>
+                        <input type="text" style={inp} value={carro.observacion || ''} onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, observacion: e.target.value }) }))} placeholder="Notas del carro..." />
                       </div>
                     </div>
                   </div>
@@ -592,6 +535,43 @@ export default function NuevoDespacho() {
               </div>
             ))}
             {gabarrasSeleccionadas.length === 0 && <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin gabarras agregadas</div>}
+            {agregandoBote ? (
+              <div style={{ background: '#fff', borderRadius: '8px', padding: '12px', border: '0.5px solid #B5D4F4', marginTop: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+                  <div>
+                    <label style={lbl}>Gabarra / bote *</label>
+                    <SearchSelect options={gabarras} value={boteForm.gabarra_id} onChange={v => { setBoteForm(f => ({ ...f, gabarra_id: v })); setMostrandoNuevaGabarraND(false) }} placeholder="Buscar gabarra..." renderOption={g => g.nombre} renderValue={g => g.nombre} />
+                    <button onClick={() => setMostrandoNuevaGabarraND(v => !v)}
+                      style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+                      {mostrandoNuevaGabarraND ? 'Cancelar' : '+ Nueva gabarra'}
+                    </button>
+                    {mostrandoNuevaGabarraND && (
+                      <NuevaGabarraInline
+                        onGuardado={nueva => {
+                          setGabarras(prev => [...prev, nueva])
+                          setBoteForm(f => ({ ...f, gabarra_id: nueva.id }))
+                          setMostrandoNuevaGabarraND(false)
+                        }}
+                        onCancelar={() => setMostrandoNuevaGabarraND(false)} />
+                    )}
+                  </div>
+                  <div>
+                    <label style={lbl}>Lbs programadas</label>
+                    <input type="number" style={inp} value={boteForm.lbs_programadas} onChange={e => setBoteForm(f => ({ ...f, lbs_programadas: e.target.value }))} placeholder="0" />
+                  </div>
+                  <div style={{ gridColumn: 'span 2' }}>
+                    <label style={lbl}>Observacion</label>
+                    <input type="text" style={inp} value={boteForm.observacion} onChange={e => setBoteForm(f => ({ ...f, observacion: e.target.value }))} placeholder="ej. Pesca en la madrugada" />
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button onClick={agregarBote} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Agregar gabarra</button>
+                  <button onClick={() => setAgregandoBote(false)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
+                </div>
+              </div>
+            ) : (
+              <button onClick={() => setAgregandoBote(true)} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '6px' }}>+ Agregar gabarra</button>
+            )}
           </div>
 
           {/* Materiales */}
