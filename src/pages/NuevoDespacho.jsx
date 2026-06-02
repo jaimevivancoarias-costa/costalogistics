@@ -451,16 +451,22 @@ export default function NuevoDespacho() {
                     <SearchSelect
                       options={fincas.filter(f => f.id !== form.finca_id && !fincasAdicionales.find(fa => fa.finca_id === f.id))}
                       value={fincaForm.finca_id}
-                      onChange={v => setFincaForm(f => ({ ...f, finca_id: v, piscina_id: '' }))}
+                      onChange={v => {
+                        setFincaForm(f => ({ ...f, finca_id: v, piscina_id: '' }))
+                        if (v && !piscinasPorFincaCarro[v]) {
+                          supabaseCL.from('piscinas').select('id, numero').eq('finca_id', v).eq('activa', true)
+                            .then(({ data }) => setPiscinasPorFincaCarro(p => ({ ...p, [v]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
+                        }
+                      }}
                       placeholder="Buscar finca..."
                       renderOption={f => f.nombre}
                       renderValue={f => f.nombre}
                     />
                   </div>
                   <div>
-                    <label style={lbl}>Piscina</label>
-                    <SearchSelect options={piscinasFinca} value={fincaForm.piscina_id} onChange={v => setFincaForm(f => ({ ...f, piscina_id: v }))} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
-                  </div>
+                  <label style={lbl}>Piscina</label>
+                  <SearchSelect options={piscinasPorFincaCarro[fincaForm.finca_id] || []} value={fincaForm.piscina_id} onChange={v => setFincaForm(f => ({ ...f, piscina_id: v }))} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+                </div>
                 </div>
                 <div style={{ display: 'flex', gap: '6px' }}>
                   <button onClick={agregarFinca} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Agregar finca</button>
