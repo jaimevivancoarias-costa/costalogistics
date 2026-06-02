@@ -322,7 +322,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                   setMostrandoNuevaPlaca(false)
                 }}
                 placeholder="Buscar placa..."
-                renderOption={t => t.placa}
+                renderOption={t => `${t.placa} — ${t.chofer_nombre}`}
                 renderValue={t => t.placa} />
               <button onClick={() => setMostrandoNuevaPlaca(v => !v)}
                 style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
@@ -584,7 +584,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
           <SearchSelect options={transportistasDisponibles} value="" onChange={id => {
             agregarChofer(id)
             setMostrandoNuevaPlacaLP(false)
-          }} placeholder="Buscar por placa..." renderOption={t => t.placa} renderValue={t => t.placa} />
+          }} placeholder="Buscar por placa..." renderOption={t => `${t.placa} — ${t.chofer_nombre}`} renderValue={t => t.placa} />
           <button onClick={() => setMostrandoNuevaPlacaLP(v => !v)}
             style={{ background: 'none', border: 'none', color: '#15803d', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
             {mostrandoNuevaPlacaLP ? 'Cancelar' : '+ Nueva placa'}
@@ -1078,7 +1078,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                               setMostrandoNuevaPlacaMaritimo(false)
                                             }}
                                             placeholder="Buscar placa..."
-                                            renderOption={t => t.placa}
+                                            renderOption={t => `${t.placa} — ${t.chofer_nombre}`}
                                             renderValue={t => t.placa} />
                                           <button onClick={() => setMostrandoNuevaPlacaMaritimo(v => !v)}
                                             style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
