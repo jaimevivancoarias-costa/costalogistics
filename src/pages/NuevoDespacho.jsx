@@ -521,10 +521,10 @@ export default function NuevoDespacho() {
                           <input type="number" style={inp} value={carro[field] || ''} onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, [field]: e.target.value }) }))} placeholder="0" />
                         </div>
                       ))}
-                      <div style={{ gridColumn: 'span 4', marginTop: '4px' }}>
+                    </div>
+                    <div style={{ marginTop: '4px' }}>
                         <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>Observacion</label>
-                        <input type="text" style={inp} value={carro.observacion || ''} onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, observacion: e.target.value }) }))} placeholder="Notas del carro..." />
-                      </div>
+                       <input type="text" style={inp} value={carro.observacion || ''} onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, observacion: e.target.value }) }))} placeholder="Notas del carro..." />
                     </div>
                   </div>
                 ))}
