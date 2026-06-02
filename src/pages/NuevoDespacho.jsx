@@ -311,9 +311,6 @@ export default function NuevoDespacho() {
       ingresado_por: perfil?.id, estado: 'planificado',
     }).select().single()
     if (error) { alert('Error al guardar: ' + error.message); setLoading(false); return }
-    if (gabarrasSeleccionadas.length > 0) {
-      await supabaseCL.from('despacho_transportistas').insert(gabarrasSeleccionadas.map(g => ({ despacho_id: despacho.id, gabarra_id: g.gabarra_id, finca_id: g.finca_id || null, piscina_id: g.piscina_id || null, lbs_programadas: g.lbs_programadas || 0, observacion: g.observacion || null, tipo: 'maritimo' })))
-    }
     for (const g of gabarrasSeleccionadas) {
       const { data: dtGabarra } = await supabaseCL.from('despacho_transportistas').insert({
         despacho_id: despacho.id, gabarra_id: g.gabarra_id, tipo: 'maritimo',
@@ -344,7 +341,6 @@ export default function NuevoDespacho() {
     setLoading(false)
     navigate('/')
   }
-
   const inp = { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '13px', background: '#fff', color: '#111827' }
   const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }
   const lblG = { ...lbl, color: '#3B6D11' }
