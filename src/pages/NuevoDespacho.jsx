@@ -320,6 +320,7 @@ export default function NuevoDespacho() {
         despacho_id: despacho.id, gabarra_id: g.gabarra_id, tipo: 'maritimo',
         lbs_programadas: g.lbs_programadas || 0, observacion: g.observacion || null
       }).select().single()
+      console.log('gabarra guardada:', dtGabarra, 'carros:', g.carros)
       if (dtGabarra && g.carros?.length) {
         await supabaseCL.from('despacho_transportistas').insert(g.carros.map(c => ({
           despacho_id: despacho.id,
