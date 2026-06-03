@@ -1165,9 +1165,9 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                       { label: 'Bins', value: d.bins_programados || '—' },
                                       { label: 'Finca', value: [d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null, ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}`))].filter(Boolean).join(' / ') || '—' },
                                       ...(d.tipo_despacho === 'externo' ? [
-                                        { label: 'Cliente final', value: d.cliente_final_externo || '—' },
-                                        { label: 'Destino', value: d.destino_externo || '—' },
-                                        { label: 'Gabarra externa', value: d.gabarra_externa || '—' },
+                                        { label: 'Origen', value: d.destino_externo || '—' },
+                                        { label: 'Piscinas', value: d.piscinas_externo || '—' },
+                                        { label: 'Destino', value: d.cliente_final_externo || '—' },
                                         { label: 'Muelle', value: d.muelle || '—' },
                                       ] : []),
                                     ].map((item, i) => (
