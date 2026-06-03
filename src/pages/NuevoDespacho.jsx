@@ -142,6 +142,35 @@ function NuevaGabarraInline({ onGuardado, onCancelar }) {
   )
 }
 
+function NuevoClienteInline({ onGuardado, onCancelar }) {
+  const [nombre, setNombre] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }
+
+  async function guardar() {
+    if (!nombre.trim()) { setError('Nombre es obligatorio'); return }
+    setSaving(true); setError('')
+    const { data: nuevo, error: err } = await supabaseCL.from('clientes').insert({
+      nombre: nombre.toUpperCase().trim(), activo: true
+    }).select().single()
+    if (err) { setError('Error al guardar'); setSaving(false); return }
+    onGuardado(nuevo)
+  }
+
+  return (
+    <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '8px', padding: '12px', marginTop: '8px' }}>
+      <div style={{ fontSize: '11px', fontWeight: '600', color: '#0369a1', marginBottom: '8px', textTransform: 'uppercase' }}>Registrar nuevo cliente</div>
+      {error && <div style={{ fontSize: '11px', color: '#dc2626', marginBottom: '6px' }}>{error}</div>}
+      <input style={inp} value={nombre} onChange={e => setNombre(e.target.value)} placeholder="NOMBRE DEL CLIENTE" />
+      <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+        <button onClick={guardar} disabled={saving} style={{ background: saving ? '#93c5fd' : '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>{saving ? 'Guardando...' : 'Guardar y usar'}</button>
+        <button onClick={onCancelar} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
+      </div>
+    </div>
+  )
+}
+
 export default function NuevoDespacho() {
   const { perfil } = useAuth()
   const navigate = useNavigate()
@@ -155,6 +184,7 @@ export default function NuevoDespacho() {
   const [loading, setLoading] = useState(false)
   const mesActual = new Date().getMonth() + 1
   const [multiplicador, setMultiplicador] = useState(mesActual >= 2 && mesActual <= 5 ? 23 : 22)
+  const [mostrandoNuevoCliente, setMostrandoNuevoCliente] = useState(false)
 
   const [gabarrasSeleccionadas, setGabarrasSeleccionadas] = useState([])
   const [agregandoBote, setAgregandoBote] = useState(false)
@@ -412,55 +442,70 @@ export default function NuevoDespacho() {
           <div style={{ padding: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
             <div>
               <label style={lbl}>Cliente *</label>
-              <SearchSelect options={clientes} value={form.cliente_id} onChange={v => set('cliente_id', v)} placeholder="Buscar cliente..." renderOption={c => c.nombre} renderValue={c => c.nombre} />
-            </div>
-            <div>
-              <label style={lbl}>Finca origen (principal)</label>
-              <SearchSelect options={fincas} value={form.finca_id} onChange={v => set('finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
-            </div>
-            <div>
-              <label style={lbl}>Piscinas</label>
-              <SearchSelect
-                options={piscinasFinca.filter(p => !piscinasSeleccionadasFinca.find(s => s.id === p.id))}
-                value=""
-                onChange={v => agregarPiscinaFinca(v)}
-                placeholder="Agregar piscina..."
-                renderOption={p => `P.${p.numero}`}
-                renderValue={p => `P.${p.numero}`}
-              />
-              {piscinasSeleccionadasFinca.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
-                  {piscinasSeleccionadasFinca.map(p => (
-                    <div key={p.id} style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      P.{p.numero}
-                      <button onClick={() => quitarPiscinaFinca(p.id)} style={{ background: 'none', border: 'none', color: '#0C447C', cursor: 'pointer', fontSize: '11px', padding: '0', lineHeight: 1 }}>✕</button>
-                    </div>
-                  ))}
-                </div>
+              <SearchSelect options={clientes} value={form.cliente_id} onChange={v => { set('cliente_id', v); setMostrandoNuevoCliente(false) }} placeholder="Buscar cliente..." renderOption={c => c.nombre} renderValue={c => c.nombre} />
+              <button onClick={() => setMostrandoNuevoCliente(v => !v)}
+                style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+                {mostrandoNuevoCliente ? 'Cancelar' : '+ Nuevo cliente'}
+              </button>
+              {mostrandoNuevoCliente && (
+                <NuevoClienteInline
+                  onGuardado={nuevo => {
+                    setClientes(prev => [...prev, nuevo])
+                    set('cliente_id', nuevo.id)
+                    setMostrandoNuevoCliente(false)
+                  }}
+                  onCancelar={() => setMostrandoNuevoCliente(false)} />
               )}
             </div>
+            {form.tipo_despacho !== 'externo' ? (
+              <>
+                <div>
+                  <label style={lbl}>Finca origen (principal)</label>
+                  <SearchSelect options={fincas} value={form.finca_id} onChange={v => set('finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                </div>
+                <div>
+                  <label style={lbl}>Piscinas</label>
+                  <SearchSelect
+                    options={piscinasFinca.filter(p => !piscinasSeleccionadasFinca.find(s => s.id === p.id))}
+                    value=""
+                    onChange={v => agregarPiscinaFinca(v)}
+                    placeholder="Agregar piscina..."
+                    renderOption={p => `P.${p.numero}`}
+                    renderValue={p => `P.${p.numero}`} />
+                  {piscinasSeleccionadasFinca.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
+                      {piscinasSeleccionadasFinca.map(p => (
+                        <div key={p.id} style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          P.{p.numero}
+                          <button onClick={() => quitarPiscinaFinca(p.id)} style={{ background: 'none', border: 'none', color: '#0C447C', cursor: 'pointer', fontSize: '11px', padding: '0', lineHeight: 1 }}>✕</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label style={lbl}>Origen</label>
+                  <input style={inp} value={form.destino_externo} onChange={e => set('destino_externo', e.target.value)} placeholder="ej. Finca Las Palmas..." />
+                </div>
+                <div>
+                  <label style={lbl}>Piscinas</label>
+                  <input style={inp} value={form.muelle} onChange={e => set('muelle', e.target.value)} placeholder="ej. P.1, P.2, P.3..." />
+                </div>
+              </>
+            )}
             <div>
               <label style={lbl}>Fecha</label>
               <input type="date" style={inp} value={form.fecha} onChange={e => set('fecha', e.target.value)} />
             </div>
-            {form.tipo_despacho === 'externo' && <>
+            {{form.tipo_despacho === 'externo' && (
               <div>
-                <label style={lbl}>Cliente final</label>
-                <input style={inp} value={form.cliente_final_externo} onChange={e => set('cliente_final_externo', e.target.value)} placeholder="Nombre cliente externo..." />
+                <label style={lbl}>Destino</label>
+                <input style={inp} value={form.cliente_final_externo} onChange={e => set('cliente_final_externo', e.target.value)} placeholder="ej. Planta EXPALSA Machala..." />
               </div>
-              <div>
-                <label style={lbl}>Destino (finca)</label>
-                <input style={inp} value={form.destino_externo} onChange={e => set('destino_externo', e.target.value)} placeholder="Nombre de la finca destino..." />
-              </div>
-              <div>
-                <label style={lbl}>Gabarra / bote</label>
-                <input style={inp} value={form.gabarra_externa} onChange={e => set('gabarra_externa', e.target.value)} placeholder="Nombre de la gabarra..." />
-              </div>
-              <div>
-                <label style={lbl}>Muelle</label>
-                <input style={inp} value={form.muelle} onChange={e => set('muelle', e.target.value)} placeholder="ej. Muelle Jambelí..." />
-              </div>
-            </>}
+            )}
             <div>
               <label style={lbl}>Lbs programadas</label>
               <input type="number" style={inp} value={form.lbs_programadas} onChange={e => set('lbs_programadas', e.target.value)} placeholder="ej. 10000" />
@@ -471,49 +516,50 @@ export default function NuevoDespacho() {
             </div>
           </div>
 
-          {/* Fincas adicionales */}
-          <div style={{ margin: '0 16px 16px', background: '#f0f4f8', borderRadius: '8px', padding: '12px 14px' }}>
-            <div style={{ fontSize: '11px', fontWeight: '600', color: '#022847', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Fincas adicionales</div>
-            {fincasAdicionales.map((f, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#fff', borderRadius: '6px', padding: '8px 10px', border: '0.5px solid #e5e7eb', marginBottom: '6px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '500' }}>{f.finca_nombre}{formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}</div>
-                <button onClick={() => quitarFinca(i)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
-              </div>
-            ))}
-            {agregandoFinca ? (
-              <div style={{ background: '#fff', borderRadius: '8px', padding: '12px', border: '0.5px solid #e5e7eb', marginTop: '8px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
-                  <div>
-                    <label style={lbl}>Finca *</label>
-                    <SearchSelect
-                      options={fincas.filter(f => f.id !== form.finca_id && !fincasAdicionales.find(fa => fa.finca_id === f.id))}
-                      value={fincaForm.finca_id}
-                      onChange={v => {
-                        setFincaForm(f => ({ ...f, finca_id: v, piscina_id: '' }))
-                        if (v && !piscinasPorFincaCarro[v]) {
-                          supabaseCL.from('piscinas').select('id, numero').eq('finca_id', v).eq('activa', true)
-                            .then(({ data }) => setPiscinasPorFincaCarro(p => ({ ...p, [v]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
-                        }
-                      }}
-                      placeholder="Buscar finca..."
-                      renderOption={f => f.nombre}
-                      renderValue={f => f.nombre}
-                    />
+          {form.tipo_despacho !== 'externo' && (
+            <div style={{ margin: '0 16px 16px', background: '#f0f4f8', borderRadius: '8px', padding: '12px 14px' }}>
+              <div style={{ fontSize: '11px', fontWeight: '600', color: '#022847', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Fincas adicionales</div>
+              {fincasAdicionales.map((f, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#fff', borderRadius: '6px', padding: '8px 10px', border: '0.5px solid #e5e7eb', marginBottom: '6px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '500' }}>{f.finca_nombre}{formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}</div>
+                  <button onClick={() => quitarFinca(i)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                </div>
+              ))}
+              {agregandoFinca ? (
+                <div style={{ background: '#fff', borderRadius: '8px', padding: '12px', border: '0.5px solid #e5e7eb', marginTop: '8px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+                    <div>
+                      <label style={lbl}>Finca *</label>
+                      <SearchSelect
+                        options={fincas.filter(f => f.id !== form.finca_id && !fincasAdicionales.find(fa => fa.finca_id === f.id))}
+                        value={fincaForm.finca_id}
+                        onChange={v => {
+                          setFincaForm(f => ({ ...f, finca_id: v, piscina_id: '' }))
+                          if (v && !piscinasPorFincaCarro[v]) {
+                            supabaseCL.from('piscinas').select('id, numero').eq('finca_id', v).eq('activa', true)
+                              .then(({ data }) => setPiscinasPorFincaCarro(p => ({ ...p, [v]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
+                          }
+                        }}
+                        placeholder="Buscar finca..."
+                        renderOption={f => f.nombre}
+                        renderValue={f => f.nombre}
+                      />
+                    </div>
+                    <div>
+                    <label style={lbl}>Piscina</label>
+                    <SearchSelect options={piscinasPorFincaCarro[fincaForm.finca_id] || []} value={fincaForm.piscina_id} onChange={v => setFincaForm(f => ({ ...f, piscina_id: v }))} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
                   </div>
-                  <div>
-                  <label style={lbl}>Piscina</label>
-                  <SearchSelect options={piscinasPorFincaCarro[fincaForm.finca_id] || []} value={fincaForm.piscina_id} onChange={v => setFincaForm(f => ({ ...f, piscina_id: v }))} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button onClick={agregarFinca} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Agregar finca</button>
+                    <button onClick={() => setAgregandoFinca(false)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
+                  </div>
                 </div>
-                </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  <button onClick={agregarFinca} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Agregar finca</button>
-                  <button onClick={() => setAgregandoFinca(false)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
-                </div>
-              </div>
-            ) : (
-              <button onClick={() => setAgregandoFinca(true)} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '6px' }}>+ Agregar finca</button>
-            )}
-          </div>
+              ) : (
+                <button onClick={() => setAgregandoFinca(true)} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '6px' }}>+ Agregar finca</button>
+              )}
+            </div>
+          )}
 
           {/* Gabarras con carros */}
           <div style={{ margin: '0 16px 16px', background: '#f0f4f8', borderRadius: '8px', padding: '12px 14px' }}>
