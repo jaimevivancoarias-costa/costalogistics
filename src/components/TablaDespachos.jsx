@@ -876,6 +876,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   const [carrosMaritimosPorDespacho, setCarrosMaritimosPorDespacho] = useState({})
   const [agregandoMaritimo, setAgregandoMaritimo] = useState(null)
   const [agregandoChofer, setAgregandoChofer] = useState(null)
+  const [editandoGabarra, setEditandoGabarra] = useState(null)
   const [liqPorDespacho, setLiqPorDespacho] = useState({})
   const [agregandoChoferData, setAgregandoChoferData] = useState(null)
   const [mostrandoNuevaPlacaMaritimo, setMostrandoNuevaPlacaMaritimo] = useState(false)
@@ -1216,8 +1217,28 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                             </span>
                                             {tm.observacion && <div style={{ fontSize: '11px', color: '#d97706', fontStyle: 'italic', marginTop: '2px' }}>⚠ {tm.observacion}</div>}
                                           </div>
-                                          {!soloLectura && <button onClick={async () => { await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
+                                          {!soloLectura && (
+                                            <div style={{ display: 'flex', gap: '4px' }}>
+                                              <button onClick={() => setEditandoGabarra(editandoGabarra === tm.id ? null : tm.id)}
+                                                style={{ background: 'none', border: '1px solid #B5D4F4', color: '#0C447C', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>
+                                                {editandoGabarra === tm.id ? 'Cancelar' : 'Editar'}
+                                              </button>
+                                              <button onClick={async () => { await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                                            </div>
+                                          )}
                                         </div>
+                                        {editandoGabarra === tm.id && (
+                                          <FormMaritimoInline
+                                            despachoId={d.id}
+                                            gabarras={gabarras}
+                                            maritimosExistentes={maritimos}
+                                            transportistas={transportistas}
+                                            fincas={fincas}
+                                            gabarraExistente={tm}
+                                            carrosExistentes={(carrosMaritimosPorDespacho[d.id] || []).filter(c => c.gabarra_parent_id === tm.id)}
+                                            onGuardado={() => { setEditandoGabarra(null); cargarDespachos() }}
+                                            onCancelar={() => setEditandoGabarra(null)} />
+                                        )}
                                         {carros.map((c, ci) => (
                                           <div key={ci} style={{ background: '#fff', border: '0.5px solid #B5D4F4', borderRadius: '6px', padding: '8px 10px', marginBottom: '6px' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
@@ -1386,20 +1407,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                   />
                                 </div>
                               </div>
-                              <EditSeccion titulo="Materiales" color="#3B6D11">
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-                                  <div><label style={lblG}>Sacos hielo</label><input type="number" inputMode="numeric" style={inp} value={editValues.sacos_hielo} onChange={e => setEditValues(v => ({ ...v, sacos_hielo: e.target.value }))} /></div>
-                                  <div><label style={lblG}>Sellos cable</label><input type="number" inputMode="numeric" style={inp} value={editValues.sellos_cable} onChange={e => setEditValues(v => ({ ...v, sellos_cable: e.target.value }))} /></div>
-                                  <div><label style={lblG}>Sellos plastico</label><input type="number" inputMode="numeric" style={inp} value={editValues.sellos_plastico} onChange={e => setEditValues(v => ({ ...v, sellos_plastico: e.target.value }))} /></div>
-                                  <div><label style={lblG}>Sellos botella</label><input type="number" inputMode="numeric" style={inp} value={editValues.sello_botella_cantidad} onChange={e => setEditValues(v => ({ ...v, sello_botella_cantidad: e.target.value }))} /></div>
-                                  <div><label style={lblG}>Fajas</label><input type="number" inputMode="numeric" style={inp} value={editValues.faja_cantidad} onChange={e => setEditValues(v => ({ ...v, faja_cantidad: e.target.value }))} /></div>
-                                  <div><label style={lblG}>Kavetas caladas</label><input type="number" inputMode="numeric" style={inp} value={editValues.kavetas_caladas} onChange={e => setEditValues(v => ({ ...v, kavetas_caladas: e.target.value }))} /></div>
-                                  <div><label style={lblG}>Kavetas conicas</label><input type="number" inputMode="numeric" style={inp} value={editValues.kavetas_conicas} onChange={e => setEditValues(v => ({ ...v, kavetas_conicas: e.target.value }))} /></div>
-                                  <div><label style={lblG}>Metabisulfito (kg)</label><input type="number" inputMode="numeric" style={inp} value={editValues.meta_entregado} onChange={e => setEditValues(v => ({ ...v, meta_entregado: e.target.value }))} /></div>
-                                  <div><label style={lblG}>Sal (kg)</label><input type="number" inputMode="numeric" style={inp} value={editValues.sal_entregada} onChange={e => setEditValues(v => ({ ...v, sal_entregada: e.target.value }))} /></div>
-                                </div>
-                                <div style={{ marginTop: '10px' }}><label style={lbl}>Observacion</label><textarea style={{ ...inp, height: '60px', resize: 'vertical' }} value={editValues.observacion} onChange={e => setEditValues(v => ({ ...v, observacion: e.target.value }))} /></div>
-                              </EditSeccion>
                               <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
                                 <button onClick={() => guardarEdicionDespacho(d)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>Guardar cambios</button>
                                 <button onClick={() => setEditandoDespacho(null)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '9px 14px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>Cancelar</button>
