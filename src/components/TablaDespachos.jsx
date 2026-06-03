@@ -1121,27 +1121,40 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                   {maritimos.length === 0 && agregandoMaritimo !== d.id && agregandoChofer !== d.id && (<div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin datos maritimos</div>)}
                                   {maritimos.map((tm, i) => {
                                     const carros = (carrosMaritimosPorDespacho[d.id] || []).filter(c => c.gabarra_parent_id === tm.id)
+                                    const totalLbs = carros.reduce((s, c) => s + (c.lbs_programadas || 0), 0)
+                                    const totalBins = carros.reduce((s, c) => s + (c.bins_total || 0), 0)
+                                    const totalMat = {
+                                      sacos_hielo: carros.reduce((s, c) => s + (c.sacos_hielo || 0), 0),
+                                      sellos_cable: carros.reduce((s, c) => s + (c.sellos_cable || 0), 0),
+                                      sellos_plastico: carros.reduce((s, c) => s + (c.sellos_plastico || 0), 0),
+                                      sello_botella: carros.reduce((s, c) => s + (c.sello_botella || 0), 0),
+                                      fajas: carros.reduce((s, c) => s + (c.fajas || 0), 0),
+                                      kavetas_caladas: carros.reduce((s, c) => s + (c.kavetas_caladas || 0), 0),
+                                      kavetas_conicas: carros.reduce((s, c) => s + (c.kavetas_conicas || 0), 0),
+                                      meta_entregado: carros.reduce((s, c) => s + (c.meta_entregado || 0), 0),
+                                      sal_entregada: carros.reduce((s, c) => s + (c.sal_entregada || 0), 0),
+                                    }
                                     return (
-                                      <div key={i} style={{ background: '#f0f4f8', borderRadius: '8px', padding: '10px', marginBottom: '8px' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: carros.length > 0 ? '8px' : '0' }}>
+                                      <div key={i} style={{ background: '#E6F1FB', border: '0.5px solid #B5D4F4', borderRadius: '8px', padding: '12px', marginBottom: '8px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                                           <div>
-                                            <span style={{ fontSize: '13px', fontWeight: '600', color: '#022847' }}>{tm.gabarras?.nombre}</span>
-                                            {tm.lbs_programadas > 0 && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#374151' }}>{tm.lbs_programadas?.toLocaleString()} lbs</span>}
-                                            {carros.length > 0 && <span style={{ marginLeft: '8px', background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{carros.length} carro{carros.length !== 1 ? 's' : ''}</span>}
+                                            <span style={{ fontSize: '13px', fontWeight: '600', color: '#042C53' }}>{tm.gabarras?.nombre}</span>
+                                            <span style={{ marginLeft: '8px', background: '#B5D4F4', color: '#042C53', fontSize: '11px', padding: '2px 10px', borderRadius: '20px' }}>
+                                              {carros.length} carro{carros.length !== 1 ? 's' : ''} · {totalLbs.toLocaleString()} lbs · {totalBins} bins
+                                            </span>
                                             {tm.observacion && <div style={{ fontSize: '11px', color: '#d97706', fontStyle: 'italic', marginTop: '2px' }}>⚠ {tm.observacion}</div>}
                                           </div>
                                           {!soloLectura && <button onClick={async () => { await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
                                         </div>
                                         {carros.map((c, ci) => (
-                                          <div key={ci} style={{ background: '#fff', border: '0.5px solid #B5D4F4', borderRadius: '6px', padding: '8px 10px', marginBottom: '6px' }}>
+                                          <div key={ci} style={{ background: '#fff', border: '0.5px solid #B5D4F4', borderRadius: '6px', padding: '10px', marginBottom: '6px' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                                               <div>
-                                                <span style={{ fontSize: '12px', fontWeight: '600', color: '#022847' }}>{c.transportistas?.placa}</span>
+                                                <span style={{ fontSize: '13px', fontWeight: '600', color: '#022847' }}>{c.transportistas?.placa}</span>
                                                 <span style={{ marginLeft: '8px', fontSize: '12px', color: '#374151' }}>{c.chofer_nombre_despacho || c.transportistas?.chofer_nombre}</span>
-                                                {c.clientes?.nombre && <span style={{ marginLeft: '8px', background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{c.clientes.nombre}</span>}
-                                                {c.fincas?.nombre && <span style={{ marginLeft: '6px', fontSize: '11px', color: '#6b7280' }}>{c.fincas.nombre}{c.piscinas?.numero ? ` P.${c.piscinas.numero}` : ''}</span>}
+                                                {c.fincas?.nombre && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#6b7280' }}>{c.fincas.nombre}{c.piscinas?.numero ? ` P.${c.piscinas.numero}` : ''}</span>}
                                               </div>
-                                              <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{c.bins_total || 0} bins · {c.lbs_programadas?.toLocaleString() || 0} lbs</span>
+                                              <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{c.bins_total || 0} bins · {(c.lbs_programadas || 0).toLocaleString()} lbs</span>
                                             </div>
                                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                                               {[
@@ -1155,14 +1168,36 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                                 { label: 'Metabisulfito', value: c.meta_entregado },
                                                 { label: 'Sal (kg)', value: c.sal_entregada },
                                               ].filter(x => x.value > 0).map((x, i) => (
-                                                <div key={i} style={{ background: '#EAF3DE', padding: '2px 8px', borderRadius: '20px', fontSize: '11px' }}>
-                                                  <span style={{ color: '#3B6D11' }}>{x.label}: </span>
-                                                  <span style={{ fontWeight: '500', color: '#27500A' }}>{x.value}</span>
-                                                </div>
+                                                <span key={i} style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>
+                                                  {x.label}: {x.value}
+                                                </span>
+                                              ))}
+                                            </div>
+                                            {c.observacion && <div style={{ marginTop: '6px', fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {c.observacion}</div>}
+                                          </div>
+                                        ))}
+                                        {carros.length > 0 && (
+                                          <div style={{ background: '#EAF3DE', borderRadius: '6px', padding: '8px 10px', marginTop: '6px' }}>
+                                            <div style={{ fontSize: '10px', fontWeight: '600', color: '#27500A', textTransform: 'uppercase', marginBottom: '6px' }}>Total materiales gabarra</div>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                              {[
+                                                { label: 'Sacos hielo', value: totalMat.sacos_hielo },
+                                                { label: 'Sellos cable', value: totalMat.sellos_cable },
+                                                { label: 'Sellos plástico', value: totalMat.sellos_plastico },
+                                                { label: 'Sellos botella', value: totalMat.sello_botella },
+                                                { label: 'Fajas', value: totalMat.fajas },
+                                                { label: 'Kavetas cal.', value: totalMat.kavetas_caladas },
+                                                { label: 'Kavetas cón.', value: totalMat.kavetas_conicas },
+                                                { label: 'Metabisulfito', value: totalMat.meta_entregado },
+                                                { label: 'Sal (kg)', value: totalMat.sal_entregada },
+                                              ].filter(x => x.value > 0).map((x, i) => (
+                                                <span key={i} style={{ background: '#fff', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>
+                                                  {x.label}: {x.value}
+                                                </span>
                                               ))}
                                             </div>
                                           </div>
-                                        ))}
+                                        )}
                                       </div>
                                     )
                                   })}
