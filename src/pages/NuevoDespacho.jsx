@@ -241,9 +241,13 @@ export default function NuevoDespacho() {
   function agregarBote() {
     if (!boteForm.gabarra_id) { alert('Selecciona una gabarra'); return }
     const g = gabarras.find(x => x.id === boteForm.gabarra_id)
-    const f = fincas.find(x => x.id === boteForm.finca_id)
-    const p = piscinasBote.find(x => x.id === boteForm.piscina_id)
-    setGabarrasSeleccionadas(prev => [...prev, { gabarra_id: boteForm.gabarra_id, nombre: g?.nombre, finca_id: boteForm.finca_id || null, finca_nombre: f?.nombre || null, piscina_id: boteForm.piscina_id || null, piscina_numero: p?.numero || null, lbs_programadas: parseFloat(boteForm.lbs_programadas) || 0, observacion: boteForm.observacion || '' }])
+    setGabarrasSeleccionadas(prev => [...prev, {
+      gabarra_id: boteForm.gabarra_id,
+      nombre: g?.nombre,
+      lbs_programadas: parseFloat(boteForm.lbs_programadas) || 0,
+      observacion: boteForm.observacion || '',
+      carros: []
+    }])
     setBoteForm({ gabarra_id: '', finca_id: '', piscina_id: '', lbs_programadas: '', observacion: '' })
     setAgregandoBote(false)
   }
