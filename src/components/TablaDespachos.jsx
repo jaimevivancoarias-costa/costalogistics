@@ -1138,7 +1138,10 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                       <span style={{ background: dts.length > 0 ? '#EAF3DE' : '#f3f4f6', color: dts.length > 0 ? '#27500A' : '#9ca3af', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500' }}>{dts.length} camion{dts.length !== 1 ? 'es' : ''}</span>
                     </td>
                     <td style={{ padding: '8px 10px' }}>
-                      <span style={{ background: bg, color, display: 'inline-block', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500' }}>{d.estado ? d.estado.charAt(0).toUpperCase() + d.estado.slice(1) : 'Planificado'}</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <span style={{ background: bg, color, display: 'inline-block', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500' }}>{d.estado ? d.estado.charAt(0).toUpperCase() + d.estado.slice(1) : 'Planificado'}</span>
+                        {d.tipo_despacho === 'externo' && <span style={{ background: '#FAEEDA', color: '#633806', display: 'inline-block', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500' }}>Externo</span>}
+                      </div>
                     </td>
                     <td style={{ padding: '8px 10px' }} onClick={e => e.stopPropagation()}>
                       {!soloLectura && <button onClick={() => borrarDespacho(d)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
@@ -1161,6 +1164,12 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                       { label: 'Lbs programadas', value: d.lbs_programadas?.toLocaleString() || '—' },
                                       { label: 'Bins', value: d.bins_programados || '—' },
                                       { label: 'Finca', value: [d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null, ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}`))].filter(Boolean).join(' / ') || '—' },
+                                      ...(d.tipo_despacho === 'externo' ? [
+                                        { label: 'Cliente final', value: d.cliente_final_externo || '—' },
+                                        { label: 'Destino', value: d.destino_externo || '—' },
+                                        { label: 'Gabarra externa', value: d.gabarra_externa || '—' },
+                                        { label: 'Muelle', value: d.muelle || '—' },
+                                      ] : []),
                                     ].map((item, i) => (
                                       <div key={i}>
                                         <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
