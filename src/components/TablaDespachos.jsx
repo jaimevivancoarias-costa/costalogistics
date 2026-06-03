@@ -74,51 +74,183 @@ function SearchSelect({ options, value, onChange, placeholder, renderOption, ren
   )
 }
 
-function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, onGuardado, onCancelar }) {
-  const [form, setForm] = useState({ gabarra_id: '', lbs_programadas: '', observacion: '' })
-  const [loading, setLoading] = useState(false)
+function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transportistas, fincas, gabarraExistente, carrosExistentes, onGuardado, onCancelar }) {
+  const mesActual = new Date().getMonth() + 1
+  const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
+  const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
+  const [gabarra_id, setGabarra_id] = useState(gabarraExistente?.gabarra_id || '')
+  const [observacion, setObservacion] = useState(gabarraExistente?.observacion || '')
   const [mostrandoNuevaGabarra, setMostrandoNuevaGabarra] = useState(false)
-  const [mostrandoNuevaPlaca, setMostrandoNuevaPlaca] = useState(false)
+  const [gabarrasState, setGabarrasState] = useState(gabarras)
+  const [carros, setCarros] = useState(
+    carrosExistentes?.length > 0
+      ? carrosExistentes.map(c => ({
+          id: c.id,
+          transportista_id: c.transportista_id || '',
+          chofer_nombre_despacho: c.chofer_nombre_despacho || '',
+          finca_id: c.finca_id || '',
+          piscina_id: c.piscina_id || '',
+          bins: c.bins_total || '',
+          lbs_programadas: c.lbs_programadas || '',
+          sacos_hielo: c.sacos_hielo || '',
+          sellos_cable: c.sellos_cable || '',
+          sellos_plastico: c.sellos_plastico || '',
+          sello_botella: c.sello_botella || '',
+          fajas: c.fajas || '',
+          kavetas_caladas: c.kavetas_caladas || '',
+          kavetas_conicas: c.kavetas_conicas || '',
+          meta_entregado: c.meta_entregado || '',
+          sal_entregada: c.sal_entregada || '',
+          observacion: c.observacion || '',
+        }))
+      : []
+  )
+  const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    carros.forEach(c => {
+      if (c.finca_id && !piscinasPorFinca[c.finca_id]) {
+        supabaseCL.from('piscinas').select('id, numero').eq('finca_id', c.finca_id).eq('activa', true)
+          .then(({ data }) => setPiscinasPorFinca(p => ({ ...p, [c.finca_id]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
+      }
+    })
+  }, [carros])
+
+  function setCarro(ci, field, value) {
+    setCarros(prev => prev.map((c, idx) => idx !== ci ? c : { ...c, [field]: value }))
+  }
+
   async function guardar() {
-    if (!form.gabarra_id) { alert('Selecciona la gabarra'); return }
+    if (!gabarra_id) { alert('Selecciona la gabarra'); return }
     setLoading(true)
-    await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despachoId, gabarra_id: form.gabarra_id, tipo: 'maritimo', lbs_programadas: parseFloat(form.lbs_programadas) || 0, observacion: form.observacion || null })
+    let dtId = gabarraExistente?.id
+    if (gabarraExistente?.id) {
+      await supabaseCL.from('despacho_transportistas').update({ observacion: observacion || null }).eq('id', gabarraExistente.id)
+      await supabaseCL.from('despacho_transportistas').delete().eq('gabarra_parent_id', gabarraExistente.id)
+    } else {
+      const { data: dtGabarra } = await supabaseCL.from('despacho_transportistas').insert({
+        despacho_id: despachoId, gabarra_id, tipo: 'maritimo', observacion: observacion || null
+      }).select().single()
+      dtId = dtGabarra?.id
+    }
+    if (dtId && carros.length > 0) {
+      await supabaseCL.from('despacho_transportistas').insert(carros.map(c => ({
+        despacho_id: despachoId,
+        transportista_id: c.transportista_id || null,
+        tipo: 'maritimo_carro',
+        chofer_nombre_despacho: c.chofer_nombre_despacho || null,
+        finca_id: c.finca_id || null,
+        piscina_id: c.piscina_id || null,
+        bins_total: parseInt(c.bins) || 0,
+        lbs_programadas: parseFloat(c.lbs_programadas) || 0,
+        sacos_hielo: parseInt(c.sacos_hielo) || 0,
+        sellos_cable: parseInt(c.sellos_cable) || 0,
+        sellos_plastico: parseInt(c.sellos_plastico) || 0,
+        sello_botella: parseInt(c.sello_botella) || 0,
+        fajas: parseInt(c.fajas) || 0,
+        kavetas_caladas: parseInt(c.kavetas_caladas) || 0,
+        kavetas_conicas: parseInt(c.kavetas_conicas) || 0,
+        meta_entregado: parseInt(c.meta_entregado) || 0,
+        sal_entregada: parseInt(c.sal_entregada) || 0,
+        observacion: c.observacion || null,
+        gabarra_parent_id: dtId,
+      })))
+    }
     setLoading(false)
     onGuardado()
   }
+
   const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }
   const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
+
   return (
-    <div style={{ background: '#f0f4f8', borderRadius: '8px', padding: '12px', marginBottom: '10px' }}>
+    <div style={{ background: '#E6F1FB', border: '0.5px solid #B5D4F4', borderRadius: '8px', padding: '12px', marginBottom: '10px' }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
         <div>
           <label style={lbl}>Gabarra / bote *</label>
-          <SearchSelect options={gabarras.filter(g => !maritimosExistentes.find(m => m.gabarra_id === g.id))} value={form.gabarra_id} onChange={v => { setForm(f => ({ ...f, gabarra_id: v })); setMostrandoNuevaGabarra(false) }} placeholder="Buscar gabarra..." renderOption={g => g.nombre} renderValue={g => g.nombre} />
-          <button onClick={() => setMostrandoNuevaGabarra(v => !v)}
-            style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
-            {mostrandoNuevaGabarra ? 'Cancelar' : '+ Nueva gabarra'}
-          </button>
-          {mostrandoNuevaGabarra && (
-            <NuevaGabarraInline
-              onGuardado={nueva => {
-                gabarras.push(nueva)
-                setForm(f => ({ ...f, gabarra_id: nueva.id }))
-                setMostrandoNuevaGabarra(false)
-              }}
-              onCancelar={() => setMostrandoNuevaGabarra(false)} />
+          {gabarraExistente ? (
+            <div style={{ padding: '7px 9px', background: '#f0f4f8', borderRadius: '7px', fontSize: '12px', fontWeight: '600', color: '#022847' }}>
+              {gabarrasState.find(g => g.id === gabarra_id)?.nombre || gabarra_id}
+            </div>
+          ) : (
+            <>
+              <SearchSelect options={gabarrasState.filter(g => !maritimosExistentes.find(m => m.gabarra_id === g.id))} value={gabarra_id} onChange={v => { setGabarra_id(v); setMostrandoNuevaGabarra(false) }} placeholder="Buscar gabarra..." renderOption={g => g.nombre} renderValue={g => g.nombre} />
+              <button onClick={() => setMostrandoNuevaGabarra(v => !v)} style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+                {mostrandoNuevaGabarra ? 'Cancelar' : '+ Nueva gabarra'}
+              </button>
+              {mostrandoNuevaGabarra && (
+                <NuevaGabarraInline
+                  onGuardado={nueva => { setGabarrasState(prev => [...prev, nueva]); setGabarra_id(nueva.id); setMostrandoNuevaGabarra(false) }}
+                  onCancelar={() => setMostrandoNuevaGabarra(false)} />
+              )}
+            </>
           )}
         </div>
         <div>
-          <label style={lbl}>Lbs programadas</label>
-          <input type="number" inputMode="numeric" style={inp} value={form.lbs_programadas} onChange={e => setForm(f => ({ ...f, lbs_programadas: e.target.value }))} placeholder="0" />
+          <label style={lbl}>Observacion gabarra</label>
+          <input type="text" style={inp} value={observacion} onChange={e => setObservacion(e.target.value)} placeholder="ej. Pesca en la madrugada" />
         </div>
       </div>
-      <div style={{ marginBottom: '10px' }}>
-        <label style={lbl}>Observacion</label>
-        <input type="text" style={inp} value={form.observacion} onChange={e => setForm(f => ({ ...f, observacion: e.target.value }))} placeholder="ej. Esto pesca en la madrugada del lunes" />
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+        <div style={{ fontSize: '11px', fontWeight: '600', color: '#0C447C', textTransform: 'uppercase' }}>Carros ({carros.length})</div>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          <span style={{ fontSize: '11px', color: '#6b7280' }}>Temporada:</span>
+          <button onClick={() => setMultiplicador(22)} style={{ padding: '3px 10px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', background: multiplicador === 22 ? '#022847' : '#e5e7eb', color: multiplicador === 22 ? '#fff' : '#374151' }}>Fria (x22)</button>
+          <button onClick={() => setMultiplicador(23)} style={{ padding: '3px 10px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', background: multiplicador === 23 ? '#022847' : '#e5e7eb', color: multiplicador === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
+        </div>
       </div>
+
+      {carros.map((carro, ci) => (
+        <div key={ci} style={{ background: '#fff', border: '0.5px solid #B5D4F4', borderRadius: '6px', padding: '10px', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <span style={{ fontSize: '11px', fontWeight: '600', color: '#0C447C', textTransform: 'uppercase' }}>Carro {ci + 1}</span>
+            <button onClick={() => setCarros(prev => prev.filter((_, idx) => idx !== ci))} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+            <div><label style={lbl}>Placa</label><SearchSelect options={transportistas} value={carro.transportista_id || ''} onChange={v => { const t = transportistas.find(x => x.id === v); setCarro(ci, 'transportista_id', v); setCarro(ci, 'chofer_nombre_despacho', t?.chofer_nombre || '') }} placeholder="Buscar placa..." renderOption={t => `${t.placa} — ${t.chofer_nombre}`} renderValue={t => t.placa} /></div>
+            <div><label style={lbl}>Nombre chofer</label><input style={inp} value={carro.chofer_nombre_despacho || ''} onChange={e => setCarro(ci, 'chofer_nombre_despacho', e.target.value)} placeholder="Nombre en este despacho..." /></div>
+            <div><label style={lbl}>Finca</label><SearchSelect options={fincas} value={carro.finca_id || ''} onChange={v => { setCarro(ci, 'finca_id', v); setCarro(ci, 'piscina_id', ''); if (v && !piscinasPorFinca[v]) { supabaseCL.from('piscinas').select('id, numero').eq('finca_id', v).eq('activa', true).then(({ data }) => setPiscinasPorFinca(p => ({ ...p, [v]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) }))) } }} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} /></div>
+            <div><label style={lbl}>Piscina</label><SearchSelect options={piscinasPorFinca[carro.finca_id] || []} value={carro.piscina_id || ''} onChange={v => setCarro(ci, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} /></div>
+            <div><label style={lbl}>Lbs programadas</label><input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setCarro(ci, 'lbs_programadas', e.target.value); setCarro(ci, 'bins', b); setCarro(ci, 'sacos_hielo', b * multiplicador); setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
+            <div><label style={lbl}>Bins (auto)</label><input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setCarro(ci, 'bins', e.target.value); setCarro(ci, 'sacos_hielo', b * multiplicador); setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
+          </div>
+          <div style={{ background: '#EAF3DE', borderRadius: '6px', padding: '10px' }}>
+            <div style={{ fontSize: '10px', fontWeight: '600', color: '#27500A', textTransform: 'uppercase', marginBottom: '8px' }}>Materiales</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+              {[
+                { label: 'Sacos hielo', field: 'sacos_hielo' },
+                { label: 'Sellos cable', field: 'sellos_cable' },
+                { label: 'Sellos plástico', field: 'sellos_plastico' },
+                { label: 'Sellos botella', field: 'sello_botella' },
+                { label: 'Fajas', field: 'fajas' },
+                { label: 'Kavetas caladas', field: 'kavetas_caladas' },
+                { label: 'Kavetas cónicas', field: 'kavetas_conicas' },
+                { label: 'Metabisulfito (kg)', field: 'meta_entregado' },
+                { label: 'Sal (kg)', field: 'sal_entregada' },
+              ].map(({ label, field }) => (
+                <div key={field}>
+                  <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>{label}</label>
+                  <input type="number" style={inp} value={carro[field] || ''} onChange={e => setCarro(ci, field, e.target.value)} placeholder="0" />
+                </div>
+              ))}
+              <div style={{ gridColumn: 'span 4' }}>
+                <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>Observacion</label>
+                <input type="text" style={inp} value={carro.observacion || ''} onChange={e => setCarro(ci, 'observacion', e.target.value)} placeholder="Notas del carro..." />
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+
+      <button onClick={() => setCarros(prev => [...prev, { transportista_id: '', chofer_nombre_despacho: '', finca_id: '', piscina_id: '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '', observacion: '' }])}
+        style={{ background: '#0C447C', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '4px', marginBottom: '10px' }}>
+        + Agregar carro
+      </button>
+
       <div style={{ display: 'flex', gap: '6px' }}>
-        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#93c5fd' : '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>{loading ? 'Guardando...' : 'Agregar gabarra'}</button>
+        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#93c5fd' : '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>{loading ? 'Guardando...' : gabarraExistente ? 'Guardar cambios' : 'Agregar gabarra'}</button>
         <button onClick={onCancelar} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 10px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
       </div>
     </div>
