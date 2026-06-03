@@ -500,7 +500,7 @@ export default function NuevoDespacho() {
               <label style={lbl}>Fecha</label>
               <input type="date" style={inp} value={form.fecha} onChange={e => set('fecha', e.target.value)} />
             </div>
-            {{form.tipo_despacho === 'externo' && (
+            {form.tipo_despacho === 'externo' && (
               <div>
                 <label style={lbl}>Destino</label>
                 <input style={inp} value={form.cliente_final_externo} onChange={e => set('cliente_final_externo', e.target.value)} placeholder="ej. Planta EXPALSA Machala..." />
