@@ -178,6 +178,8 @@ export default function NuevoDespacho() {
     sello_tipo: 'cable', sello_cantidad: '', sello_botella_cantidad: 0,
     faja_cantidad: 0, kavetas_caladas: 0, kavetas_conicas: 0,
     meta_entregado: 0, sal_entregada: 0, observacion: '', motivo_no_programado: '',
+    tipo_despacho: 'normal',
+    destino_externo: '', cliente_final_externo: '', gabarra_externa: '', muelle: '',
   })
 
   const bins = form.bins_programados !== ''
@@ -312,6 +314,11 @@ export default function NuevoDespacho() {
       kavetas_conicas: parseInt(form.kavetas_conicas) || 0, meta_entregado: parseFloat(form.meta_entregado) || 0,
       sal_entregada: parseFloat(form.sal_entregada) || 0, observacion: form.observacion || null,
       no_programado: false, motivo_no_programado: null,
+      tipo_despacho: form.tipo_despacho || 'normal',
+      destino_externo: form.destino_externo || null,
+      cliente_final_externo: form.cliente_final_externo || null,
+      gabarra_externa: form.gabarra_externa || null,
+      muelle: form.muelle || null,
       ingresado_por: perfil?.id, estado: 'planificado',
     }).select().single()
     if (error) { alert('Error al guardar: ' + error.message); setLoading(false); return }
@@ -388,8 +395,18 @@ export default function NuevoDespacho() {
 
 
           {/* Planificacion */}
-          <div style={{ background: '#f0f9ff', borderTop: '0.5px solid #bae6fd', padding: '10px 16px' }}>
+          <div style={{ background: '#f0f9ff', borderTop: '0.5px solid #bae6fd', padding: '10px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ fontSize: '12px', fontWeight: '600', color: '#0369a1' }}>Planificacion</div>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button onClick={() => set('tipo_despacho', 'normal')}
+                style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: form.tipo_despacho !== 'externo' ? '#0369a1' : '#e5e7eb', color: form.tipo_despacho !== 'externo' ? '#fff' : '#374151' }}>
+                Normal
+              </button>
+              <button onClick={() => set('tipo_despacho', 'externo')}
+                style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: form.tipo_despacho === 'externo' ? '#854F0B' : '#e5e7eb', color: form.tipo_despacho === 'externo' ? '#fff' : '#374151' }}>
+                Servicio Externo
+              </button>
+            </div>
           </div>
 
           <div style={{ padding: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
@@ -426,6 +443,24 @@ export default function NuevoDespacho() {
               <label style={lbl}>Fecha</label>
               <input type="date" style={inp} value={form.fecha} onChange={e => set('fecha', e.target.value)} />
             </div>
+            {form.tipo_despacho === 'externo' && <>
+              <div>
+                <label style={lbl}>Cliente final</label>
+                <input style={inp} value={form.cliente_final_externo} onChange={e => set('cliente_final_externo', e.target.value)} placeholder="Nombre cliente externo..." />
+              </div>
+              <div>
+                <label style={lbl}>Destino (finca)</label>
+                <input style={inp} value={form.destino_externo} onChange={e => set('destino_externo', e.target.value)} placeholder="Nombre de la finca destino..." />
+              </div>
+              <div>
+                <label style={lbl}>Gabarra / bote</label>
+                <input style={inp} value={form.gabarra_externa} onChange={e => set('gabarra_externa', e.target.value)} placeholder="Nombre de la gabarra..." />
+              </div>
+              <div>
+                <label style={lbl}>Muelle</label>
+                <input style={inp} value={form.muelle} onChange={e => set('muelle', e.target.value)} placeholder="ej. Muelle Jambelí..." />
+              </div>
+            </>}
             <div>
               <label style={lbl}>Lbs programadas</label>
               <input type="number" style={inp} value={form.lbs_programadas} onChange={e => set('lbs_programadas', e.target.value)} placeholder="ej. 10000" />
