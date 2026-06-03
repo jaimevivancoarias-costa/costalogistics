@@ -210,6 +210,7 @@ export default function NuevoDespacho() {
     meta_entregado: 0, sal_entregada: 0, observacion: '', motivo_no_programado: '',
     tipo_despacho: 'normal',
     destino_externo: '', cliente_final_externo: '', gabarra_externa: '', muelle: '',
+    piscinas_externo: '',
   })
 
   const bins = form.bins_programados !== ''
@@ -349,6 +350,7 @@ export default function NuevoDespacho() {
       cliente_final_externo: form.cliente_final_externo || null,
       gabarra_externa: form.gabarra_externa || null,
       muelle: form.muelle || null,
+      piscinas_externo: form.piscinas_externo || null,
       ingresado_por: perfil?.id, estado: 'planificado',
     }).select().single()
     if (error) { alert('Error al guardar: ' + error.message); setLoading(false); return }
@@ -487,12 +489,12 @@ export default function NuevoDespacho() {
             ) : (
               <>
                 <div>
-                  <label style={lbl}>Origen</label>
+                  <label style={lbl}>Origen (finca)</label>
                   <input style={inp} value={form.destino_externo} onChange={e => set('destino_externo', e.target.value)} placeholder="ej. Finca Las Palmas..." />
                 </div>
                 <div>
                   <label style={lbl}>Piscinas</label>
-                  <input style={inp} value={form.muelle} onChange={e => set('muelle', e.target.value)} placeholder="ej. P.1, P.2, P.3..." />
+                  <input style={inp} value={form.piscinas_externo} onChange={e => set('piscinas_externo', e.target.value)} placeholder="ej. P.1, P.2, P.3..." />
                 </div>
               </>
             )}
@@ -500,12 +502,16 @@ export default function NuevoDespacho() {
               <label style={lbl}>Fecha</label>
               <input type="date" style={inp} value={form.fecha} onChange={e => set('fecha', e.target.value)} />
             </div>
-            {form.tipo_despacho === 'externo' && (
+            {form.tipo_despacho === 'externo' && <>
               <div>
                 <label style={lbl}>Destino</label>
                 <input style={inp} value={form.cliente_final_externo} onChange={e => set('cliente_final_externo', e.target.value)} placeholder="ej. Planta EXPALSA Machala..." />
               </div>
-            )}
+              <div>
+                <label style={lbl}>Muelle</label>
+                <input style={inp} value={form.muelle} onChange={e => set('muelle', e.target.value)} placeholder="ej. Muelle Jambelí..." />
+              </div>
+            </>}
             <div>
               <label style={lbl}>Lbs programadas</label>
               <input type="number" style={inp} value={form.lbs_programadas} onChange={e => set('lbs_programadas', e.target.value)} placeholder="ej. 10000" />
@@ -615,7 +621,7 @@ export default function NuevoDespacho() {
                     </div>
                   </div>
                 ))}
-                <button onClick={() => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: [...(x.carros || []), { transportista_id: '', chofer_nombre_despacho: '', cliente_id: form.cliente_id || '', finca_id: form.finca_id || '', piscina_id: form.piscina_id || '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '' }] }))}
+                <button onClick={() => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: [...(x.carros || []), { transportista_id: '', chofer_nombre_despacho: '', cliente_id: form.cliente_id || '', finca_id: form.tipo_despacho === 'externo' ? '' : (form.finca_id || ''), piscina_id: form.piscina_id || '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '' }] }))}
                   style={{ background: '#0C447C', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '4px' }}>
                   + Agregar carro
                 </button>
