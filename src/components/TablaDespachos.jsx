@@ -1037,25 +1037,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                   </div>
                                 </div>
                                 <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
-                                  <div style={{ fontSize: '10px', fontWeight: '600', color: '#3B6D11', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Materiales planificados</div>
-                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                                    {[
-                                      { label: 'Sacos hielo', value: d.sacos_hielo }, { label: 'Sellos cable', value: d.sellos_cable },
-                                      { label: 'Sellos plastico', value: d.sellos_plastico }, { label: 'Sellos botella', value: d.sello_botella_cantidad },
-                                      { label: 'Fajas', value: d.faja_cantidad }, { label: 'Kavetas cal.', value: d.kavetas_caladas },
-                                      { label: 'Kavetas con.', value: d.kavetas_conicas }, { label: 'Metabisulfito', value: d.meta_entregado },
-                                      { label: 'Sal (kg)', value: d.sal_entregada },
-                                    ].filter(item => item.value > 0).map((item, i) => (
-                                      <div key={i} style={{ background: '#EAF3DE', padding: '3px 8px', borderRadius: '20px', fontSize: '11px' }}>
-                                        <span style={{ color: '#3B6D11' }}>{item.label}: </span><span style={{ fontWeight: '500' }}>{item.value}</span>
-                                      </div>
-                                    ))}
-                                    {[d.sacos_hielo, d.sellos_cable, d.sellos_plastico, d.sello_botella_cantidad, d.faja_cantidad, d.kavetas_caladas, d.kavetas_conicas, d.meta_entregado, d.sal_entregada].every(v => !v || v === 0) && (
-                                      <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin materiales planificados</div>
-                                    )}
-                                  </div>
-                                </div>
-                                <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
                                   <div style={{ fontSize: '10px', fontWeight: '600', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                     <span>Maritimos</span>
                                     {!soloLectura && (
