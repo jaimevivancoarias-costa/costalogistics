@@ -109,13 +109,13 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    if (expandirDespachoId) {
+    if (expandirDespachoId && despachos.length > 0) {
       setExpandido(expandirDespachoId)
     }
-    if (abrirLiquidacionId) {
+    if (abrirLiquidacionId && despachos.length > 0) {
       setMostrandoLiq(abrirLiquidacionId)
     }
-  }, [expandirDespachoId, abrirLiquidacionId])
+  }, [expandirDespachoId, abrirLiquidacionId, despachos])
 
   useEffect(() => {
     carros.forEach(c => {
