@@ -44,6 +44,8 @@ export default function Jefe() {
   const [izajeCantidad, setIzajeCantidad] = useState({})  // { clienteId: cantidad }
   const [reversoIzaje, setReversoIzaje] = useState({})     // { clienteId: monto }
   const [editandoIzaje, setEditandoIzaje] = useState(null)
+  const [notifDespachoId, setNotifDespachoId] = useState(null)
+  const [notifLiqDespachoId, setNotifLiqDespachoId] = useState(null)
 
   useEffect(() => { cargarDatos() }, [])
 
@@ -626,10 +628,22 @@ ${el.innerHTML}
                         <div style={{ fontSize: '11px', color: '#6b7280' }}>{n.cliente} · {n.fecha}</div>
                         <div style={{ fontSize: '12px', color: '#15803d', fontWeight: '500' }}>${(n.total_pagar || 0).toFixed(2)}</div>
                       </div>
-                      <button onClick={() => aprobarLiquidacion(n.liq_id)}
-                        style={{ background: '#15803d', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500', whiteSpace: 'nowrap' }}>
-                        ✓ Aprobar
-                      </button>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <button onClick={() => {
+                          setMostrandoNotif(false)
+                          setVista('despachos')
+                          setNotifDespachoId(n.despacho_id)
+                          setNotifLiqDespachoId(n.despacho_id)
+                          setTimeout(() => { setNotifDespachoId(null); setNotifLiqDespachoId(null) }, 1000)
+                        }}
+                          style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                          Ver detalle
+                        </button>
+                        <button onClick={() => aprobarLiquidacion(n.liq_id)}
+                          style={{ background: '#15803d', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                          ✓ Aprobar
+                        </button>
+                      </div>
                     </div>
                   ))}
               </div>
@@ -684,7 +698,7 @@ ${el.innerHTML}
                 </button>
               </div>
             )}
-            <TablaDespachos aguajeId={aguajeMostrado?.id} aguaje={aguajeMostrado} />
+            <TablaDespachos aguajeId={aguajeMostrado?.id} aguaje={aguajeMostrado} expandirDespachoId={notifDespachoId} abrirLiquidacionId={notifLiqDespachoId} />
           </>
         )}
 
