@@ -1272,6 +1272,150 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     ventana.document.close()
   }
 
+  function generarPDFTerrestre(d, dts, liqs, aguaje) {
+    const fmt = n => `$${(n || 0).toFixed(2)}`
+    const liqAprobada = liqs.filter(l => l.aprobada)
+    const hayLiqAprobada = liqAprobada.length > 0
+  
+    const guiasHTML = dts.filter(dt => dt.tipo === 'terrestre').map(dt => {
+      const guias = dt.guias || []
+      const binsTotal = guias.reduce((s, g) => s + (g.bins || 0), 0)
+      return `
+        <div style="background:#f0f9ff;border:0.5px solid #bae6fd;border-radius:8px;padding:12px;margin-bottom:10px;page-break-inside:avoid">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div>
+              <span style="font-size:13px;font-weight:700;color:#022847">${dt.transportistas?.chofer_nombre || '—'}</span>
+              <span style="margin-left:8px;font-size:12px;color:#6b7280;font-family:monospace">${dt.transportistas?.placa || '—'}</span>
+            </div>
+            <span style="background:#E6F1FB;color:#0C447C;font-size:11px;padding:2px 8px;border-radius:20px">${binsTotal} bins</span>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:11px">
+            <thead>
+              <tr style="background:#022847">
+                <th style="padding:5px 8px;color:#fff;text-align:left;font-size:10px">No. Guía</th>
+                <th style="padding:5px 8px;color:#fff;text-align:left;font-size:10px">Finca</th>
+                <th style="padding:5px 8px;color:#fff;text-align:right;font-size:10px">Bins</th>
+                <th style="padding:5px 8px;color:#fff;text-align:right;font-size:10px">Lbs recibidas</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${guias.map((g, i) => `
+                <tr style="background:${i % 2 ? '#f7f9fb' : '#fff'}">
+                  <td style="padding:5px 8px;font-weight:600;color:#0369a1">#${g.numero_guia}</td>
+                  <td style="padding:5px 8px">${g.fincas?.nombre || g.finca_id || '—'}${g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</td>
+                  <td style="padding:5px 8px;text-align:right">${g.bins || 0}</td>
+                  <td style="padding:5px 8px;text-align:right;font-weight:500;color:${g.lbs_recibidas ? '#15803d' : '#dc2626'}">${g.lbs_recibidas ? g.lbs_recibidas.toLocaleString() : '—'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">
+            ${[
+              ['Sacos hielo', dt.sacos_hielo], ['Sellos cable', dt.sellos_cable],
+              ['Sellos plástico', dt.sellos_plastico], ['Fajas', dt.fajas],
+              ['Kavetas cal.', dt.kavetas_caladas], ['Kavetas cón.', dt.kavetas_conicas],
+              ['Metabisulfito', dt.meta_entregado], ['Sal (kg)', dt.sal_entregada],
+            ].filter(([_, v]) => v > 0).map(([l, v]) =>
+              `<span style="background:#EAF3DE;color:#27500A;font-size:10px;padding:2px 7px;border-radius:20px">${l}: ${v}</span>`
+            ).join('')}
+          </div>
+        </div>
+      `
+    }).join('')
+  
+    const liqHTML = hayLiqAprobada ? `
+      <div style="margin-top:16px;page-break-inside:avoid">
+        <div style="font-size:10px;font-weight:600;color:#713f12;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px">Liquidación — Aprobada ✓</div>
+        ${liqAprobada.map(l => {
+          const bruto = (l.bins_transportados * l.tarifa_bin) + l.trasbordo + (l.bins_adicionales * l.tarifa_bin) + l.standby
+          return `
+            <div style="background:#fefce8;border:0.5px solid #fde047;border-radius:8px;padding:12px;margin-bottom:8px">
+              <div style="font-size:12px;font-weight:600;color:#713f12;margin-bottom:10px">${l.transportistas?.chofer_nombre} — ${l.transportistas?.placa}</div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px">
+                ${[
+                  ['Bins transportados', l.bins_transportados],
+                  ['Tarifa (USD/bin)', fmt(l.tarifa_bin)],
+                  ['Trasbordo ($)', fmt(l.trasbordo)],
+                  ['Bins adicionales', l.bins_adicionales],
+                  ['Stand by ($)', fmt(l.standby)],
+                  ['Viático ($)', fmt(l.viatico)],
+                  ['Bins no devueltos', l.bins_no_devueltos],
+                  ['Desc. kavetas ($)', fmt(l.descuento_kavetas)],
+                ].map(([label, value]) => `
+                  <div>
+                    <div style="font-size:9px;color:#9ca3af;margin-bottom:2px">${label}</div>
+                    <div style="font-size:11px;color:#111827">${value}</div>
+                  </div>
+                `).join('')}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#fff;border-radius:6px;padding:8px 10px">
+                <div><div style="font-size:9px;color:#9ca3af">Total bruto</div><div style="font-size:13px;font-weight:600;color:#15803d">${fmt(bruto)}</div></div>
+                <div><div style="font-size:9px;color:#9ca3af">Descuentos</div><div style="font-size:13px;font-weight:600;color:#dc2626">${fmt(l.total_descuentos)}</div></div>
+                <div><div style="font-size:9px;color:#9ca3af">Total a pagar</div><div style="font-size:15px;font-weight:700;color:#022847">${fmt(l.total_pagar)}</div></div>
+              </div>
+              ${l.trayecto_origen ? `<div style="margin-top:6px;font-size:11px;color:#633806">Trayecto: ${l.trayecto_origen} → ${l.trayecto_destino}</div>` : ''}
+              ${l.observacion ? `<div style="margin-top:4px;font-size:11px;color:#d97706;font-style:italic">⚠ ${l.observacion}</div>` : ''}
+            </div>
+          `
+        }).join('')}
+        <div style="background:#022847;border-radius:8px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center">
+          <span style="color:#B5D4F4;font-size:12px;font-weight:500">Total general a pagar</span>
+          <span style="color:#fff;font-size:18px;font-weight:700">${fmt(liqAprobada.reduce((s, l) => s + (l.total_pagar || 0), 0))}</span>
+        </div>
+      </div>
+    ` : ''
+  
+    const html = `<!DOCTYPE html>
+  <html>
+  <head>
+    <meta charset="utf-8">
+    <title>Transporte Terrestre — ${d.clientes?.nombre} ${d.fecha}</title>
+    <style>
+      @page { margin: 20mm 15mm; }
+      body { font-family: Arial, sans-serif; color: #111827; margin: 0; padding: 0; }
+      * { box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <div style="background:#022847;padding:14px 20px;border-radius:8px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:12px">
+        <img src="https://costalogistics.vercel.app/logo-costalogistics.png" style="height:36px;background:#fff;border-radius:6px;padding:3px 8px;object-fit:contain" />
+        <div>
+          <div style="color:#fff;font-size:15px;font-weight:700">TRANSPORTE TERRESTRE</div>
+          <div style="color:#85B7EB;font-size:11px;margin-top:2px">Aguaje #${aguaje?.numero || ''} / ${aguaje?.anio || new Date().getFullYear()}</div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div style="color:#fff;font-size:12px;font-weight:600">${d.fecha}</div>
+        ${hayLiqAprobada ? '<div style="background:#EAF3DE;color:#27500A;font-size:10px;padding:2px 8px;border-radius:20px;margin-top:4px;display:inline-block;font-weight:600">✓ Liquidación aprobada</div>' : '<div style="background:#fef2f2;color:#991b1b;font-size:10px;padding:2px 8px;border-radius:20px;margin-top:4px;display:inline-block">Liquidación pendiente</div>'}
+      </div>
+    </div>
+  
+    <div style="background:#f0f9ff;border:0.5px solid #bae6fd;border-radius:8px;padding:12px 16px;margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px">
+        <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Cliente</div><div style="font-size:12px;font-weight:600">${d.clientes?.nombre || '—'}</div></div>
+        <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Fecha</div><div style="font-size:12px;font-weight:600">${d.fecha}</div></div>
+        <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Lbs programadas</div><div style="font-size:12px;font-weight:600">${(d.lbs_programadas || 0).toLocaleString()}</div></div>
+        <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Transportistas</div><div style="font-size:12px;font-weight:600">${dts.filter(dt => dt.tipo === 'terrestre').length}</div></div>
+      </div>
+    </div>
+  
+    <div style="font-size:10px;font-weight:600;color:#022847;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px">Guías de transporte</div>
+    ${guiasHTML}
+    ${liqHTML}
+  
+    <div style="margin-top:20px;font-size:9px;color:#9ca3af;text-align:center">
+      Generado el ${new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' })} — CostaLogistics
+    </div>
+    <script>window.onload = () => { window.print(); }<\/script>
+  </body>
+  </html>`
+  
+    const ventana = window.open('', '_blank')
+    ventana.document.write(html)
+    ventana.document.close()
+  }
+
   if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>Cargando despachos...</div>
   if (despachos.length === 0) return <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No hay despachos en este aguaje todavia.</div>
 
@@ -1745,7 +1889,15 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                   Liquidacion transportistas
                                   {todasAprobadas && <span style={{ marginLeft: '8px', background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span>}
                                 </div>
-                                {!soloLectura && !mostrandoLiq && (<button onClick={() => setMostrandoLiq(d.id)} style={{ background: '#713f12', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>{liqs.length > 0 ? 'Editar liquidacion' : '+ Crear liquidacion'}</button>)}
+                                <div style={{ display: 'flex', gap: '6px' }}>
+                                  {dts.filter(dt => dt.tipo === 'terrestre').length > 0 && (
+                                    <button onClick={() => generarPDFTerrestre(d, dts, liqs, aguaje)}
+                                      style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
+                                      🖨 Imprimir terrestre
+                                    </button>
+                                  )}
+                                  {!soloLectura && !mostrandoLiq && (<button onClick={() => setMostrandoLiq(d.id)} style={{ background: '#713f12', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>{liqs.length > 0 ? 'Editar liquidacion' : '+ Crear liquidacion'}</button>)}
+                                </div>
                               </div>
                               {mostrandoLiq === d.id ? (
                                 <FormLiquidacionDespacho despacho={d} transportistasDespacho={dts.filter(dt => dt.tipo === 'terrestre')} onGuardado={() => { setMostrandoLiq(null); cargarDespachos(); onLiquidacionGuardada?.() }} onCancelar={() => setMostrandoLiq(null)} />
