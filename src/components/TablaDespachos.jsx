@@ -847,7 +847,11 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   const esExpotuna = despacho.clientes?.nombre?.toUpperCase().includes('EXPOTUNA')
   const [trayecto_origen, setTrayectoOrigen] = useState(despacho.destino_externo || '')
   const [trayecto_destino, setTrayectoDestino] = useState(despacho.clientes?.nombre || '')
-  const [rows, setRows] = useState(transportistasDespacho.map(dt => ({ transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre, transportista_placa: dt.transportistas?.placa, bins_transportados: dt.bins_total || 0, tarifa_bin: esExpotuna ? 32.46 : 28.84, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, descuento_kavetas: 0, observacion: '' })))
+  const [rows, setRows] = useState(transportistasDespacho.map(dt => {
+    const bins = dt.bins_total || 0
+    const tarifa = esExpotuna ? 32.46 : (bins >= 10 ? 28.84 : 0)
+    return { transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre, transportista_placa: dt.transportistas?.placa, bins_transportados: bins, tarifa_bin: tarifa, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, descuento_kavetas: 0, observacion: '' }
+  }))
   const [loading, setLoading] = useState(false)
   function setRow(i, f, v) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, [f]: v } : r)) }
   function calcTotales(r) {
@@ -893,7 +897,13 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
             <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', marginBottom: '10px' }}>{r.transportista_nombre} — {r.transportista_placa}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '10px' }}>
               <div><label style={lbl}>Bins transportados</label><input type="number" inputMode="numeric" style={inp} value={r.bins_transportados} onChange={e => setRow(i, 'bins_transportados', e.target.value)} /></div>
-              <div><label style={lbl}>Tarifa (USD/bin)</label><input type="number" style={inp} value={r.tarifa_bin} onChange={e => setRow(i, 'tarifa_bin', e.target.value)} /></div>
+              <div>
+                <label style={lbl}>
+                  Tarifa (USD/bin)
+                  {r.bins_transportados < 10 && r.bins_transportados > 0 && <span style={{ marginLeft: '4px', color: '#d97706', fontSize: '10px' }}>⚠ manual</span>}
+                </label>
+                <input type="number" style={{ ...inp, borderColor: r.bins_transportados > 0 && r.bins_transportados < 10 && !r.tarifa_bin ? '#fca5a5' : '#d1d5db' }} value={r.tarifa_bin} onChange={e => setRow(i, 'tarifa_bin', e.target.value)} placeholder={r.bins_transportados < 10 ? 'Ingresar tarifa...' : '28.84'} />
+              </div>
               <div><label style={lbl}>Trasbordo ($)</label><input type="number" inputMode="numeric" style={inp} value={r.trasbordo} onChange={e => setRow(i, 'trasbordo', e.target.value)} /></div>
               <div><label style={lbl}>Bins adicionales</label><input type="number" inputMode="numeric" style={inp} value={r.bins_adicionales} onChange={e => setRow(i, 'bins_adicionales', e.target.value)} /></div>
               <div><label style={lbl}>Stand by ($)</label><input type="number" inputMode="numeric" style={inp} value={r.standby} onChange={e => setRow(i, 'standby', e.target.value)} /></div>
