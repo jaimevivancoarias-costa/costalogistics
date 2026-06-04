@@ -74,7 +74,7 @@ function SearchSelect({ options, value, onChange, placeholder, renderOption, ren
   )
 }
 
-function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transportistas, fincas, gabarraExistente, carrosExistentes, onGuardado, onCancelar }) {
+function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transportistas, fincas, gabarraExistente, carrosExistentes, onGuardado, onCancelar, tipoDespacho }) {
   const mesActual = new Date().getMonth() + 1
   const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
@@ -197,8 +197,8 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#0C447C', textTransform: 'uppercase' }}>Carros ({carros.length})</div>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           <span style={{ fontSize: '11px', color: '#6b7280' }}>Temporada:</span>
-          <button onClick={() => setMultiplicador(22)} style={{ padding: '3px 10px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', background: multiplicador === 22 ? '#022847' : '#e5e7eb', color: multiplicador === 22 ? '#fff' : '#374151' }}>Fria (x22)</button>
-          <button onClick={() => setMultiplicador(23)} style={{ padding: '3px 10px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', background: multiplicador === 23 ? '#022847' : '#e5e7eb', color: multiplicador === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
+          <button onClick={() => { setMultiplicador(22); setCarros(prev => prev.map(c => ({ ...c, sacos_hielo: (parseInt(c.bins) || 0) * 22 }))) }} style={{ padding: '3px 10px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', background: multiplicador === 22 ? '#022847' : '#e5e7eb', color: multiplicador === 22 ? '#fff' : '#374151' }}>Fria (x22)</button>
+          <button onClick={() => { setMultiplicador(23); setCarros(prev => prev.map(c => ({ ...c, sacos_hielo: (parseInt(c.bins) || 0) * 23 }))) }} style={{ padding: '3px 10px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', background: multiplicador === 23 ? '#022847' : '#e5e7eb', color: multiplicador === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
         </div>
       </div>
 
@@ -211,8 +211,18 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '8px' }}>
             <div><label style={lbl}>Placa</label><SearchSelect options={transportistas} value={carro.transportista_id || ''} onChange={v => { const t = transportistas.find(x => x.id === v); setCarro(ci, 'transportista_id', v); setCarro(ci, 'chofer_nombre_despacho', t?.chofer_nombre || '') }} placeholder="Buscar placa..." renderOption={t => `${t.placa} — ${t.chofer_nombre}`} renderValue={t => t.placa} /></div>
             <div><label style={lbl}>Nombre chofer</label><input style={inp} value={carro.chofer_nombre_despacho || ''} onChange={e => setCarro(ci, 'chofer_nombre_despacho', e.target.value)} placeholder="Nombre en este despacho..." /></div>
-            <div><label style={lbl}>Finca</label><SearchSelect options={fincas} value={carro.finca_id || ''} onChange={v => { setCarro(ci, 'finca_id', v); setCarro(ci, 'piscina_id', ''); if (v && !piscinasPorFinca[v]) { supabaseCL.from('piscinas').select('id, numero').eq('finca_id', v).eq('activa', true).then(({ data }) => setPiscinasPorFinca(p => ({ ...p, [v]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) }))) } }} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} /></div>
-            <div><label style={lbl}>Piscina</label><SearchSelect options={piscinasPorFinca[carro.finca_id] || []} value={carro.piscina_id || ''} onChange={v => setCarro(ci, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} /></div>
+            <div><label style={lbl}>Finca / Origen</label>
+              {tipoDespacho === 'externo'
+                ? <input style={inp} value={carro.origen_externo || ''} onChange={e => setCarro(ci, 'origen_externo', e.target.value)} placeholder="Finca origen..." />
+                : <SearchSelect options={fincas} value={carro.finca_id || ''} onChange={v => { setCarro(ci, 'finca_id', v); setCarro(ci, 'piscina_id', ''); if (v && !piscinasPorFinca[v]) { supabaseCL.from('piscinas').select('id, numero').eq('finca_id', v).eq('activa', true).then(({ data }) => setPiscinasPorFinca(p => ({ ...p, [v]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) }))) } }} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+              }
+            </div>
+            <div><label style={lbl}>Piscina</label>
+              {tipoDespacho === 'externo'
+                ? <input style={inp} value={carro.piscinas_externo || ''} onChange={e => setCarro(ci, 'piscinas_externo', e.target.value)} placeholder="ej. P.1, P.2..." />
+                : <SearchSelect options={piscinasPorFinca[carro.finca_id] || []} value={carro.piscina_id || ''} onChange={v => setCarro(ci, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+              }
+            </div>
             <div><label style={lbl}>Lbs programadas</label><input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setCarro(ci, 'lbs_programadas', e.target.value); setCarro(ci, 'bins', b); setCarro(ci, 'sacos_hielo', b * multiplicador); setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
             <div><label style={lbl}>Bins (auto)</label><input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setCarro(ci, 'bins', e.target.value); setCarro(ci, 'sacos_hielo', b * multiplicador); setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
           </div>
@@ -1124,9 +1134,11 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                     <td style={{ padding: '8px 10px', color: '#6b7280', whiteSpace: 'nowrap' }}>{d.fecha}</td>
                     <td style={{ padding: '8px 10px', fontWeight: '500' }}>{d.clientes?.nombre || <span style={{ color: '#9ca3af' }}>—</span>}</td>
                     <td style={{ padding: '8px 10px', color: '#374151' }}>
-                      {[d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null,
-                        ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}`))
-                      ].filter(Boolean).join(' / ') || '—'}
+                      {d.tipo_despacho === 'externo'
+                        ? (d.destino_externo || '—')
+                        : [d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null,
+                          ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}`))
+                        ].filter(Boolean).join(' / ') || '—'}
                     </td>
                     <td style={{ padding: '8px 10px' }}>
                       {labelGabarra ? <span style={{ background: esPacific ? '#EAF3DE' : '#E6F1FB', color: esPacific ? '#27500A' : '#0C447C', fontSize: '11px', padding: '2px 7px', borderRadius: '20px' }}>{labelGabarra}</span> : <span style={{ color: '#9ca3af', fontSize: '11px' }}>—</span>}
@@ -1167,7 +1179,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                       ...(d.tipo_despacho === 'externo' ? [
                                         { label: 'Origen', value: d.destino_externo || '—' },
                                         { label: 'Piscinas', value: d.piscinas_externo || '—' },
-                                        { label: 'Destino', value: d.cliente_final_externo || '—' },
                                         { label: 'Muelle', value: d.muelle || '—' },
                                       ] : []),
                                     ].map((item, i) => (
@@ -1195,6 +1206,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                       maritimosExistentes={maritimos}
                                       transportistas={transportistas}
                                       fincas={fincas}
+                                      tipoDespacho={d.tipo_despacho}
                                       onGuardado={() => { setAgregandoMaritimo(null); cargarDespachos() }}
                                       onCancelar={() => setAgregandoMaritimo(null)} />
                                   )}
@@ -1242,6 +1254,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                             gabarras={gabarras}
                                             maritimosExistentes={maritimos}
                                             transportistas={transportistas}
+                                            tipoDespacho={d.tipo_despacho}
                                             fincas={fincas}
                                             gabarraExistente={tm}
                                             carrosExistentes={(carrosMaritimosPorDespacho[d.id] || []).filter(c => c.gabarra_parent_id === tm.id)}
