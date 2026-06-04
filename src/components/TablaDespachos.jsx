@@ -108,14 +108,6 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
   const [loading, setLoading] = useState(false)
 
-  useEffect(() => {
-    if (expandirDespachoId && despachos.length > 0) {
-      setExpandido(expandirDespachoId)
-    }
-    if (abrirLiquidacionId && despachos.length > 0) {
-      setMostrandoLiq(abrirLiquidacionId)
-    }
-  }, [expandirDespachoId, abrirLiquidacionId, despachos])
 
   useEffect(() => {
     carros.forEach(c => {
@@ -977,6 +969,14 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   const [filtroEstado, setFiltroEstado] = useState('')
 
   useEffect(() => { if (aguajeId) { cargarDespachos(); cargarCatalogos() } }, [aguajeId])
+  useEffect(() => {
+    if (expandirDespachoId && despachos.length > 0) {
+      setExpandido(expandirDespachoId)
+    }
+    if (abrirLiquidacionId && despachos.length > 0) {
+      setMostrandoLiq(abrirLiquidacionId)
+    }
+  }, [expandirDespachoId, abrirLiquidacionId, despachos])
 
   async function cargarCatalogos() {
     const [g, t, c, f] = await Promise.all([
@@ -1792,9 +1792,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                         {l.trayecto_origen && <div style={{ marginTop: '6px', fontSize: '11px', color: '#633806' }}>Trayecto: {l.trayecto_origen} → {l.trayecto_destino}</div>}
                                       </div>
                                     ))}
-                                      </div>
-                                    </div>
-                                  ))}
                                 </div>
                               ) : (<div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin liquidacion — crear cuando esten todos los transportistas completos</div>)}
                             </div>
