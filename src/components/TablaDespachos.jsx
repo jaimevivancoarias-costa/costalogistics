@@ -932,7 +932,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   )
 }
 
-export default function TablaDespachos({ aguajeId, soloLectura = false }) {
+export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje }) {
   const { perfil } = useAuth()
   const [despachos, setDespachos] = useState([])
   const [transportistasPorDespacho, setTransportistasPorDespacho] = useState({})
@@ -1107,7 +1107,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   const lblG = { ...lbl, color: '#3B6D11' }
   const fmt = n => `$${(n || 0).toFixed(2)}`
 
-  function generarPDFDespacho(d, maritimos, carrosMaritimosPorDespacho) {
+  function generarPDFDespacho(d, maritimos, carrosMaritimosPorDespacho, aguaje) {
     const todosCarros = maritimos.flatMap(tm => (carrosMaritimosPorDespacho[d.id] || []).filter(c => c.gabarra_parent_id === tm.id))
     const totalGeneral = {
       bins: todosCarros.reduce((s, c) => s + (c.bins_total || 0), 0),
@@ -1205,13 +1205,16 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
   </head>
   <body>
     <div style="background:#022847;padding:14px 20px;border-radius:8px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between">
-      <div>
-        <div style="color:#fff;font-size:16px;font-weight:700;letter-spacing:0.05em">COSTALOGISTICS</div>
-        <div style="color:#85B7EB;font-size:11px;margin-top:2px">Planificación Marítima</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <img src="https://costalogistics.vercel.app/logo-costalogistics.png" style="height:36px;background:#fff;border-radius:6px;padding:3px 8px;object-fit:contain" />
+        <div>
+          <div style="color:#fff;font-size:15px;font-weight:700;letter-spacing:0.05em">PLANIFICACIÓN MARÍTIMA</div>
+          <div style="color:#85B7EB;font-size:11px;margin-top:2px">Aguaje #${aguaje?.numero || ''} / ${aguaje?.anio || new Date().getFullYear()}</div>
+        </div>
       </div>
       <div style="text-align:right">
-        <div style="color:#fff;font-size:12px">${d.fecha}</div>
-        ${d.tipo_despacho === 'externo' ? '<div style="background:#FAEEDA;color:#633806;font-size:10px;padding:2px 8px;border-radius:20px;margin-top:4px;display:inline-block">Servicio Externo</div>' : ''}
+        <div style="color:#fff;font-size:12px;font-weight:600">${d.fecha}</div>
+        ${d.tipo_despacho === 'externo' ? '<div style="background:#FAEEDA;color:#633806;font-size:10px;padding:2px 8px;border-radius:20px;margin-top:4px;display:inline-block;font-weight:600">Servicio Externo</div>' : ''}
       </div>
     </div>
   
@@ -1564,7 +1567,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                               <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
                                 {!soloLectura && (<button onClick={() => abrirEdicionDespacho(d)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#374151', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Editar planificacion</button>)}
                                 {maritimos.length > 0 && (
-                                  <button onClick={() => generarPDFDespacho(d, maritimos, carrosMaritimosPorDespacho)}
+                                  <button onClick={() => generarPDFDespacho(d, maritimos, carrosMaritimosPorDespacho, aguaje)}
                                     style={{ background: '#022847', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
                                     🖨 Imprimir planificación
                                   </button>
