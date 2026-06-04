@@ -632,6 +632,7 @@ ${el.innerHTML}
                         <button onClick={() => {
                           setMostrandoNotif(false)
                           setVista('despachos')
+                          setAguajeViendo(null)
                           setNotifDespachoId(n.despacho_id)
                           setNotifLiqDespachoId(n.despacho_id)
                           setTimeout(() => { setNotifDespachoId(null); setNotifLiqDespachoId(null) }, 3000)
