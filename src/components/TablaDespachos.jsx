@@ -209,7 +209,21 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
             <button onClick={() => setCarros(prev => prev.filter((_, idx) => idx !== ci))} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '8px' }}>
-            <div><label style={lbl}>Placa</label><SearchSelect options={transportistas} value={carro.transportista_id || ''} onChange={v => { const t = transportistas.find(x => x.id === v); setCarro(ci, 'transportista_id', v); setCarro(ci, 'chofer_nombre_despacho', t?.chofer_nombre || '') }} placeholder="Buscar placa..." renderOption={t => `${t.placa} — ${t.chofer_nombre}`} renderValue={t => t.placa} /></div>
+            <div>
+              <label style={lbl}>Placa</label>
+              <SearchSelect options={transportistas} value={carro.transportista_id || ''} onChange={v => { const t = transportistas.find(x => x.id === v); setCarro(ci, 'transportista_id', v); setCarro(ci, 'chofer_nombre_despacho', t?.chofer_nombre || ''); setCarro(ci, 'mostrandoNuevaPlaca', false) }} placeholder="Buscar placa..." renderOption={t => `${t.placa} — ${t.chofer_nombre}`} renderValue={t => t.placa} />
+              <button onClick={() => setCarro(ci, 'mostrandoNuevaPlaca', !carro.mostrandoNuevaPlaca)}
+                style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+                {carro.mostrandoNuevaPlaca ? 'Cancelar' : '+ Nueva placa'}
+              </button>
+              {carro.mostrandoNuevaPlaca && (
+                <NuevaPlacaInline
+                  onGuardado={nuevo => {
+                    setCarros(prev => prev.map((c, idx) => idx !== ci ? c : { ...c, transportista_id: nuevo.id, chofer_nombre_despacho: nuevo.chofer_nombre, mostrandoNuevaPlaca: false }))
+                  }}
+                  onCancelar={() => setCarro(ci, 'mostrandoNuevaPlaca', false)} />
+              )}
+            </div>
             <div><label style={lbl}>Nombre chofer</label><input style={inp} value={carro.chofer_nombre_despacho || ''} onChange={e => setCarro(ci, 'chofer_nombre_despacho', e.target.value)} placeholder="Nombre en este despacho..." /></div>
             <div><label style={lbl}>Finca / Origen</label>
               {tipoDespacho === 'externo'
