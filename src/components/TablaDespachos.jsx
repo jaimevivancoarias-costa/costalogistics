@@ -833,6 +833,8 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
 
 function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado, onCancelar }) {
   const esExpotuna = despacho.clientes?.nombre?.toUpperCase().includes('EXPOTUNA')
+  const [trayecto_origen, setTrayectoOrigen] = useState(despacho.destino_externo || '')
+  const [trayecto_destino, setTrayectoDestino] = useState(despacho.clientes?.nombre || '')
   const [rows, setRows] = useState(transportistasDespacho.map(dt => ({ transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre, transportista_placa: dt.transportistas?.placa, bins_transportados: dt.bins_total || 0, tarifa_bin: esExpotuna ? 32.46 : 28.84, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, descuento_kavetas: 0, observacion: '' })))
   const [loading, setLoading] = useState(false)
   function setRow(i, f, v) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, [f]: v } : r)) }
@@ -845,7 +847,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   async function guardar() {
     setLoading(true)
     await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', despacho.id)
-    await supabaseCL.from('liquidacion_despacho').insert(rows.map(r => { const { bruto, descuentos, total } = calcTotales(r); return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 28.84, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, aprobada: false } }))
+    await supabaseCL.from('liquidacion_despacho').insert(rows.map(r => { const { bruto, descuentos, total } = calcTotales(r); return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 28.84, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, trayecto_origen: trayecto_origen || null, trayecto_destino: trayecto_destino || null, aprobada: false } }))
     setLoading(false)
     onGuardado()
   }
@@ -855,6 +857,23 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   return (
     <div style={{ background: '#fefce8', border: '0.5px solid #fde047', borderRadius: '10px', padding: '16px', marginBottom: '12px' }}>
       <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Liquidacion transportistas</div>
+      {despacho.tipo_despacho === 'externo' && (
+        <div style={{ background: '#FAEEDA', border: '0.5px solid #EF9F27', borderRadius: '8px', padding: '12px', marginBottom: '14px' }}>
+          <div style={{ fontSize: '10px', fontWeight: '600', color: '#633806', textTransform: 'uppercase', marginBottom: '8px' }}>Trayecto</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '11px', color: '#633806', marginBottom: '3px', fontWeight: '500' }}>Origen inicial</label>
+              <input style={{ width: '100%', padding: '7px 9px', border: '1px solid #EF9F27', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }}
+                value={trayecto_origen} onChange={e => setTrayectoOrigen(e.target.value)} placeholder="ej. Finca Las Palmas..." />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '11px', color: '#633806', marginBottom: '3px', fontWeight: '500' }}>Destino final</label>
+              <input style={{ width: '100%', padding: '7px 9px', border: '1px solid #EF9F27', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }}
+                value={trayecto_destino} onChange={e => setTrayectoDestino(e.target.value)} placeholder="ej. Planta EXPALSA Machala..." />
+            </div>
+          </div>
+        </div>
+      )}
       {rows.map((r, i) => {
         const { bruto, descuentos, total } = calcTotales(r)
         return (
