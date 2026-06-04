@@ -217,7 +217,7 @@ export default function NuevoDespacho() {
     ? parseInt(form.bins_programados)
     : (form.lbs_programadas ? Math.ceil(parseFloat(form.lbs_programadas) / 1000) : 0)
 
-  useEffect(() => {
+   => {
     const mes = new Date().getMonth() + 1
     setMultiplicador(mes >= 2 && mes <= 5 ? 23 : 22)
     cargarCatalogos()
@@ -248,6 +248,16 @@ export default function NuevoDespacho() {
         .then(({ data }) => setPiscinasFinca((data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero))))
     } else setPiscinasFinca([])
   }, [form.finca_id, fincaForm.finca_id])
+
+  useEffect(() => {
+    setGabarrasSeleccionadas(prev => prev.map(g => ({
+      ...g,
+      carros: (g.carros || []).map(c => ({
+        ...c,
+        sacos_hielo: c.bins ? (parseInt(c.bins) || 0) * multiplicador : c.sacos_hielo
+      }))
+    })))
+  }, [multiplicador])
 
   async function cargarCatalogos() {
     const [g, t, c, fi] = await Promise.all([
@@ -585,7 +595,22 @@ export default function NuevoDespacho() {
                       <button onClick={() => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.filter((_, idx) => idx !== ci) }))} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '8px' }}>
-                      <div><label style={lbl}>Placa</label><SearchSelect options={transportistas} value={carro.transportista_id || ''} onChange={v => { const t = transportistas.find(x => x.id === v); setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, transportista_id: v, chofer_nombre_despacho: t?.chofer_nombre || '' }) })) }} placeholder="Buscar placa..." renderOption={t => `${t.placa} — ${t.chofer_nombre}`} renderValue={t => t.placa} /></div>
+                      <div>
+                        <label style={lbl}>Placa</label>
+                        <SearchSelect options={transportistas} value={carro.transportista_id || ''} onChange={v => { const t = transportistas.find(x => x.id === v); setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, transportista_id: v, chofer_nombre_despacho: t?.chofer_nombre || '', mostrandoNuevaPlaca: false }) })) }} placeholder="Buscar placa..." renderOption={t => `${t.placa} — ${t.chofer_nombre}`} renderValue={t => t.placa} />
+                        <button onClick={() => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, mostrandoNuevaPlaca: !c.mostrandoNuevaPlaca }) }))}
+                          style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+                          {carro.mostrandoNuevaPlaca ? 'Cancelar' : '+ Nueva placa'}
+                        </button>
+                        {carro.mostrandoNuevaPlaca && (
+                          <NuevaPlacaInline
+                            onGuardado={nuevo => {
+                              setTransportistas(prev => [...prev, nuevo])
+                              setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, transportista_id: nuevo.id, chofer_nombre_despacho: nuevo.chofer_nombre, mostrandoNuevaPlaca: false }) }))
+                            }}
+                            onCancelar={() => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, mostrandoNuevaPlaca: false }) }))} />
+                        )}
+                      </div>
                       <div><label style={lbl}>Nombre chofer</label><input style={inp} value={carro.chofer_nombre_despacho || ''} onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, chofer_nombre_despacho: e.target.value }) }))} placeholder="Nombre en este despacho..." /></div>
                       <div><label style={lbl}>Cliente</label><SearchSelect options={clientes} value={carro.cliente_id || ''} onChange={v => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, cliente_id: v }) }))} placeholder="Buscar cliente..." renderOption={c => c.nombre} renderValue={c => c.nombre} /></div>
                       <div><label style={lbl}>Finca / Origen</label>
