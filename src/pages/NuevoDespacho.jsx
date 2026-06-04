@@ -443,8 +443,8 @@ export default function NuevoDespacho() {
 
           <div style={{ padding: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
             <div>
-              <label style={lbl}>Cliente *</label>
-              <SearchSelect options={clientes} value={form.cliente_id} onChange={v => { set('cliente_id', v); setMostrandoNuevoCliente(false) }} placeholder="Buscar cliente..." renderOption={c => c.nombre} renderValue={c => c.nombre} />
+              <label style={lbl}>{form.tipo_despacho === 'externo' ? 'Cliente / Destino *' : 'Cliente *'}</label>
+              <SearchSelect options={clientes} value={form.cliente_id} onChange={v => { set('cliente_id', v); setMostrandoNuevoCliente(false) }} placeholder={form.tipo_despacho === 'externo' ? 'Buscar cliente / destino...' : 'Buscar cliente...'} renderOption={c => c.nombre} renderValue={c => c.nombre} />
               <button onClick={() => setMostrandoNuevoCliente(v => !v)}
                 style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
                 {mostrandoNuevoCliente ? 'Cancelar' : '+ Nuevo cliente'}
@@ -502,16 +502,12 @@ export default function NuevoDespacho() {
               <label style={lbl}>Fecha</label>
               <input type="date" style={inp} value={form.fecha} onChange={e => set('fecha', e.target.value)} />
             </div>
-            {form.tipo_despacho === 'externo' && <>
-              <div>
-                <label style={lbl}>Destino</label>
-                <input style={inp} value={form.cliente_final_externo} onChange={e => set('cliente_final_externo', e.target.value)} placeholder="ej. Planta EXPALSA Machala..." />
-              </div>
+            {form.tipo_despacho === 'externo' && (
               <div>
                 <label style={lbl}>Muelle</label>
                 <input style={inp} value={form.muelle} onChange={e => set('muelle', e.target.value)} placeholder="ej. Muelle Jambelí..." />
               </div>
-            </>}
+            )}
             <div>
               <label style={lbl}>Lbs programadas</label>
               <input type="number" style={inp} value={form.lbs_programadas} onChange={e => set('lbs_programadas', e.target.value)} placeholder="ej. 10000" />
@@ -575,7 +571,10 @@ export default function NuevoDespacho() {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <div>
                     <span style={{ fontSize: '13px', fontWeight: '600', color: '#042C53' }}>{g.nombre}</span>
-                    {g.lbs_programadas > 0 && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#0C447C' }}>{g.lbs_programadas.toLocaleString()} lbs</span>}
+                    {(() => {
+                      const totalLbs = (g.carros || []).reduce((s, c) => s + (parseFloat(c.lbs_programadas) || 0), 0)
+                      return totalLbs > 0 ? <span style={{ marginLeft: '8px', fontSize: '11px', color: '#0C447C' }}>{totalLbs.toLocaleString()} lbs</span> : null
+                    })()}
                   </div>
                   <button onClick={() => quitarBote(gi)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
                 </div>
@@ -589,8 +588,18 @@ export default function NuevoDespacho() {
                       <div><label style={lbl}>Placa</label><SearchSelect options={transportistas} value={carro.transportista_id || ''} onChange={v => { const t = transportistas.find(x => x.id === v); setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, transportista_id: v, chofer_nombre_despacho: t?.chofer_nombre || '' }) })) }} placeholder="Buscar placa..." renderOption={t => `${t.placa} — ${t.chofer_nombre}`} renderValue={t => t.placa} /></div>
                       <div><label style={lbl}>Nombre chofer</label><input style={inp} value={carro.chofer_nombre_despacho || ''} onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, chofer_nombre_despacho: e.target.value }) }))} placeholder="Nombre en este despacho..." /></div>
                       <div><label style={lbl}>Cliente</label><SearchSelect options={clientes} value={carro.cliente_id || ''} onChange={v => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, cliente_id: v }) }))} placeholder="Buscar cliente..." renderOption={c => c.nombre} renderValue={c => c.nombre} /></div>
-                      <div><label style={lbl}>Finca</label><SearchSelect options={fincas} value={carro.finca_id || ''} onChange={v => { setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, finca_id: v, piscina_id: '' }) })); if (v && !piscinasPorFincaCarro[v]) { supabaseCL.from('piscinas').select('id, numero').eq('finca_id', v).eq('activa', true).then(({ data }) => setPiscinasPorFincaCarro(p => ({ ...p, [v]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) }))) } }} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} /></div>
-                      <div><label style={lbl}>Piscina</label><SearchSelect options={piscinasPorFincaCarro[carro.finca_id] || []} value={carro.piscina_id || ''} onChange={v => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, piscina_id: v }) }))} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} /></div>
+                      <div><label style={lbl}>Finca / Origen</label>
+                        {form.tipo_despacho === 'externo'
+                          ? <input style={inp} value={carro.origen_externo || ''} onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, origen_externo: e.target.value }) }))} placeholder="Finca origen..." />
+                          : <SearchSelect options={fincas} value={carro.finca_id || ''} onChange={v => { setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, finca_id: v, piscina_id: '' }) })); if (v && !piscinasPorFincaCarro[v]) { supabaseCL.from('piscinas').select('id, numero').eq('finca_id', v).eq('activa', true).then(({ data }) => setPiscinasPorFincaCarro(p => ({ ...p, [v]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) }))) } }} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                        }
+                      </div>
+                      <div><label style={lbl}>Piscina</label>
+                        {form.tipo_despacho === 'externo'
+                          ? <input style={inp} value={carro.piscinas_externo || ''} onChange={e => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, piscinas_externo: e.target.value }) }))} placeholder="ej. P.1, P.2..." />
+                          : <SearchSelect options={piscinasPorFincaCarro[carro.finca_id] || []} value={carro.piscina_id || ''} onChange={v => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, piscina_id: v }) }))} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+                        }
+                      </div>
                       <div><label style={lbl}>Lbs programadas</label><input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, lbs_programadas: e.target.value, bins: b, sacos_hielo: b * multiplicador, sellos_cable: b * 4, sellos_plastico: 0 }) })) }} placeholder="0" /></div>
                       <div><label style={lbl}>Bins (auto)</label><input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: x.carros.map((c, idx) => idx !== ci ? c : { ...c, bins: e.target.value, sacos_hielo: b * multiplicador, sellos_cable: b * 4, sellos_plastico: 0 }) })) }} placeholder="0" /></div>
                     </div>
@@ -621,7 +630,7 @@ export default function NuevoDespacho() {
                     </div>
                   </div>
                 ))}
-                <button onClick={() => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: [...(x.carros || []), { transportista_id: '', chofer_nombre_despacho: '', cliente_id: form.cliente_id || '', finca_id: form.tipo_despacho === 'externo' ? '' : (form.finca_id || ''), piscina_id: form.piscina_id || '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '' }] }))}
+                <button onClick={() => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: [...(x.carros || []), { transportista_id: '', chofer_nombre_despacho: '', cliente_id: form.cliente_id || '', finca_id: form.tipo_despacho === 'externo' ? '' : (form.finca_id || ''),piscina_id: '', origen_externo: form.tipo_despacho === 'externo' ? (form.destino_externo || '') : '', piscinas_externo: form.tipo_despacho === 'externo' ? (form.piscinas_externo || '') : '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '' }] }))}
                   style={{ background: '#0C447C', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '4px' }}>
                   + Agregar carro
                 </button>
@@ -647,10 +656,6 @@ export default function NuevoDespacho() {
                         }}
                         onCancelar={() => setMostrandoNuevaGabarraND(false)} />
                     )}
-                  </div>
-                  <div>
-                    <label style={lbl}>Lbs programadas</label>
-                    <input type="number" style={inp} value={boteForm.lbs_programadas} onChange={e => setBoteForm(f => ({ ...f, lbs_programadas: e.target.value }))} placeholder="0" />
                   </div>
                   <div style={{ gridColumn: 'span 2' }}>
                     <label style={lbl}>Observacion</label>
