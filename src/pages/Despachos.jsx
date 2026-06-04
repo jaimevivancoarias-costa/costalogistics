@@ -157,7 +157,7 @@ export default function Despachos() {
                 </button>
               </div>
             ) : (
-              <TablaDespachos aguajeId={aguajeMostrado.id} soloLectura={esCerrado} />
+              <TablaDespachos aguajeId={aguajeMostrado.id} soloLectura={esCerrado} aguaje={aguajeMostrado} />
             )}
           </>
         )}
