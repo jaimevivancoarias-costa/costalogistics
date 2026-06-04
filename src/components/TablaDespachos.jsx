@@ -543,8 +543,18 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
               <div><label style={lblV}>Lbs recibidas</label><input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => { setGuia(i, 'lbs_recibidas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setGuia(i, 'bins', Math.ceil(lbs / 1000)) }} placeholder="0" /></div>
               <div><label style={lblV}>Bins</label><input type="number" inputMode="numeric" style={inpG} value={g.bins} onChange={e => setGuia(i, 'bins', e.target.value)} placeholder="0" /></div>
               <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setGuia(i, 'lbs_programadas', e.target.value)} placeholder="0" /></div>
-              <div><label style={lbl}>Finca origen</label><SearchSelect options={fincas} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} /></div>
-              <div><label style={lbl}>Piscina</label><SearchSelect options={piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} /></div>
+              <div><label style={lbl}>Finca origen</label>
+                {despacho.tipo_despacho === 'externo'
+                  ? <input style={inp} value={g.finca_id || ''} onChange={e => setGuia(i, 'finca_id', e.target.value)} placeholder="ej. Finca Las Palmas..." />
+                  : <SearchSelect options={fincas} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                }
+              </div>
+              <div><label style={lbl}>Piscina</label>
+                {despacho.tipo_despacho === 'externo'
+                  ? <input style={inp} value={g.piscina_id || ''} onChange={e => setGuia(i, 'piscina_id', e.target.value)} placeholder="ej. P.1, P.2..." />
+                  : <SearchSelect options={piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+                }
+              </div>
             </div>
           </div>
         ))}
@@ -1283,7 +1293,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                                 await supabaseCL.from('despacho_transportistas').delete().eq('gabarra_parent_id', tm.id)
                                                 await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id)
                                                 cargarDespachos()
-                                              }}
+                                              }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
                                             </div>
                                           )}
                                         </div>
