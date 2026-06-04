@@ -372,6 +372,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
   const [transportistaId, setTransportistaId] = useState(transportistaExistente?.transportista_id || '')
   const [choferNombreDespacho, setChoferNombreDespacho] = useState(transportistaExistente?.chofer_nombre_despacho || '')
+  const [choferCedula, setChoferCedula] = useState(transportistaExistente?.transportistas?.chofer_cedula || '')
+  const [choferCelular, setChoferCelular] = useState(transportistaExistente?.transportistas?.chofer_celular || '')
   const [materiales, setMateriales] = useState({
     sacos_hielo: transportistaExistente?.sacos_hielo || 0, sellos_cable: transportistaExistente?.sellos_cable || 0,
     sellos_plastico: transportistaExistente?.sellos_plastico || 0, sello_botella: transportistaExistente?.sello_botella || 0,
@@ -419,7 +421,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     setLoading(true)
     let dtId = transportistaExistente?.id
     if (transportistaExistente?.id) {
-      await supabaseCL.from('despacho_transportistas').update({ ...materiales, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null }).eq('id', transportistaExistente.id)
+      await supabaseCL.from('despacho_transportistas').update({ ...materiales, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null }).eq('id', transportistaExistente.id) 
+      await supabaseCL.from('transportistas').update({ chofer_cedula: choferCedula || null, chofer_celular: choferCelular || null }).eq('id', transportistaExistente.transportista_id)
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
       const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).single()
       if (liqExistente) {
@@ -467,7 +470,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       </div>
       {!transportistaExistente && (
         <div style={{ marginBottom: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '6px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px', marginBottom: '6px' }}>
             <div>
               <label style={lblV}>Placa *</label>
               <SearchSelect
@@ -477,6 +480,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                   setTransportistaId(v)
                   const t = transportistas.find(x => x.id === v)
                   setChoferNombreDespacho(t?.chofer_nombre || '')
+                  setChoferCedula(t?.chofer_cedula || '')
+                  setChoferCelular(t?.chofer_celular || '')
                   setMostrandoNuevaPlaca(false)
                 }}
                 placeholder="Buscar placa..."
@@ -496,6 +501,14 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                 Modificable si el vehículo lo maneja otro chofer
               </div>
             </div>
+            <div>
+              <label style={lblV}>Cédula</label>
+              <input style={inp} value={choferCedula} onChange={e => setChoferCedula(e.target.value)} placeholder="0912345678" />
+            </div>
+            <div>
+              <label style={lblV}>Celular</label>
+              <input style={inp} value={choferCelular} onChange={e => setChoferCelular(e.target.value)} placeholder="0991234567" />
+            </div>
           </div>
           {mostrandoNuevaPlaca && (
             <NuevaPlacaInline
@@ -513,11 +526,27 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
           <div>
             <label style={lblV}>Placa</label>
-            <div style={{ padding: '8px 12px', background: '#f0f4f8', borderRadius: '8px', fontWeight: '600', color: '#022847', fontSize: '13px' }}>
-              {transportistaExistente.transportistas?.placa}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+              <div>
+                <label style={lblV}>Placa</label>
+                <div style={{ padding: '8px 12px', background: '#f0f4f8', borderRadius: '8px', fontWeight: '600', color: '#022847', fontSize: '13px' }}>
+                  {transportistaExistente.transportistas?.placa}
+                </div>
+              </div>
+              <div>
+                <label style={lblV}>Nombre chofer en este despacho</label>
+                <input style={inp} value={choferNombreDespacho} onChange={e => setChoferNombreDespacho(e.target.value)} placeholder="Nombre del chofer..." />
+                <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>Modificable si el vehículo lo maneja otro chofer</div>
+              </div>
+              <div>
+                <label style={lblV}>Cédula</label>
+                <input style={inp} value={choferCedula} onChange={e => setChoferCedula(e.target.value)} placeholder="0912345678" />
+              </div>
+              <div>
+                <label style={lblV}>Celular</label>
+                <input style={inp} value={choferCelular} onChange={e => setChoferCelular(e.target.value)} placeholder="0991234567" />
+              </div>
             </div>
-          </div>
-          <div>
             <label style={lblV}>Nombre chofer en este despacho</label>
             <input style={inp} value={choferNombreDespacho}
               onChange={e => setChoferNombreDespacho(e.target.value)}
@@ -1286,6 +1315,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
             <div>
               <span style="font-size:13px;font-weight:700;color:#022847">${dt.transportistas?.chofer_nombre || '—'}</span>
               <span style="margin-left:8px;font-size:12px;color:#6b7280;font-family:monospace">${dt.transportistas?.placa || '—'}</span>
+              ${dt.transportistas?.chofer_cedula ? `<span style="margin-left:8px;font-size:11px;color:#6b7280">CI: ${dt.transportistas.chofer_cedula}</span>` : ''}
+              ${dt.transportistas?.chofer_celular ? `<span style="margin-left:8px;font-size:11px;color:#6b7280">📞 ${dt.transportistas.chofer_celular}</span>` : ''}
             </div>
             <span style="background:#E6F1FB;color:#0C447C;font-size:11px;padding:2px 8px;border-radius:20px">${binsTotal} bins</span>
           </div>
@@ -1839,6 +1870,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       <div>
                                         <span style={{ fontWeight: '600', fontSize: '14px', color: '#022847' }}>{dt.transportistas?.chofer_nombre}</span>
                                         <span style={{ marginLeft: '8px', fontSize: '12px', color: '#6b7280', fontFamily: 'monospace' }}>{dt.transportistas?.placa}</span>
+                                        {dt.transportistas?.chofer_cedula && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#6b7280' }}>CI: {dt.transportistas.chofer_cedula}</span>}
+                                        {dt.transportistas?.chofer_celular && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#6b7280' }}>📞 {dt.transportistas.chofer_celular}</span>}
                                         <span style={{ marginLeft: '8px', background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
                                         {dt.tipo === 'logistica_propia_chofer' && <span style={{ marginLeft: '6px', background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
                                       </div>
