@@ -394,10 +394,11 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const binsTotal = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
 
   useEffect(() => {
-    guias.forEach(g => {
-      if (g.finca_id && !piscinasPorFinca[g.finca_id]) {
-        supabaseCL.from('piscinas').select('id, numero').eq('finca_id', g.finca_id).eq('activa', true)
-          .then(({ data }) => setPiscinasPorFinca(p => ({ ...p, [g.finca_id]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
+    const fincasACargar = [...new Set(guias.map(g => g.finca_id).filter(Boolean))]
+    fincasACargar.forEach(fincaId => {
+      if (!piscinasPorFinca[fincaId]) {
+        supabaseCL.from('piscinas').select('id, numero').eq('finca_id', fincaId).eq('activa', true)
+          .then(({ data }) => setPiscinasPorFinca(p => ({ ...p, [fincaId]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
       }
     })
   }, [guias])
@@ -539,7 +540,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr 1fr', gap: '10px' }}>
               <div><label style={lblV}>No. Guia *</label><input style={inpG} value={g.numero_guia} onChange={e => setGuia(i, 'numero_guia', e.target.value)} placeholder="ej. 3022" /></div>
-              <div><label style={lblV}>Lbs recibidas</label><input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => setGuia(i, 'lbs_recibidas', e.target.value)} placeholder="0" /></div>
+              <div><label style={lblV}>Lbs recibidas</label><input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => { setGuia(i, 'lbs_recibidas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setGuia(i, 'bins', Math.ceil(lbs / 1000)) }} placeholder="0" /></div>
               <div><label style={lblV}>Bins</label><input type="number" inputMode="numeric" style={inpG} value={g.bins} onChange={e => setGuia(i, 'bins', e.target.value)} placeholder="0" /></div>
               <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setGuia(i, 'lbs_programadas', e.target.value)} placeholder="0" /></div>
               <div><label style={lbl}>Finca origen</label><SearchSelect options={fincas} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} /></div>
@@ -662,10 +663,11 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
 
   useEffect(() => {
     const todasGuias = Object.values(guiasPorChofer).flat()
-    todasGuias.forEach(g => {
-      if (g.finca_id && !piscinasPorFinca[g.finca_id]) {
-        supabaseCL.from('piscinas').select('id, numero').eq('finca_id', g.finca_id).eq('activa', true)
-          .then(({ data }) => setPiscinasPorFinca(p => ({ ...p, [g.finca_id]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
+    const fincasACargar = [...new Set(todasGuias.map(g => g.finca_id).filter(Boolean))]
+    fincasACargar.forEach(fincaId => {
+      if (!piscinasPorFinca[fincaId]) {
+        supabaseCL.from('piscinas').select('id, numero').eq('finca_id', fincaId).eq('activa', true)
+          .then(({ data }) => setPiscinasPorFinca(p => ({ ...p, [fincaId]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
       }
     })
   }, [guiasPorChofer])
