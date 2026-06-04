@@ -634,7 +634,7 @@ ${el.innerHTML}
                           setVista('despachos')
                           setNotifDespachoId(n.despacho_id)
                           setNotifLiqDespachoId(n.despacho_id)
-                          setTimeout(() => { setNotifDespachoId(null); setNotifLiqDespachoId(null) }, 1000)
+                          setTimeout(() => { setNotifDespachoId(null); setNotifLiqDespachoId(null) }, 3000)
                         }}
                           style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500', whiteSpace: 'nowrap' }}>
                           Ver detalle
