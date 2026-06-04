@@ -47,7 +47,11 @@ export default function Jefe() {
   const [notifDespachoId, setNotifDespachoId] = useState(null)
   const [notifLiqDespachoId, setNotifLiqDespachoId] = useState(null)
 
-  useEffect(() => { cargarDatos() }, [])
+  useEffect(() => {
+    cargarDatos()
+    const interval = setInterval(() => { cargarNotificaciones() }, 30000)
+    return () => clearInterval(interval)
+  }, [])
 
   async function cargarDatos() {
     const { data: ag } = await supabaseCL
@@ -699,7 +703,7 @@ ${el.innerHTML}
                 </button>
               </div>
             )}
-            <TablaDespachos aguajeId={aguajeMostrado?.id} aguaje={aguajeMostrado} expandirDespachoId={notifDespachoId} abrirLiquidacionId={notifLiqDespachoId} />
+            <TablaDespachos aguajeId={aguajeMostrado?.id} aguaje={aguajeMostrado} expandirDespachoId={notifDespachoId} abrirLiquidacionId={notifLiqDespachoId} onLiquidacionGuardada={() => cargarNotificaciones()} />
           </>
         )}
 
