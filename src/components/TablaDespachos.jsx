@@ -1914,7 +1914,10 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                             {!soloLectura && (
                                               <button onClick={async () => {
                                                 await supabaseCL.from('liquidacion_despacho').update({ aprobada: true, aprobada_por: perfil?.id, aprobada_at: new Date().toISOString() }).eq('id', l.id)
+                                                const { data: pendientes } = await supabaseCL.from('liquidacion_despacho').select('id').eq('despacho_id', d.id).eq('aprobada', false)
+                                                if (!pendientes?.length) await supabaseCL.from('despachos').update({ estado: 'finalizado' }).eq('id', d.id)
                                                 cargarDespachos()
+                                                onLiquidacionGuardada?.()
                                               }}
                                                 style={{ background: l.aprobada ? '#e5e7eb' : '#15803d', color: l.aprobada ? '#6b7280' : '#fff', border: 'none', padding: '3px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
                                                 {l.aprobada ? '✓ Aprobada' : '✓ Aprobar'}
