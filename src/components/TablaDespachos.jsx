@@ -972,6 +972,10 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   useEffect(() => {
     if (expandirDespachoId && despachos.length > 0) {
       setExpandido(expandirDespachoId)
+      setTimeout(() => {
+        const el = document.getElementById(`despacho-liq-${expandirDespachoId}`)
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 300)
     }
     if (abrirLiquidacionId && despachos.length > 0) {
       setMostrandoLiq(abrirLiquidacionId)
@@ -1735,13 +1739,13 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                           {mostrandoLogisticaPropia === d.id && (<FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas} datosExistentes={logisticaPropiaData[d.id] || null} choferesExistentes={dts.filter(dt => dt.tipo === 'logistica_propia_chofer')} onGuardado={() => { setMostrandoLogisticaPropia(null); cargarDespachos() }} onCancelar={() => setMostrandoLogisticaPropia(null)} />)}
 
                           {dts.filter(dt => dt.tipo === 'terrestre').length > 0 && (
-                            <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px', marginTop: '16px' }}>
+                            <div id={`despacho-liq-${d.id}`} style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px', marginTop: '16px' }}>
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                                 <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                                   Liquidacion transportistas
                                   {todasAprobadas && <span style={{ marginLeft: '8px', background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span>}
                                 </div>
-                                {!soloLectura && !mostrandoLiq && !todasAprobadas && (<button onClick={() => setMostrandoLiq(d.id)} style={{ background: '#713f12', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>{liqs.length > 0 ? 'Editar liquidacion' : '+ Crear liquidacion'}</button>)}
+                                {!soloLectura && !mostrandoLiq && (<button onClick={() => setMostrandoLiq(d.id)} style={{ background: '#713f12', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>{liqs.length > 0 ? 'Editar liquidacion' : '+ Crear liquidacion'}</button>)}
                               </div>
                               {mostrandoLiq === d.id ? (
                                 <FormLiquidacionDespacho despacho={d} transportistasDespacho={dts.filter(dt => dt.tipo === 'terrestre')} onGuardado={() => { setMostrandoLiq(null); cargarDespachos(); onLiquidacionGuardada?.() }} onCancelar={() => setMostrandoLiq(null)} />
