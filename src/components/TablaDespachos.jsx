@@ -1279,7 +1279,11 @@ export default function TablaDespachos({ aguajeId, soloLectura = false }) {
                                                 style={{ background: 'none', border: '1px solid #B5D4F4', color: '#0C447C', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>
                                                 {editandoGabarra === tm.id ? 'Cancelar' : 'Editar'}
                                               </button>
-                                              <button onClick={async () => { await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                                              <button onClick={async () => {
+                                                await supabaseCL.from('despacho_transportistas').delete().eq('gabarra_parent_id', tm.id)
+                                                await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id)
+                                                cargarDespachos()
+                                              }}
                                             </div>
                                           )}
                                         </div>
