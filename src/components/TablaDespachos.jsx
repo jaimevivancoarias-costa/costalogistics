@@ -109,6 +109,15 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
+    if (expandirDespachoId) {
+      setExpandido(expandirDespachoId)
+    }
+    if (abrirLiquidacionId) {
+      setMostrandoLiq(abrirLiquidacionId)
+    }
+  }, [expandirDespachoId, abrirLiquidacionId])
+
+  useEffect(() => {
     carros.forEach(c => {
       if (c.finca_id && !piscinasPorFinca[c.finca_id]) {
         supabaseCL.from('piscinas').select('id, numero').eq('finca_id', c.finca_id).eq('activa', true)
@@ -932,7 +941,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   )
 }
 
-export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje }) {
+export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, expandirDespachoId, abrirLiquidacionId }) {
   const { perfil } = useAuth()
   const [despachos, setDespachos] = useState([])
   const [transportistasPorDespacho, setTransportistasPorDespacho] = useState({})
