@@ -217,7 +217,7 @@ export default function NuevoDespacho() {
     ? parseInt(form.bins_programados)
     : (form.lbs_programadas ? Math.ceil(parseFloat(form.lbs_programadas) / 1000) : 0)
 
-   => {
+  useEffect(() => {
     const mes = new Date().getMonth() + 1
     setMultiplicador(mes >= 2 && mes <= 5 ? 23 : 22)
     cargarCatalogos()
