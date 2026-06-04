@@ -941,7 +941,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   )
 }
 
-export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, expandirDespachoId, abrirLiquidacionId }) {
+export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, expandirDespachoId, abrirLiquidacionId, onLiquidacionGuardada }) {
   const { perfil } = useAuth()
   const [despachos, setDespachos] = useState([])
   const [transportistasPorDespacho, setTransportistasPorDespacho] = useState({})
@@ -1744,19 +1744,54 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 {!soloLectura && !mostrandoLiq && !todasAprobadas && (<button onClick={() => setMostrandoLiq(d.id)} style={{ background: '#713f12', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>{liqs.length > 0 ? 'Editar liquidacion' : '+ Crear liquidacion'}</button>)}
                               </div>
                               {mostrandoLiq === d.id ? (
-                                <FormLiquidacionDespacho despacho={d} transportistasDespacho={dts.filter(dt => dt.tipo === 'terrestre')} onGuardado={() => { setMostrandoLiq(null); cargarDespachos() }} onCancelar={() => setMostrandoLiq(null)} />
+                                <FormLiquidacionDespacho despacho={d} transportistasDespacho={dts.filter(dt => dt.tipo === 'terrestre')} onGuardado={() => { setMostrandoLiq(null); cargarDespachos(); onLiquidacionGuardada?.() }} onCancelar={() => setMostrandoLiq(null)} />
                               ) : liqs.length > 0 ? (
                                 <div>
                                   {liqs.map((l, i) => (
-                                    <div key={i} style={{ background: '#fefce8', border: '0.5px solid #fde047', borderRadius: '8px', padding: '12px', marginBottom: '8px' }}>
-                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                        <span style={{ fontSize: '12px', fontWeight: '600', color: '#713f12' }}>{l.transportistas?.chofer_nombre} — {l.transportistas?.placa}</span>
-                                        {l.aprobada ? <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span> : <span style={{ background: '#fef2f2', color: '#991b1b', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>Pendiente aprobacion</span>}
+                                      <div key={i} style={{ background: '#fefce8', border: '0.5px solid #fde047', borderRadius: '8px', padding: '12px', marginBottom: '8px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                                          <span style={{ fontSize: '12px', fontWeight: '600', color: '#713f12' }}>{l.transportistas?.chofer_nombre} — {l.transportistas?.placa}</span>
+                                          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                            {l.aprobada
+                                              ? <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span>
+                                              : <span style={{ background: '#fef2f2', color: '#991b1b', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>Pendiente aprobacion</span>}
+                                            {!soloLectura && (
+                                              <button onClick={async () => {
+                                                await supabaseCL.from('liquidacion_despacho').update({ aprobada: true, aprobada_por: perfil?.id, aprobada_at: new Date().toISOString() }).eq('id', l.id)
+                                                cargarDespachos()
+                                              }}
+                                                style={{ background: l.aprobada ? '#e5e7eb' : '#15803d', color: l.aprobada ? '#6b7280' : '#fff', border: 'none', padding: '3px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
+                                                {l.aprobada ? '✓ Aprobada' : '✓ Aprobar'}
+                                              </button>
+                                            )}
+                                          </div>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '8px' }}>
+                                          {[
+                                            { label: 'Bins transportados', value: l.bins_transportados },
+                                            { label: 'Tarifa (USD/bin)', value: fmt(l.tarifa_bin) },
+                                            { label: 'Trasbordo ($)', value: fmt(l.trasbordo) },
+                                            { label: 'Bins adicionales', value: l.bins_adicionales },
+                                            { label: 'Stand by ($)', value: fmt(l.standby) },
+                                            { label: 'Viático ($)', value: fmt(l.viatico) },
+                                            { label: 'Bins no devueltos', value: l.bins_no_devueltos },
+                                            { label: 'Desc. kavetas ($)', value: fmt(l.descuento_kavetas) },
+                                          ].map((item, idx) => (
+                                            <div key={idx}>
+                                              <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
+                                              <div style={{ fontSize: '12px', color: '#111827' }}>{item.value}</div>
+                                            </div>
+                                          ))}
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', background: '#fff', borderRadius: '6px', padding: '8px 10px' }}>
+                                          <div><div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Total bruto</div><div style={{ fontSize: '13px', fontWeight: '600', color: '#15803d' }}>{fmt((l.bins_transportados * l.tarifa_bin) + l.trasbordo + (l.bins_adicionales * l.tarifa_bin) + l.standby)}</div></div>
+                                          <div><div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Descuentos</div><div style={{ fontSize: '13px', fontWeight: '600', color: '#dc2626' }}>{fmt(l.total_descuentos)}</div></div>
+                                          <div><div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>Total a pagar</div><div style={{ fontSize: '15px', fontWeight: '700', color: '#022847' }}>{fmt(l.total_pagar)}</div></div>
+                                        </div>
+                                        {l.observacion && <div style={{ marginTop: '6px', fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {l.observacion}</div>}
+                                        {l.trayecto_origen && <div style={{ marginTop: '6px', fontSize: '11px', color: '#633806' }}>Trayecto: {l.trayecto_origen} → {l.trayecto_destino}</div>}
                                       </div>
-                                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                                        {[{ label: 'Bins', value: l.bins_transportados }, { label: 'Stand by', value: fmt(l.standby) }, { label: 'Descuentos', value: fmt(l.total_descuentos) }, { label: 'Total a pagar', value: <span style={{ fontWeight: '700', color: '#022847' }}>{fmt(l.total_pagar)}</span> }].map((item, i) => (
-                                          <div key={i}><div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div><div style={{ fontSize: '12px' }}>{item.value}</div></div>
-                                        ))}
+                                    ))}
                                       </div>
                                     </div>
                                   ))}
