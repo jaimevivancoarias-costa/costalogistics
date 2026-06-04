@@ -684,7 +684,7 @@ ${el.innerHTML}
                 </button>
               </div>
             )}
-            <TablaDespachos aguajeId={aguajeMostrado?.id} />
+            <TablaDespachos aguajeId={aguajeMostrado?.id} aguaje={aguajeMostrado} />
           </>
         )}
 
