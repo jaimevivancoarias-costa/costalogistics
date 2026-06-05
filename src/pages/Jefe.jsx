@@ -533,60 +533,155 @@ ${el.innerHTML}
 
   // ─── IMPRIMIR LIQUIDACION ────────────────────────────────────────────────────
   function imprimirLiquidacion() {
-    const el = document.getElementById('doc-liquidacion')
-    if (!el) return
-    const imgs = el.querySelectorAll('img')
-    const conversiones = Array.from(imgs).map(img => new Promise(resolve => {
-      if (!img.src || img.style.display === 'none') { resolve(); return }
-      const canvas = document.createElement('canvas')
-      canvas.width = img.naturalWidth || img.width || 1
-      canvas.height = img.naturalHeight || img.height || 1
-      const ctx = canvas.getContext('2d')
-      try { ctx.drawImage(img, 0, 0); img.setAttribute('data-print-src', canvas.toDataURL()) } catch (_) {}
-      resolve()
-    }))
-    Promise.all(conversiones).then(() => {
-      const clone = el.cloneNode(true)
-      clone.querySelectorAll('img').forEach((img, i) => {
-        const src = imgs[i]?.getAttribute('data-print-src')
-        if (src) img.src = src
-      })
-      const w = window.open('', '_blank')
-      if (!w) return
-      w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Liquidacion Logistica - ${liqData?.cliente?.nombre || ''}</title><style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; padding: 24px 28px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .liq-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .liq-header img { height: 60px; object-fit: contain; }
-        .liq-title-row { display: flex; gap: 40px; margin-bottom: 16px; }
-        .liq-title-row div { font-size: 13px; font-weight: 700; color: #111; text-transform: uppercase; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10px; }
-        th { padding: 5px 7px; border: 1px solid #b0b8c4; text-align: center; font-size: 9px; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        th.navy { background: #022847 !important; color: #fff !important; }
-        th.azul { background: #1e4d8c !important; color: #fff !important; }
-        th.celeste { background: #0891b2 !important; color: #fff !important; }
-        th.blue { background: #2563eb !important; color: #fff !important; }
-        th.sub { background: #e8edf2 !important; color: #111 !important; font-weight: 600; }
-        td { padding: 4px 7px; border: 1px solid #dde1e6; text-align: right; white-space: nowrap; }
-        td.left { text-align: left; } td.center { text-align: center; }
-        tr.row-alt td { background: #f7f9fb !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        tr.row-total td { background: #e8edf2 !important; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        tr.row-sub td { background: #dbeafe !important; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .meta-table td { border: none; padding: 3px 8px 3px 0; }
-        .nota { color: #dc2626 !important; font-weight: 700; font-size: 10px; margin-top: 6px; }
-        .fecha-header { font-weight: 700; font-size: 12px; color: #022847; margin: 16px 0 6px; }
-        .total-general { background: #022847 !important; color: #fff !important; border-radius: 8px; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; margin-top: 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .total-general .tg-label { font-size: 13px; font-weight: 700; color: #B5D4F4 !important; }
-        .total-general .tg-group { display: flex; gap: 32px; }
-        .total-general .tg-item { text-align: right; }
-        .total-general .tg-item .sub { font-size: 9px; color: #B5D4F4 !important; margin-bottom: 3px; }
-        .total-general .tg-item .val { font-size: 16px; font-weight: 700; color: #fff !important; }
-        .total-general .tg-item .val-yellow { font-size: 18px; font-weight: 700; color: #fde047 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        @media print { body { padding: 10px 14px; } @page { margin: 1cm; size: A4 landscape; } }
-      </style></head><body>${clone.innerHTML}</body></html>`)
-      w.document.close()
-      setTimeout(() => { w.print(); w.addEventListener('afterprint', () => w.close()); setTimeout(() => { try { w.close() } catch (_) {} }, 120000) }, 800)
-    })
+    if (!liqData) return
+    const fL = n => (n || 0).toLocaleString('es-EC')
+    const fP = n => (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  
+    // HOJA 1 — RESUMEN
+    const hoja1 = `
+      <div style="page-break-after:always">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;padding-bottom:16px;border-bottom:2px solid #022847">
+          <div>
+            <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Liquidación Logística</div>
+            <div style="font-size:20px;font-weight:700;color:#022847">${liqData.cliente?.nombre}</div>
+            <div style="font-size:12px;color:#6b7280;margin-top:2px">Aguaje #${aguajeParaReportes?.numero} / ${aguajeParaReportes?.anio || new Date().getFullYear()}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:11px;color:#9ca3af;margin-bottom:4px">Tarifa terrestre</div>
+            <div style="font-size:16px;font-weight:700;color:#022847">$ ${liqData.tarifa_t.toFixed(4)} / lb</div>
+            ${liqData.tarifa_m > 0 ? `<div style="font-size:11px;color:#9ca3af;margin-top:6px;margin-bottom:2px">Tarifa marítima</div><div style="font-size:14px;font-weight:600;color:#0891b2">$ ${liqData.tarifa_m.toFixed(4)} / lb</div>` : ''}
+          </div>
+        </div>
+  
+        <table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:16px">
+          <thead>
+            <tr>
+              <th colspan="5" style="background:#022847;color:#fff;padding:6px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">RESUMEN</th>
+              <th colspan="2" style="background:#1e4d8c;color:#fff;padding:6px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">SALDOS</th>
+              <th style="background:#2563eb;color:#fff;padding:6px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">USD/LB</th>
+              <th style="background:#2563eb;color:#fff;padding:6px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">TOTAL USD</th>
+              ${liqData.tarifa_m > 0 ? '<th colspan="2" style="background:#0891b2;color:#fff;padding:6px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">TRANSPORTE MARÍTIMO</th>' : ''}
+            </tr>
+            <tr style="background:#e8edf2">
+              ${['FECHA','CLIENTE','LBS PROG.','LBS RECIB.','DIFERENCIA','META','SAL','USD/LB','TOTAL USD',...(liqData.tarifa_m > 0 ? ['USD/LB','TOTAL USD'] : [])].map(h => `<th style="padding:5px 8px;border:1px solid #ccc;text-align:center;font-weight:600;font-size:9px;background:#e8edf2;color:#111">${h}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${liqData.filas.map((f, i) => `
+              <tr style="background:${i % 2 !== 0 ? '#f7f9fb' : '#fff'}">
+                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:center;white-space:nowrap">${f.fecha}</td>
+                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:center">${liqData.cliente?.nombre}</td>
+                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right">${fL(f.lbs_prog)}</td>
+                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right">${fL(f.lbs_recib)}</td>
+                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;color:${f.dif < 0 ? '#dc2626' : '#15803d'};font-weight:500">${fL(f.dif)}</td>
+                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;color:#dc2626">${f.meta || '—'}</td>
+                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right">${f.sal || '—'}</td>
+                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap">$ ${f.tarifa_t.toFixed(4)}</td>
+                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(f.total_t)}</td>
+                ${liqData.tarifa_m > 0 ? `<td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap">$ ${f.tarifa_m.toFixed(4)}</td><td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(f.total_m)}</td>` : ''}
+              </tr>
+            `).join('')}
+            <tr style="background:#e8edf2;font-weight:700">
+              <td style="padding:6px 8px;border:1px solid #ccc"/><td style="padding:6px 8px;border:1px solid #ccc"/>
+              <td style="padding:6px 8px;border:1px solid #ccc;text-align:right">${fL(liqData.totales.lbs_prog)}</td>
+              <td style="padding:6px 8px;border:1px solid #ccc;text-align:right">${fL(liqData.totales.lbs_recib)}</td>
+              <td style="padding:6px 8px;border:1px solid #ccc;text-align:right;color:${liqData.totales.dif < 0 ? '#dc2626' : '#15803d'}">${fL(liqData.totales.dif)}</td>
+              <td style="padding:6px 8px;border:1px solid #ccc;text-align:right;color:#dc2626">${liqData.totales.meta}</td>
+              <td style="padding:6px 8px;border:1px solid #ccc;text-align:right">${liqData.totales.sal || '—'}</td>
+              <td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${liqData.tarifa_t.toFixed(4)}</td>
+              <td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${fP(liqData.totales.total_t)}</td>
+              ${liqData.tarifa_m > 0 ? `<td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${liqData.tarifa_m.toFixed(4)}</td><td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${fP(liqData.totales.total_m)}</td>` : ''}
+            </tr>
+          </tbody>
+        </table>
+  
+        <div style="margin-bottom:16px;font-size:11px">
+          <table style="border-collapse:collapse;font-size:11px">
+            <tbody>
+              <tr><td style="padding:4px 12px 4px 0;font-weight:700;border:none">TOTAL METABISULFITO</td><td style="padding:4px 16px;text-align:right;color:#dc2626;font-weight:700;border:none">${liqData.totales.meta}</td><td style="padding:4px 16px;color:#6b7280;border:none">$ 0.00</td></tr>
+              <tr><td style="padding:4px 12px 4px 0;font-weight:700;border:none">SAL</td><td style="padding:4px 16px;text-align:right;color:#dc2626;font-weight:700;border:none">${liqData.totales.sal || '—'}</td><td style="padding:4px 16px;color:#6b7280;border:none">$ 0.00</td></tr>
+            </tbody>
+          </table>
+          ${liqData.repone_meta_sal ? '<div style="color:#dc2626;font-weight:700;margin-top:6px;font-size:11px">NOTA: CLIENTE REPONE EL META Y LA SAL</div>' : ''}
+        </div>
+  
+        <div style="background:#022847;border-radius:10px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;margin-top:16px">
+          <div style="color:#B5D4F4;font-size:13px;font-weight:700">TOTAL ${liqData.cliente?.nombre?.toUpperCase()} — AGUAJE #${aguajeParaReportes?.numero}</div>
+          <div style="display:flex;gap:32px">
+            <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Lbs recibidas</div><div style="font-size:16px;font-weight:700;color:#fff">${fL(liqData.totales.lbs_recib)}</div></div>
+            <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Logística terrestre</div><div style="font-size:18px;font-weight:700;color:#fff;white-space:nowrap">$ ${fP(liqData.totales.total_t)}</div></div>
+            ${liqData.tarifa_m > 0 ? `<div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Transporte marítimo</div><div style="font-size:18px;font-weight:700;color:#fff;white-space:nowrap">$ ${fP(liqData.totales.total_m)}</div></div>` : ''}
+            <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">TOTAL GENERAL</div><div style="font-size:20px;font-weight:700;color:#fde047;white-space:nowrap">$ ${fP(liqData.totales.total_t + liqData.totales.total_m)}</div></div>
+          </div>
+        </div>
+      </div>
+    `
+  
+    // HOJA 2 — DESGLOSE POR FECHA
+    const hoja2 = `
+      <div>
+        <div style="font-size:16px;font-weight:700;color:#022847;margin-bottom:4px">DESGLOSE POR DESPACHO</div>
+        <div style="font-size:12px;color:#6b7280;margin-bottom:20px">${liqData.cliente?.nombre} · Aguaje #${aguajeParaReportes?.numero}</div>
+        ${liqData.filas.map((f, fi) => `
+          <div style="margin-bottom:24px;page-break-inside:avoid">
+            <div style="font-size:12px;font-weight:700;color:#022847;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.03em;padding:6px 10px;background:#f0f4f8;border-radius:6px">${f.fecha}</div>
+            <table style="width:100%;border-collapse:collapse;font-size:10px">
+              <thead>
+                <tr>
+                  <th colspan="4" style="background:#022847;color:#fff;padding:5px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">DETALLE</th>
+                  <th colspan="3" style="background:#022847;color:#fff;padding:5px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px"></th>
+                  <th colspan="2" style="background:#1e4d8c;color:#fff;padding:5px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">SALDOS</th>
+                  <th colspan="2" style="background:#2563eb;color:#fff;padding:5px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">TARIFAS</th>
+                </tr>
+                <tr style="background:#e8edf2">
+                  ${['No. GUÍA','PLACA','CLIENTE','ORIGEN','LBS PROG.','LBS RECIB.','DIFERENCIA','META','SAL','USD/LB','TOTAL USD'].map(h => `<th style="padding:5px 8px;border:1px solid #ccc;font-size:9px;font-weight:600;text-align:center;background:#e8edf2;color:#111">${h}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${f.guias.map((g, gi) => `
+                  <tr style="background:${gi % 2 !== 0 ? '#f7f9fb' : '#fff'}">
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:center;font-weight:600;color:#0369a1">${g.numero_guia}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:center">${g.placa}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:center">${liqData.cliente?.nombre}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:left">${g.finca}${g.piscina ? ` Pisc. ${g.piscina}` : ''}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right">${fL(g.lbs_prog)}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right">${fL(g.lbs_recib)}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.dif < 0 ? '#dc2626' : '#15803d'};font-weight:500">${fL(g.dif)}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.meta > 0 ? '#dc2626' : '#9ca3af'}">${g.meta > 0 ? g.meta : '—'}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.sal > 0 ? '#dc2626' : '#9ca3af'}">${g.sal > 0 ? g.sal : '—'}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap">$ ${f.tarifa_t.toFixed(4)}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(g.total)}</td>
+                  </tr>
+                `).join('')}
+                <tr style="background:#dbeafe;font-weight:700">
+                  <td colspan="4" style="padding:5px 8px;border:1px solid #ccc"/>
+                  <td style="padding:5px 8px;border:1px solid #ccc;text-align:right">${fL(f.lbs_prog)}</td>
+                  <td style="padding:5px 8px;border:1px solid #ccc;text-align:right">${fL(f.lbs_recib)}</td>
+                  <td style="padding:5px 8px;border:1px solid #ccc;text-align:right;color:${f.dif < 0 ? '#dc2626' : '#15803d'}">${fL(f.dif)}</td>
+                  <td style="padding:5px 8px;border:1px solid #ccc;text-align:right">${f.meta || '—'}</td>
+                  <td style="padding:5px 8px;border:1px solid #ccc;text-align:right">${f.sal || '—'}</td>
+                  <td style="padding:5px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${f.tarifa_t.toFixed(4)}</td>
+                  <td style="padding:5px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${fP(f.total_t)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        `).join('')}
+      </div>
+    `
+  
+    const w = window.open('', '_blank')
+    if (!w) return
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
+  <title>Liquidación — ${liqData.cliente?.nombre}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; padding: 20px 24px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    @media print { body { padding: 10px 14px; } @page { margin: 1cm; size: A4 landscape; } }
+  </style>
+  </head><body>${hoja1}${hoja2}</body></html>`)
+    w.document.close()
+    setTimeout(() => { w.print(); w.addEventListener('afterprint', () => w.close()) }, 800)
   }
 
   // ─── RENDER ──────────────────────────────────────────────────────────────────
