@@ -490,38 +490,204 @@ export default function Jefe() {
 
   // ─── IMPRIMIR DETALLE COSTOS ─────────────────────────────────────────────────
   function imprimirDetalleCostos() {
-    const el = document.getElementById('doc-detalle-costos')
-    if (!el) return
+    if (!dcData) return
+    const fP = n => (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    const fL = n => (n || 0).toLocaleString('es-EC')
+    const fN = n => (n || 0).toLocaleString()
+  
+    const filasM = [
+      { label: 'Sacos de Hielo', tarifa: dcData.precios.sacos_hielo, cant: dcData.cant.sacos_hielo, total: dcData.costos.sacos_hielo },
+      { label: 'Alquiler Bins', tarifa: dcData.precios.bins, cant: dcData.cant.bins, total: dcData.costos.bins },
+      { label: 'Almacenaje, Lavado y despacho bins', tarifa: dcData.precios.bodega_bins, cant: dcData.cant.bins, total: dcData.costos.bodega_bins },
+      { label: 'Alquiler Kavetas Caladas', tarifa: dcData.precios.kavetas_caladas, cant: dcData.cant.kavetas_caladas, total: dcData.costos.kavetas_caladas },
+      { label: 'Alquiler Kavetas Cónicas', tarifa: dcData.precios.kavetas_conicas, cant: dcData.cant.kavetas_conicas, total: dcData.costos.kavetas_conicas },
+      { label: 'Sellos de Cable', tarifa: dcData.precios.sellos_cable, cant: dcData.cant.sellos_cable, total: dcData.costos.sellos_cable },
+      { label: 'Sellos de Plástico', tarifa: dcData.precios.sellos_plastico, cant: dcData.cant.sellos_plastico, total: dcData.costos.sellos_plastico },
+      { label: 'Sellos de Botella', tarifa: dcData.precios.sellos_botella, cant: dcData.cant.sellos_botella, total: dcData.costos.sellos_botella },
+      { label: 'Sellos de Faja', tarifa: dcData.precios.fajas, cant: dcData.cant.fajas, total: dcData.costos.fajas },
+      { label: 'Izaje Bins', tarifa: 6.00, cant: parseFloat(izajeCantidad[dcClienteId] || 0), total: 6.00 * parseFloat(izajeCantidad[dcClienteId] || 0) },
+      { label: 'Metabisulfito', tarifa: dcData.precios.metabisulfito, cant: 0, total: 0 },
+    ]
+  
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+  <title>Detalle de Costos — ${dcData.cliente?.nombre}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; padding: 18px 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    table { width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 12px; page-break-inside: avoid; }
+    th { padding: 5px 8px; border: 1px solid #b0b8c4; font-size: 9px; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    td { padding: 4px 8px; border: 1px solid #dde1e6; }
+    tr.alt td { background: #f7f9fb !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    tr.sub td { background: #e8edf2 !important; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    tr.navy td { background: #022847 !important; color: #fff !important; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    tr.navy td.y { color: #fde047 !important; }
+    .sec { font-size: 10px; font-weight: 700; color: #022847; text-transform: uppercase; letter-spacing: 0.04em; margin: 14px 0 6px; }
+    .r { text-align: right; white-space: nowrap; }
+    .c { text-align: center; }
+    .l { text-align: left; }
+    @media print { body { padding: 10px 12px; } @page { margin: 1cm; size: A4 portrait; } }
+  </style></head><body>
+  
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid #022847">
+    <div>
+      <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px">Detalle de Costos — Servicio de Logística</div>
+      <div style="font-size:17px;font-weight:700;color:#022847">${dcData.cliente?.nombre}</div>
+      <div style="font-size:11px;color:#6b7280;margin-top:2px">Aguaje #${aguajeParaReportes?.numero} / ${aguajeParaReportes?.anio || new Date().getFullYear()}</div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:10px;color:#9ca3af;margin-bottom:2px">Tarifa terrestre</div>
+      <div style="font-size:14px;font-weight:700;color:#022847">$ ${dcData.tarifa_t.toFixed(4)} / lb</div>
+      ${dcData.tarifa_m > 0 ? `<div style="font-size:10px;color:#9ca3af;margin-top:4px;margin-bottom:2px">Tarifa marítima</div><div style="font-size:12px;font-weight:600;color:#0891b2">$ ${dcData.tarifa_m.toFixed(4)} / lb</div>` : ''}
+    </div>
+  </div>
+  
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px">
+    <div style="background:#f0f4f8;border-radius:8px;padding:10px 14px">
+      <div style="font-size:9px;color:#9ca3af;text-transform:uppercase;margin-bottom:4px">Lbs programadas</div>
+      <div style="font-size:18px;font-weight:700;color:#022847">${fL(dcData.lbs_programadas)}</div>
+    </div>
+    <div style="background:#f0f4f8;border-radius:8px;padding:10px 14px">
+      <div style="font-size:9px;color:#9ca3af;text-transform:uppercase;margin-bottom:4px">Lbs recibidas</div>
+      <div style="font-size:18px;font-weight:700;color:#022847">${fL(dcData.lbs_recibidas)}</div>
+      ${dcData.lbs_programadas > 0 ? `<div style="font-size:10px;margin-top:3px;font-weight:500;color:${dcData.lbs_recibidas >= dcData.lbs_programadas ? '#15803d' : '#dc2626'}">${dcData.lbs_recibidas >= dcData.lbs_programadas ? '+' : ''}${fL(dcData.lbs_recibidas - dcData.lbs_programadas)} lbs dif.</div>` : ''}
+    </div>
+    <div style="background:#022847;border-radius:8px;padding:10px 14px">
+      <div style="font-size:9px;color:#B5D4F4;text-transform:uppercase;margin-bottom:4px">Ingreso bruto</div>
+      <div style="font-size:18px;font-weight:700;color:#fff">$ ${fP(dcData.ingreso_bruto)}</div>
+      <div style="font-size:10px;color:#B5D4F4;margin-top:3px">${fL(dcData.lbs_recibidas)} lbs × $ ${dcData.tarifa_t.toFixed(4)}</div>
+    </div>
+  </div>
+  
+  <div class="sec">Costos de materiales</div>
+  <table>
+    <thead>
+      <tr style="background:#022847">
+        <th class="l" style="color:#fff">CONCEPTO</th>
+        <th class="r" style="color:#fff">TARIFA $</th>
+        <th class="r" style="color:#fff">CANTIDAD</th>
+        <th class="r" style="color:#fff">TOTAL $</th>
+        <th class="r" style="color:#fff">%</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${filasM.map((row, i) => `
+      <tr class="${i % 2 !== 0 ? 'alt' : ''}">
+        <td>${row.label}</td>
+        <td class="r" style="color:#dc2626;font-weight:500">$ ${row.tarifa?.toFixed(2)}</td>
+        <td class="r">${row.cant > 0 ? fN(row.cant) : ''}</td>
+        <td class="r" style="font-weight:500">$ ${fP(row.total)}</td>
+        <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((row.total / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
+      </tr>`).join('')}
+      <tr class="sub">
+        <td colspan="3">TOTAL COSTOS MATERIALES</td>
+        <td class="r">$ ${fP(dcData.total_materiales_con_izaje)}</td>
+        <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((dcData.total_materiales_con_izaje / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
+      </tr>
+    </tbody>
+  </table>
+  
+  <div class="sec">Transporte terrestre por guía</div>
+  <table>
+    <thead>
+      <tr style="background:#1e4d8c">
+        <th class="l" style="color:#fff">GUÍA #</th>
+        <th class="c" style="color:#fff">FECHA</th>
+        <th class="r" style="color:#fff">BINS</th>
+        <th class="r" style="color:#fff">TRANSPORTE $</th>
+        <th class="r" style="color:#fff">%</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${dcData.guiasTransporte.map((g, i) => `
+      <tr class="${i % 2 !== 0 ? 'alt' : ''}">
+        <td style="font-weight:600;color:#0369a1">${g.numero_guia}</td>
+        <td class="c">${g.fecha}</td>
+        <td class="r">${fN(g.bins)}</td>
+        <td class="r" style="color:#dc2626;font-weight:500">$ ${fP(g.total_pagar)}</td>
+        <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((g.total_pagar / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
+      </tr>`).join('')}
+      <tr class="sub">
+        <td>TOTAL TRANSPORTE</td>
+        <td></td>
+        <td class="r">${fN(dcData.bins_total)}</td>
+        <td class="r">$ ${fP(dcData.total_transporte)}</td>
+        <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((dcData.total_transporte / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
+      </tr>
+      <tr style="background:#f0f4f8">
+        <td colspan="3" style="font-weight:600">UTILIDAD OPERATIVA</td>
+        <td class="r" style="font-weight:700">$ ${fP(dcData.utilidad_operativa)}</td>
+        <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((dcData.utilidad_operativa / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
+      </tr>
+      <tr>
+        <td colspan="3" style="color:#6b7280">Reverso gasto de Izaje</td>
+        <td class="r">$ ${fP(parseFloat(reversoIzaje[dcClienteId] || 0))}</td>
+        <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((parseFloat(reversoIzaje[dcClienteId] || 0) / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
+      </tr>
+      <tr>
+        <td colspan="3" style="color:#6b7280">Gastos Administrativos (${dcData.gastos_admin_pct}%)</td>
+        <td class="r" style="color:#6b7280">$ ${fP(dcData.gastos_admin)}</td>
+        <td class="r" style="color:#6b7280">${dcData.gastos_admin_pct}%</td>
+      </tr>
+      <tr class="navy">
+        <td colspan="3">UTILIDAD</td>
+        <td class="r y">$ ${fP(dcData.utilidad)}</td>
+        <td class="r y">${dcData.ingreso_bruto > 0 ? ((dcData.utilidad / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
+      </tr>
+    </tbody>
+  </table>
+  
+  <div class="sec">Detalle a facturar</div>
+  <table>
+    <thead>
+      <tr>
+        <th class="l" style="background:#022847;color:#fff" colspan="2">CONCEPTO</th>
+        <th class="c" style="background:#0D6CB0;color:#fff">CM %</th>
+        <th class="r" style="background:#0D6CB0;color:#fff">CM MONTO</th>
+        <th class="c" style="background:#064979;color:#fff">AV %</th>
+        <th class="r" style="background:#064979;color:#fff">AV MONTO</th>
+        <th class="c" style="background:#022847;color:#fff">NOTA</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${dcData.detalle.map((row, i) => `
+      <tr class="${i % 2 !== 0 ? 'alt' : ''}">
+        <td style="font-weight:${i === 0 ? '700' : '400'}">${row.concepto}</td>
+        <td class="c" style="font-weight:${i === 0 ? '700' : '400'}">${i === 0 ? `$${fP(row.cantidad)}` : (row.cantidad !== '' ? fN(row.cantidad) : '')}</td>
+        <td class="c" style="color:#dc2626;font-weight:600">${row.pct_cm}%</td>
+        <td class="r" style="font-weight:500">$ ${fP(row.monto_cm)}</td>
+        <td class="c" style="color:#dc2626;font-weight:600">${row.pct_av}%</td>
+        <td class="r" style="font-weight:500">$ ${fP(row.monto_av)}</td>
+        <td class="c" style="font-size:9px;color:#6b7280">${row.nota}</td>
+      </tr>`).join('')}
+      <tr class="navy">
+        <td colspan="2">TOTAL</td>
+        <td></td>
+        <td class="r y">$ ${fP(dcData.total_cm)}</td>
+        <td></td>
+        <td class="r y">$ ${fP(dcData.total_av)}</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  
+  <div style="margin-top:10px;padding-top:10px;border-top:0.5px solid #e5e7eb">
+    <div style="font-size:9px;font-weight:600;color:#6b7280;text-transform:uppercase;margin-bottom:6px">Precios unitarios aplicados</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      ${precios.filter(p => p.concepto !== 'gastos_admin').map(p => `<span style="background:#f0f4f8;border-radius:4px;padding:3px 8px;font-size:9px;border:0.5px solid #e5e7eb"><span style="color:#9ca3af">${p.label}: </span><span style="font-weight:600;color:#022847">$ ${parseFloat(p.precio_unitario).toFixed(2)}</span></span>`).join('')}
+      ${precios.filter(p => p.concepto === 'gastos_admin').map(p => `<span style="background:#fefce8;border-radius:4px;padding:3px 8px;font-size:9px;border:0.5px solid #fde047"><span style="color:#9ca3af">${p.label}: </span><span style="font-weight:600;color:#713f12">${parseFloat(p.precio_unitario).toFixed(1)}%</span></span>`).join('')}
+    </div>
+  </div>
+  
+  <div style="margin-top:14px;font-size:9px;color:#9ca3af;text-align:center">
+    CostaLogistics · Generado el ${new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' })}
+  </div>
+  <script>window.onload = () => { window.print(); }<\/script>
+  </body></html>`
+  
     const w = window.open('', '_blank')
     if (!w) return
-    w.document.write(`<!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<title>Detalle de Costos - ${dcData?.cliente?.nombre || ''}</title>
-<style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; padding: 20px 24px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10px; }
-  th { padding: 5px 7px; border: 1px solid #b0b8c4; text-align: center; font-size: 9px; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  th.navy { background: #022847 !important; color: #fff !important; }
-  th.sub  { background: #e8edf2 !important; color: #111 !important; font-weight: 700; }
-  td { padding: 4px 7px; border: 1px solid #dde1e6; }
-  td.right { text-align: right; white-space: nowrap; }
-  td.center { text-align: center; }
-  td.bold { font-weight: 700; }
-  tr.total-row td { background: #022847 !important; color: #fff !important; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  tr.sub-row td { background: #e8edf2 !important; font-weight: 600; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  tr.alt td { background: #f7f9fb !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .section-title { font-size: 12px; font-weight: 700; color: #022847; text-transform: uppercase; margin: 16px 0 8px; letter-spacing: 0.04em; }
-  @media print { body { padding: 10px 14px; } @page { margin: 1cm; size: A4 landscape; } }
-</style></head><body>
-${el.innerHTML}
-</body></html>`)
+    w.document.write(html)
     w.document.close()
-    setTimeout(() => {
-      w.print()
-      w.addEventListener('afterprint', () => w.close())
-      setTimeout(() => { try { w.close() } catch (_) {} }, 120000)
-    }, 800)
   }
 
   // ─── COMPUTATIONS ────────────────────────────────────────────────────────────
