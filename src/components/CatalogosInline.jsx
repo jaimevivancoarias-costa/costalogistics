@@ -9,7 +9,7 @@ export default function CatalogosInline() {
   const [loading, setLoading] = useState(true)
   const [formTransp, setFormTransp] = useState({ placa: '', chofer_nombre: '', chofer_cedula: '', chofer_celular: '', tipo: 'interno', activo: true })
   const [formGabarra, setFormGabarra] = useState({ nombre: '', entidad: 'CostaMarket', activa: true })
-  const [formCliente, setFormCliente] = useState({ nombre: '', grupo: 'Grupo Arias', activo: true })
+  const [formCliente, setFormCliente] = useState({ nombre: '', grupo: 'Grupo Arias', activo: true, repone_meta_sal: false })
   const [editandoTransp, setEditandoTransp] = useState(null)
   const [editandoGabarra, setEditandoGabarra] = useState(null)
   const [editandoCliente, setEditandoCliente] = useState(null)
@@ -103,12 +103,14 @@ export default function CatalogosInline() {
         nombre: formCliente.nombre.toUpperCase(),
         grupo: formCliente.grupo,
         activo: formCliente.activo,
+        repone_meta_sal: formCliente.repone_meta_sal ?? false,
       }).eq('id', editandoCliente)
     } else {
       await supabaseCL.from('clientes').insert({
         nombre: formCliente.nombre.toUpperCase(),
         grupo: formCliente.grupo,
         activo: true,
+        repone_meta_sal: false,
       })
     }
     setFormCliente({ nombre: '', grupo: 'Grupo Arias', activo: true })
@@ -128,8 +130,9 @@ export default function CatalogosInline() {
     cargar()
   }
 
-  async function toggleActivoCliente(c) {
-    await supabaseCL.from('clientes').update({ activo: !c.activo }).eq('id', c.id)
+  async function eliminarCliente(id) {
+    if (!confirm('¿Eliminar este cliente?')) return
+    await supabaseCL.from('clientes').delete().eq('id', id)
     cargar()
   }
 
@@ -146,7 +149,7 @@ export default function CatalogosInline() {
   }
 
   function abrirEditarCliente(c) {
-    setFormCliente({ nombre: c.nombre, grupo: c.grupo || 'Grupo Arias', activo: c.activo })
+    setFormCliente({ nombre: c.nombre, grupo: c.grupo || 'Grupo Arias', activo: c.activo, repone_meta_sal: c.repone_meta_sal || false })
     setEditandoCliente(c.id)
     setMostrandoFormCliente(false)
   }
@@ -469,7 +472,7 @@ export default function CatalogosInline() {
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                   <thead>
                     <tr style={{ background: '#f9fafb' }}>
-                      {['Nombre', 'Grupo', 'Estado', ''].map((h, i) => (
+                      {['Nombre','Estado', ''].map((h, i) => (
                         <th key={i} style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
                       ))}
                     </tr>
@@ -484,11 +487,6 @@ export default function CatalogosInline() {
                         <tr key={c.id} style={{ borderBottom: editandoCliente === c.id ? 'none' : '0.5px solid #f3f4f6', opacity: c.activo ? 1 : 0.5, background: editandoCliente === c.id ? '#f0f9ff' : 'transparent' }}>
                           <td style={{ padding: '10px 14px', fontWeight: '500' }}>{c.nombre}</td>
                           <td style={{ padding: '10px 14px' }}>
-                            <span style={{ background: grupoColor(c.grupo || 'Grupo Arias').bg, color: grupoColor(c.grupo || 'Grupo Arias').color, fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: '500' }}>
-                              {c.grupo || 'Grupo Arias'}
-                            </span>
-                          </td>
-                          <td style={{ padding: '10px 14px' }}>
                             <span style={{ background: c.activo ? '#EAF3DE' : '#f3f4f6', color: c.activo ? '#27500A' : '#9ca3af', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>
                               {c.activo ? 'Activo' : 'Inactivo'}
                             </span>
@@ -499,16 +497,16 @@ export default function CatalogosInline() {
                                 style={{ background: editandoCliente === c.id ? '#022847' : 'none', color: editandoCliente === c.id ? '#fff' : '#374151', border: '1px solid #d1d5db', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
                                 {editandoCliente === c.id ? 'Cerrar' : 'Editar'}
                               </button>
-                              <button onClick={() => toggleActivoCliente(c)}
-                                style={{ background: 'none', border: `1px solid ${c.activo ? '#fca5a5' : '#86efac'}`, color: c.activo ? '#dc2626' : '#15803d', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
-                                {c.activo ? 'Desactivar' : 'Activar'}
+                              <button onClick={() => eliminarCliente(c.id)}
+                                style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}
+                                  Eliminar
                               </button>
                             </div>
                           </td>
                         </tr>
                         {editandoCliente === c.id && (
                           <tr key={c.id + '-edit'}>
-                            <td colSpan={4} style={{ padding: '0', background: '#f0f9ff', borderBottom: '0.5px solid #bae6fd' }}>
+                            <td colSpan={3} style={{ padding: '0', background: '#f0f9ff', borderBottom: '0.5px solid #bae6fd' }}>
                               <div style={{ padding: '16px' }}>
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
                                   <div><label style={lbl}>Nombre *</label><input style={inp} value={formCliente.nombre} onChange={e => setFormCliente(f => ({ ...f, nombre: e.target.value }))} /></div>
