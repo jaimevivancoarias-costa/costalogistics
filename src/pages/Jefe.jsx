@@ -670,14 +670,6 @@ export default function Jefe() {
     </tbody>
   </table>
   
-  <div style="margin-top:10px;padding-top:10px;border-top:0.5px solid #e5e7eb">
-    <div style="font-size:9px;font-weight:600;color:#6b7280;text-transform:uppercase;margin-bottom:6px">Precios unitarios aplicados</div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px">
-      ${precios.filter(p => p.concepto !== 'gastos_admin').map(p => `<span style="background:#f0f4f8;border-radius:4px;padding:3px 8px;font-size:9px;border:0.5px solid #e5e7eb"><span style="color:#9ca3af">${p.label}: </span><span style="font-weight:600;color:#022847">$ ${parseFloat(p.precio_unitario).toFixed(2)}</span></span>`).join('')}
-      ${precios.filter(p => p.concepto === 'gastos_admin').map(p => `<span style="background:#fefce8;border-radius:4px;padding:3px 8px;font-size:9px;border:0.5px solid #fde047"><span style="color:#9ca3af">${p.label}: </span><span style="font-weight:600;color:#713f12">${parseFloat(p.precio_unitario).toFixed(1)}%</span></span>`).join('')}
-    </div>
-  </div>
-  
   <div style="margin-top:14px;font-size:9px;color:#9ca3af;text-align:center">
     CostaLogistics · Generado el ${new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' })}
   </div>
@@ -1610,112 +1602,6 @@ export default function Jefe() {
                       </tr>
                     </tbody>
                   </table>
-                </div>
-                {dcData.tarifa_m > 0 && (
-                  <>
-                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Transporte Marítimo</div>
-                    <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
-                        <thead>
-                          <tr style={{ background: '#0891b2' }}>
-                            {['ZONA', 'FINCAS', 'LBS RECIBIDAS', 'TARIFA USD/LB', 'TOTAL', 'FACTURA'].map((h, i) => (
-                              <th key={i} style={{ padding: '7px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: i >= 2 ? 'right' : 'left', fontSize: '10px', fontWeight: '700' }}>{h}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {dcData.maritimoDetalle.filter(z => z.zona === 'Jambeli').map((z, i) => (
-                            <tr key={'j' + i} style={{ background: '#f0f9ff' }}>
-                              {i === 0 ? (
-                                <td rowSpan={dcData.maritimoDetalle.filter(x => x.zona === 'Jambeli').length}
-                                  style={{ padding: '6px 10px', border: '1px solid #dde1e6', fontWeight: '700', verticalAlign: 'top' }}>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                    <span>Jambeli</span>
-                                    <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '10px', padding: '1px 6px', borderRadius: '20px', fontWeight: '600', display: 'inline-block', width: 'fit-content' }}>CostaMarket</span>
-                                  </div>
-                                </td>
-                              ) : null}
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6' }}>{z.finca}</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(z.lbs)}</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>$ {dcData.tarifa_m.toFixed(4)}</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(z.total)}</td>
-                              {i === 0 ? (
-                                <td rowSpan={dcData.maritimoDetalle.filter(x => x.zona === 'Jambeli').length}
-                                  style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'center', verticalAlign: 'middle' }}>
-                                  <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600' }}>CostaMarket</span>
-                                </td>
-                              ) : null}
-                            </tr>
-                          ))}
-                          {dcData.maritimoDetalle.some(z => z.zona === 'Jambeli') && (
-                            <tr style={{ background: '#dbeafe', fontWeight: '700' }}>
-                              <td colSpan={2} style={{ padding: '5px 10px', border: '1px solid #ccc' }}>Subtotal Jambeli</td>
-                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtLbs(dcData.maritimoDetalle.filter(z => z.zona === 'Jambeli').reduce((s, z) => s + z.lbs, 0))}</td>
-                              <td style={{ padding: '5px 10px', border: '1px solid #ccc' }} />
-                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(dcData.maritimo_cm)}</td>
-                              <td style={{ padding: '5px 10px', border: '1px solid #ccc' }} />
-                            </tr>
-                          )}
-                          {dcData.maritimoDetalle.filter(z => z.zona === 'Puna').map((z, i) => (
-                            <tr key={'p' + i} style={{ background: '#f0fdf4' }}>
-                              {i === 0 ? (
-                                <td rowSpan={dcData.maritimoDetalle.filter(x => x.zona === 'Puna').length}
-                                  style={{ padding: '6px 10px', border: '1px solid #dde1e6', fontWeight: '700', verticalAlign: 'top' }}>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                    <span>Puna</span>
-                                    <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '1px 6px', borderRadius: '20px', fontWeight: '600', display: 'inline-block', width: 'fit-content' }}>Pacific</span>
-                                  </div>
-                                </td>
-                              ) : null}
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6' }}>{z.finca}</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(z.lbs)}</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>$ {dcData.tarifa_m.toFixed(4)}</td>
-                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(z.total)}</td>
-                              {i === 0 ? (
-                                <td rowSpan={dcData.maritimoDetalle.filter(x => x.zona === 'Puna').length}
-                                  style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'center', verticalAlign: 'middle' }}>
-                                  <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600' }}>Pacific</span>
-                                </td>
-                              ) : null}
-                            </tr>
-                          ))}
-                          {dcData.maritimoDetalle.some(z => z.zona === 'Puna') && (
-                            <tr style={{ background: '#dcfce7', fontWeight: '700' }}>
-                              <td colSpan={2} style={{ padding: '5px 10px', border: '1px solid #ccc' }}>Subtotal Puna (Pacific)</td>
-                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtLbs(dcData.maritimoDetalle.filter(z => z.zona === 'Puna').reduce((s, z) => s + z.lbs, 0))}</td>
-                              <td style={{ padding: '5px 10px', border: '1px solid #ccc' }} />
-                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(dcData.maritimo_pacific)}</td>
-                              <td style={{ padding: '5px 10px', border: '1px solid #ccc' }} />
-                            </tr>
-                          )}
-                          <tr style={{ background: '#022847' }}>
-                            <td colSpan={2} style={{ padding: '7px 10px', border: '1px solid #b0b8c4', fontWeight: '700', color: '#fff' }}>TOTAL MARÍTIMO</td>
-                            <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', color: '#fff', fontWeight: '600' }}>{fmtLbs(dcData.lbs_recibidas)}</td>
-                            <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
-                            <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', color: '#fde047', fontSize: '13px', whiteSpace: 'nowrap' }}>$ {fmt(dcData.maritimo_cm + dcData.maritimo_pacific)}</td>
-                            <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
-                )}
-                <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px', marginTop: '8px' }}>
-                  <div style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Precios unitarios aplicados</div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                    {precios.filter(p => p.concepto !== 'gastos_admin').map(p => (
-                      <div key={p.concepto} style={{ background: '#f0f4f8', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', border: '0.5px solid #e5e7eb' }}>
-                        <span style={{ color: '#9ca3af' }}>{p.label}: </span>
-                        <span style={{ fontWeight: '600', color: '#022847' }}>$ {parseFloat(p.precio_unitario).toFixed(2)}</span>
-                      </div>
-                    ))}
-                    {precios.filter(p => p.concepto === 'gastos_admin').map(p => (
-                      <div key={p.concepto} style={{ background: '#fefce8', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', border: '0.5px solid #fde047' }}>
-                        <span style={{ color: '#9ca3af' }}>{p.label}: </span>
-                        <span style={{ fontWeight: '600', color: '#713f12' }}>{parseFloat(p.precio_unitario).toFixed(1)}%</span>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               </div>
             )}
