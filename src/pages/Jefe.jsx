@@ -1745,7 +1745,8 @@ export default function Jefe() {
                         Aguaje #{ag.numero} / {ag.anio}
                         {isViendo && <span style={{ marginLeft: '8px', fontSize: '10px', color: '#0D6CB0' }}>● viendo</span>}
                       </div>
-                      <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>Clic para ver datos</div>
+                      <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>
+                      {ag.fecha_inicio ? `${ag.fecha_inicio} → ${ag.fecha_fin || 'hoy'}` : 'Clic para ver datos'}
                     </div>
                     <span style={{ fontSize: '11px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600',
                       background: isActivo ? '#E6F1FB' : isCerrado ? '#EAF3DE' : '#f3f4f6',
