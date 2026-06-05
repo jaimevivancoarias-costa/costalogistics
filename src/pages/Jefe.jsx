@@ -363,7 +363,19 @@ export default function Jefe() {
       izaje: 0,
       reverso_izaje: 0,
     }
-    return { cliente, tarifa_t, tarifa_m, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false }
+    const maritimoDetalle = []
+    const todasGuiasLiq = filas.flatMap(f => f.guias_raw || [])
+    dashGuias.filter(g => desps.map(d => d.id).includes(g.despacho_id)).forEach(g => {
+      const lbs = g.lbs_recibidas || 0
+      if (!lbs || tarifa_m === 0) return
+      const zona = g.fincas?.zona === 'Puna' ? 'Puna' : 'Jambeli'
+      const finca = g.fincas?.nombre || 'Sin finca'
+      const ex = maritimoDetalle.find(x => x.zona === zona && x.finca === finca)
+      if (ex) { ex.lbs += lbs; ex.total += lbs * tarifa_m }
+      else maritimoDetalle.push({ zona, finca, lbs, total: lbs * tarifa_m })
+    })
+    maritimoDetalle.sort((a, b) => a.zona.localeCompare(b.zona) || a.finca.localeCompare(b.finca))
+    return { cliente, tarifa_t, tarifa_m, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false, maritimoDetalle }
   }
 
   // ─── COMPUTAR DETALLE DE COSTOS ──────────────────────────────────────────────
@@ -605,7 +617,74 @@ ${el.innerHTML}
           ${liqData.repone_meta_sal ? '<div style="color:#dc2626;font-weight:700;margin-top:6px;font-size:11px">NOTA: CLIENTE REPONE EL META Y LA SAL</div>' : ''}
         </div>
   
-        <div style="background:#022847;border-radius:10px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;margin-top:16px">
+        ${liqData.tarifa_m > 0 ? `
+      <div style="margin-top:20px;margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;color:#022847;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:10px">Transporte Marítimo</div>
+        <table style="width:100%;border-collapse:collapse;font-size:10px">
+          <thead>
+            <tr style="background:#0891b2">
+              <th style="padding:6px 10px;border:1px solid #b0b8c4;color:#fff;text-align:left;font-size:9px;font-weight:700">FACTURA</th>
+              <th style="padding:6px 10px;border:1px solid #b0b8c4;color:#fff;text-align:left;font-size:9px;font-weight:700">FINCAS</th>
+              <th style="padding:6px 10px;border:1px solid #b0b8c4;color:#fff;text-align:right;font-size:9px;font-weight:700">LBS RECIBIDAS</th>
+              <th style="padding:6px 10px;border:1px solid #b0b8c4;color:#fff;text-align:right;font-size:9px;font-weight:700">TARIFA USD/LB</th>
+              <th style="padding:6px 10px;border:1px solid #b0b8c4;color:#fff;text-align:right;font-size:9px;font-weight:700">TOTAL</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(() => {
+              const jambeliRows = liqData.maritimoDetalle?.filter(z => z.zona === 'Jambeli') || []
+              const punaRows = liqData.maritimoDetalle?.filter(z => z.zona === 'Puna') || []
+              const totalCM = jambeliRows.reduce((s, z) => s + z.total, 0)
+              const totalPacific = punaRows.reduce((s, z) => s + z.total, 0)
+              let rows = ''
+              jambeliRows.forEach((z, i) => {
+                rows += `<tr style="background:#f0f9ff">
+                  ${i === 0 ? `<td rowspan="${jambeliRows.length}" style="padding:6px 10px;border:1px solid #dde1e6;font-weight:700;vertical-align:top"><span style="background:#E6F1FB;color:#0C447C;font-size:10px;padding:2px 8px;border-radius:20px;font-weight:600">CostaMarket</span></td>` : ''}
+                  <td style="padding:6px 10px;border:1px solid #dde1e6">${z.finca}</td>
+                  <td style="padding:6px 10px;border:1px solid #dde1e6;text-align:right">${fL(z.lbs)}</td>
+                  <td style="padding:6px 10px;border:1px solid #dde1e6;text-align:right">$ ${liqData.tarifa_m.toFixed(4)}</td>
+                  <td style="padding:6px 10px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(z.total)}</td>
+                </tr>`
+              })
+              if (jambeliRows.length > 0) {
+                rows += `<tr style="background:#dbeafe;font-weight:700">
+                  <td colspan="2" style="padding:5px 10px;border:1px solid #ccc">Subtotal CostaMarket</td>
+                  <td style="padding:5px 10px;border:1px solid #ccc;text-align:right">${fL(jambeliRows.reduce((s,z)=>s+z.lbs,0))}</td>
+                  <td style="padding:5px 10px;border:1px solid #ccc"/>
+                  <td style="padding:5px 10px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${fP(totalCM)}</td>
+                </tr>`
+              }
+              punaRows.forEach((z, i) => {
+                rows += `<tr style="background:#f0fdf4">
+                  ${i === 0 ? `<td rowspan="${punaRows.length}" style="padding:6px 10px;border:1px solid #dde1e6;font-weight:700;vertical-align:top"><span style="background:#EAF3DE;color:#27500A;font-size:10px;padding:2px 8px;border-radius:20px;font-weight:600">Pacific</span></td>` : ''}
+                  <td style="padding:6px 10px;border:1px solid #dde1e6">${z.finca}</td>
+                  <td style="padding:6px 10px;border:1px solid #dde1e6;text-align:right">${fL(z.lbs)}</td>
+                  <td style="padding:6px 10px;border:1px solid #dde1e6;text-align:right">$ ${liqData.tarifa_m.toFixed(4)}</td>
+                  <td style="padding:6px 10px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(z.total)}</td>
+                </tr>`
+              })
+              if (punaRows.length > 0) {
+                rows += `<tr style="background:#dcfce7;font-weight:700">
+                  <td colspan="2" style="padding:5px 10px;border:1px solid #ccc">Subtotal Pacific</td>
+                  <td style="padding:5px 10px;border:1px solid #ccc;text-align:right">${fL(punaRows.reduce((s,z)=>s+z.lbs,0))}</td>
+                  <td style="padding:5px 10px;border:1px solid #ccc"/>
+                  <td style="padding:5px 10px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${fP(totalPacific)}</td>
+                </tr>`
+              }
+              rows += `<tr style="background:#022847">
+                <td colspan="2" style="padding:7px 10px;border:1px solid #b0b8c4;font-weight:700;color:#fff">TOTAL MARÍTIMO</td>
+                <td style="padding:7px 10px;border:1px solid #b0b8c4;text-align:right;color:#fff;font-weight:600">${fL((liqData.maritimoDetalle||[]).reduce((s,z)=>s+z.lbs,0))}</td>
+                <td style="padding:7px 10px;border:1px solid #b0b8c4"/>
+                <td style="padding:7px 10px;border:1px solid #b0b8c4;text-align:right;font-weight:700;color:#fde047;font-size:12px;white-space:nowrap">$ ${fP(totalCM + totalPacific)}</td>
+              </tr>`
+              return rows
+            })()}
+          </tbody>
+        </table>
+      </div>
+      ` : ''}
+
+      <div style="background:#022847;border-radius:10px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;margin-top:16px">
           <div style="color:#B5D4F4;font-size:13px;font-weight:700">TOTAL ${liqData.cliente?.nombre?.toUpperCase()} — AGUAJE #${aguajeParaReportes?.numero}</div>
           <div style="display:flex;gap:32px">
             <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Lbs recibidas</div><div style="font-size:16px;font-weight:700;color:#fff">${fL(liqData.totales.lbs_recib)}</div></div>
