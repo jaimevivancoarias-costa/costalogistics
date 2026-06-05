@@ -498,7 +498,7 @@ export default function CatalogosInline() {
                                 {editandoCliente === c.id ? 'Cerrar' : 'Editar'}
                               </button>
                               <button onClick={() => eliminarCliente(c.id)}
-                                style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}
+                                style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
                                   Eliminar
                               </button>
                             </div>
