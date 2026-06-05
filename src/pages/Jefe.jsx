@@ -942,13 +942,18 @@ export default function Jefe() {
             <button onClick={abrirGestor}
               style={{ background: '#064979', color: '#B5D4F4', fontSize: '11px', padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               Aguaje #{aguajeMostrado?.numero} / {aguajeMostrado?.anio}
+              {aguajeMostrado?.fecha_inicio && (
+                <span style={{ fontSize: '10px', color: '#85B7EB', marginLeft: '6px' }}>
+                  {aguajeMostrado.fecha_inicio} - {aguajeMostrado.fecha_fin || 'hoy'}
+                </span>
+              )}
               {esSoloLectura && <span style={{ fontSize: '9px', background: '#EAF3DE', color: '#27500A', padding: '1px 6px', borderRadius: '10px', marginLeft: '6px' }}>Solo lectura</span>}
             </button>
           ) : (
-            <button onClick={abrirGestor}
-              style={{ background: '#dc2626', color: '#fff', fontSize: '11px', padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer' }}>
-              + Nuevo aguaje
-            </button>
+                <button onClick={abrirGestor}
+                  style={{ background: '#dc2626', color: '#fff', fontSize: '11px', padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer' }}>
+                  + Nuevo aguaje
+                </button> 
           )}
           <div style={{ position: 'relative' }}>
             <button onClick={() => setMostrandoNotif(n => !n)}
@@ -1746,7 +1751,8 @@ export default function Jefe() {
                         {isViendo && <span style={{ marginLeft: '8px', fontSize: '10px', color: '#0D6CB0' }}>● viendo</span>}
                       </div>
                       <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>
-                      {ag.fecha_inicio ? `${ag.fecha_inicio} → ${ag.fecha_fin || 'hoy'}` : 'Clic para ver datos'}
+                      {ag.fecha_inicio ? `${ag.fecha_inicio} - ${ag.fecha_fin || 'hoy'}` : 'Clic para ver datos'}
+                    </div>
                     </div>
                     <span style={{ fontSize: '11px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600',
                       background: isActivo ? '#E6F1FB' : isCerrado ? '#EAF3DE' : '#f3f4f6',
