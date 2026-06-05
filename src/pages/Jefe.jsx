@@ -541,7 +541,7 @@ ${el.innerHTML}
   const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
 
   const liqData = liqViendo && liqClienteId ? computarLiquidacion(liqClienteId) : null
-  const dcData = dcViendo && dcClienteId ? computarDetalleCostos(dcClienteId) : null\
+  const dcData = dcViendo && dcClienteId ? computarDetalleCostos(dcClienteId) : null
   const liqJambeliRows = liqData?.maritimoDetalle?.filter(z => z.zona === 'Jambeli') || []
   const liqPunaRows = liqData?.maritimoDetalle?.filter(z => z.zona === 'Puna') || []
   const liqTotalCM = liqJambeliRows.reduce((s, z) => s + z.total, 0)
