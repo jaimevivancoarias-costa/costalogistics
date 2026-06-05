@@ -97,6 +97,7 @@ export default function CatalogosInline() {
 
   async function guardarCliente() {
     if (!formCliente.nombre) { alert('Nombre es obligatorio'); return }
+    console.log('guardando cliente:', editandoCliente, formCliente)
     setSaving(true)
     if (editandoCliente) {
       await supabaseCL.from('clientes').update({
