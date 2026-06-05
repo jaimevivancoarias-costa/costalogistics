@@ -1003,7 +1003,78 @@ ${el.innerHTML}
                   </table>
                   {liqData.repone_meta_sal && <div className="nota" style={{ color: '#dc2626', fontWeight: '700', marginTop: '6px', fontSize: '11px' }}>NOTA: CLIENTE REPONE EL META Y LA SAL</div>}
                 </div>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '16px', textTransform: 'uppercase' }}>Servicio de Logística &nbsp;&nbsp; Aguaje # {aguajeParaReportes?.numero}</div>
+
+                {liqData.tarifa_m > 0 && liqData.maritimoDetalle?.length > 0 && (() => {
+                  const jambeliRows = liqData.maritimoDetalle.filter(z => z.zona === 'Jambeli')
+                  const punaRows = liqData.maritimoDetalle.filter(z => z.zona === 'Puna')
+                  const totalCM = jambeliRows.reduce((s, z) => s + z.total, 0)
+                  const totalPacific = punaRows.reduce((s, z) => s + z.total, 0)
+                  return (
+                    <div style={{ marginBottom: '28px' }}>
+                      <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Transporte Marítimo</div>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                        <thead>
+                          <tr style={{ background: '#0891b2' }}>
+                            {['FACTURA', 'FINCAS', 'LBS RECIBIDAS', 'TARIFA USD/LB', 'TOTAL'].map((h, i) => (
+                              <th key={i} style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: i >= 2 ? 'right' : 'left', fontSize: '10px', fontWeight: '700' }}>{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {jambeliRows.map((z, i) => (
+                            <tr key={'j' + i} style={{ background: '#f0f9ff' }}>
+                              {i === 0 && (
+                                <td rowSpan={jambeliRows.length} style={{ padding: '6px 10px', border: '1px solid #dde1e6', fontWeight: '700', verticalAlign: 'top' }}>
+                                  <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '10px', padding: '2px 8px', borderRadius: '20px', fontWeight: '600' }}>CostaMarket</span>
+                                </td>
+                              )}
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6' }}>{z.finca}</td>
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(z.lbs)}</td>
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>$ {liqData.tarifa_m.toFixed(4)}</td>
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(z.total)}</td>
+                            </tr>
+                          ))}
+                          {jambeliRows.length > 0 && (
+                            <tr style={{ background: '#dbeafe', fontWeight: '700' }}>
+                              <td colSpan={2} style={{ padding: '5px 10px', border: '1px solid #ccc' }}>Subtotal CostaMarket</td>
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtLbs(jambeliRows.reduce((s, z) => s + z.lbs, 0))}</td>
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc' }} />
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(totalCM)}</td>
+                            </tr>
+                          )}
+                          {punaRows.map((z, i) => (
+                            <tr key={'p' + i} style={{ background: '#f0fdf4' }}>
+                              {i === 0 && (
+                                <td rowSpan={punaRows.length} style={{ padding: '6px 10px', border: '1px solid #dde1e6', fontWeight: '700', verticalAlign: 'top' }}>
+                                  <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px', fontWeight: '600' }}>Pacific</span>
+                                </td>
+                              )}
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6' }}>{z.finca}</td>
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(z.lbs)}</td>
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>$ {liqData.tarifa_m.toFixed(4)}</td>
+                              <td style={{ padding: '6px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(z.total)}</td>
+                            </tr>
+                          ))}
+                          {punaRows.length > 0 && (
+                            <tr style={{ background: '#dcfce7', fontWeight: '700' }}>
+                              <td colSpan={2} style={{ padding: '5px 10px', border: '1px solid #ccc' }}>Subtotal Pacific</td>
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtLbs(punaRows.reduce((s, z) => s + z.lbs, 0))}</td>
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc' }} />
+                              <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(totalPacific)}</td>
+                            </tr>
+                          )}
+                          <tr style={{ background: '#022847' }}>
+                            <td colSpan={2} style={{ padding: '7px 10px', border: '1px solid #b0b8c4', fontWeight: '700', color: '#fff' }}>TOTAL MARÍTIMO</td>
+                            <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', color: '#fff', fontWeight: '600' }}>{fmtLbs(liqData.maritimoDetalle.reduce((s, z) => s + z.lbs, 0))}</td>
+                            <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
+                            <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', color: '#fde047', fontSize: '13px', whiteSpace: 'nowrap' }}>$ {fmt(totalCM + totalPacific)}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )
+                })()}
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '16px', textTransform: 'uppercase' }}>Servicio de Logística
                 {liqData.filas.map((f, fi) => (
                   <div key={fi} style={{ marginBottom: '28px' }}>
                     <div className="fecha-header" style={{ fontSize: '12px', fontWeight: '700', color: '#022847', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{f.fecha}</div>
