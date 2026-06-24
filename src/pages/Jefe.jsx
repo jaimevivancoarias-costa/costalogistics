@@ -1762,7 +1762,7 @@ export default function Jefe({ soloLectura = false }) {
                   </div>
                   {isCerrado && (
                     <div style={{ padding: '8px 14px', background: '#fefce8', borderTop: '0.5px solid #fde047', display: 'flex', justifyContent: 'flex-end' }}>
-                      <button onClick={async e => {
+                      {!soloLectura && <button onClick={async e => {
                           e.stopPropagation()
                           await supabaseCL.from('aguajes').update({ estado: 'reabierto' }).eq('id', ag.id)
                           const { data } = await supabaseCL.from('aguajes').select('*').order('anio', { ascending: false }).order('numero', { ascending: false })
@@ -1771,7 +1771,7 @@ export default function Jefe({ soloLectura = false }) {
                         }}
                         style={{ background: '#d97706', color: '#fff', border: 'none', padding: '5px 14px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer', fontWeight: '600' }}>
                         🔓 Reabrir
-                      </button>
+                      </button>}
                     </div>
                   )}
                 </div>
