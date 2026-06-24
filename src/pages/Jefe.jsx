@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
 import CatalogosInline from '../components/CatalogosInline'
 
-export default function Jefe() {
+export default function Jefe({ soloLectura = false }) {
   const { perfil, signOut } = useAuth()
   const navigate = useNavigate()
   const [aguajeActivo, setAguajeActivo] = useState(null)
@@ -956,11 +956,11 @@ export default function Jefe() {
                 </button> 
           )}
           <div style={{ position: 'relative' }}>
-            <button onClick={() => setMostrandoNotif(n => !n)}
+            {!soloLectura && <button onClick={() => setMostrandoNotif(n => !n)}
               style={{ background: notificaciones.length > 0 ? '#dc2626' : '#064979', border: 'none', color: '#fff', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               🔔
               {notificaciones.length > 0 && <span style={{ background: '#fff', color: '#dc2626', borderRadius: '20px', padding: '1px 6px', fontSize: '11px', fontWeight: '700' }}>{notificaciones.length}</span>}
-            </button>
+            </button>}
             {mostrandoNotif && (
               <div style={{ position: 'absolute', right: 0, top: '40px', background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', boxShadow: '0 4px 20px rgba(0,0,0,0.12)', width: '340px', zIndex: 100 }}>
                 <div style={{ padding: '12px 16px', borderBottom: '0.5px solid #e5e7eb', fontWeight: '600', fontSize: '13px', color: '#111827' }}>Liquidaciones pendientes</div>
