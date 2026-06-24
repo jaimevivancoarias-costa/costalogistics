@@ -1029,7 +1029,7 @@ export default function Jefe({ soloLectura = false }) {
                 </div>
               ))}
             </div>
-            {!esSoloLectura && (
+            {!esSoloLectura && !soloLectura && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
                 <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeMostrado?.id}`)}
                   style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
@@ -1345,10 +1345,10 @@ export default function Jefe({ soloLectura = false }) {
                   🖨 Imprimir PDF
                 </button>
               )}
-              <button onClick={() => { setEditandoPrecios(v => !v); setPreciosEdit(Object.fromEntries(precios.map(p => [p.concepto, p.precio_unitario]))) }}
+              {!soloLectura && <button onClick={() => { setEditandoPrecios(v => !v); setPreciosEdit(Object.fromEntries(precios.map(p => [p.concepto, p.precio_unitario]))) }}
                 style={{ background: 'none', border: '1px solid #d1d5db', color: '#374151', padding: '8px 16px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
                 ⚙ Precios unitarios
-              </button>
+              </button>}
             </div>
             {editandoPrecios && (
               <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '20px', marginBottom: '16px' }}>
@@ -1618,7 +1618,7 @@ export default function Jefe({ soloLectura = false }) {
           <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden' }}>
             <div style={{ padding: '14px 16px', borderBottom: '0.5px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ fontSize: '13px', fontWeight: '500', color: '#374151' }}>Tarifas aguaje #{aguajeMostrado?.numero}</div>
-              {!esSoloLectura && (
+              {!esSoloLectura && !soloLectura && (
                 <button onClick={() => { setEditandoTarifa('nuevo'); setTarifaValues({ cliente_id: '', terrestre: '', maritima: '' }) }}
                   style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
                   + Nueva tarifa
@@ -1723,10 +1723,10 @@ export default function Jefe({ soloLectura = false }) {
               <div style={{ background: '#022847', borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>
                 <div style={{ fontSize: '11px', color: '#B5D4F4', marginBottom: '4px' }}>Aguaje activo</div>
                 <div style={{ fontSize: '20px', fontWeight: '700', color: '#fff', marginBottom: '12px' }}>#{aguajeActivo.numero} / {aguajeActivo.anio}</div>
-                <button onClick={() => validarCierre(aguajeActivo.id)}
+                {!soloLectura && <button onClick={() => validarCierre(aguajeActivo.id)}
                   style={{ width: '100%', background: '#dc2626', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '600' }}>
                   🔒 Cerrar aguaje #{aguajeActivo.numero}
-                </button>
+                </button>}
                 <div style={{ fontSize: '11px', color: '#B5D4F4', marginTop: '6px', textAlign: 'center' }}>Se validan despachos, tarifas y precios antes de cerrar</div>
               </div>
             )}
