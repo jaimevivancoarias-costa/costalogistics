@@ -1037,7 +1037,7 @@ export default function Jefe({ soloLectura = false }) {
                 </button>
               </div>
             )}
-            <TablaDespachos aguajeId={aguajeMostrado?.id} aguaje={aguajeMostrado} expandirDespachoId={notifDespachoId} abrirLiquidacionId={notifLiqDespachoId} onLiquidacionGuardada={() => cargarNotificaciones()} />
+            <TablaDespachos aguajeId={aguajeMostrado?.id} aguaje={aguajeMostrado} expandirDespachoId={notifDespachoId} abrirLiquidacionId={notifLiqDespachoId} onLiquidacionGuardada={() => cargarNotificaciones()} soloLectura={soloLectura || esSoloLectura} />
           </>
         )}
 
@@ -1683,7 +1683,7 @@ export default function Jefe({ soloLectura = false }) {
                               : <span style={{ color: '#9ca3af', fontSize: '11px' }}>No</span>}
                           </td>
                           <td style={{ padding: '10px 16px' }}>
-                            {!esSoloLectura && (
+                            {!esSoloLectura && !soloLectura && (
                               <button onClick={() => { setEditandoTarifa(t.id); setTarifaValues({ terrestre: t.tarifa_terrestre_usd_lb, maritima: t.tarifa_maritima_usd_lb }) }}
                                 style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
                             )}
