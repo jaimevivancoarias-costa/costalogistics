@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabaseCL } from '../lib/supabase'
 
-export default function CatalogosInline() {
+export default function CatalogosInline({ soloLectura = false }) {
   const [tab, setTab] = useState('transportistas')
   const [transportistas, setTransportistas] = useState([])
   const [gabarras, setGabarras] = useState([])
@@ -186,10 +186,10 @@ export default function CatalogosInline() {
       {tab === 'transportistas' && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
-            <button onClick={() => { setFormTransp({ placa: '', chofer_nombre: '', chofer_cedula: '', chofer_celular: '', tipo: 'interno', activo: true }); setEditandoTransp(null); setMostrandoFormTransp(true) }}
+            {!soloLectura && <button onClick={() => { setFormTransp({ placa: '', chofer_nombre: '', chofer_cedula: '', chofer_celular: '', tipo: 'interno', activo: true }); setEditandoTransp(null); setMostrandoFormTransp(true) }}
               style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
               + Nuevo transportista
-            </button>
+            </button>}
           </div>
 
           {mostrandoFormTransp && !editandoTransp && (
@@ -213,10 +213,10 @@ export default function CatalogosInline() {
                   style={{ background: saving ? '#93c5fd' : '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>
                   {saving ? 'Guardando...' : 'Guardar'}
                 </button>
-                <button onClick={() => setMostrandoFormTransp(false)}
+                {!soloLectura && <button onClick={() => setMostrandoFormTransp(false)}
                   style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '9px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
                   Cancelar
-                </button>
+                </button>}
               </div>
             </div>
           )}
@@ -252,14 +252,14 @@ export default function CatalogosInline() {
                       </td>
                       <td style={{ padding: '10px 14px' }}>
                         <div style={{ display: 'flex', gap: '6px' }}>
-                          <button onClick={() => editandoTransp === t.id ? setEditandoTransp(null) : abrirEditarTransp(t)}
+                          {!soloLectura && <button onClick={() => editandoTransp === t.id ? setEditandoTransp(null) : abrirEditarTransp(t)}
                             style={{ background: editandoTransp === t.id ? '#022847' : 'none', color: editandoTransp === t.id ? '#fff' : '#374151', border: '1px solid #d1d5db', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
                             {editandoTransp === t.id ? 'Cerrar' : 'Editar'}
-                          </button>
-                          <button onClick={() => toggleActivoTransp(t)}
+                          </button>}
+                          {!soloLectura && <button onClick={() => toggleActivoTransp(t)}
                             style={{ background: 'none', border: `1px solid ${t.activo ? '#fca5a5' : '#86efac'}`, color: t.activo ? '#dc2626' : '#15803d', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
                             {t.activo ? 'Desactivar' : 'Activar'}
-                          </button>
+                          </button>}
                         </div>
                       </td>
                     </tr>
@@ -292,10 +292,10 @@ export default function CatalogosInline() {
                                 style={{ background: saving ? '#93c5fd' : '#0D6CB0', color: '#fff', border: 'none', padding: '8px 18px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>
                                 {saving ? 'Guardando...' : 'Guardar'}
                               </button>
-                              <button onClick={() => setEditandoTransp(null)}
+                              {!soloLectura && <button onClick={() => setEditandoTransp(null)}
                                 style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '8px 14px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
                                 Cancelar
-                              </button>
+                              </button>}
                             </div>
                           </div>
                         </td>
@@ -313,10 +313,10 @@ export default function CatalogosInline() {
       {tab === 'gabarras' && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
-            <button onClick={() => { setFormGabarra({ nombre: '', entidad: 'CostaMarket', activa: true }); setEditandoGabarra(null); setMostrandoFormGabarra(true) }}
+            {!soloLectura && <button onClick={() => { setFormGabarra({ nombre: '', entidad: 'CostaMarket', activa: true }); setEditandoGabarra(null); setMostrandoFormGabarra(true) }}
               style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
               + Nueva gabarra
-            </button>
+            </button>}
           </div>
 
           {mostrandoFormGabarra && !editandoGabarra && (
@@ -372,7 +372,7 @@ export default function CatalogosInline() {
                         </span>
                       </td>
                       <td style={{ padding: '10px 14px' }}>
-                        <div style={{ display: 'flex', gap: '6px' }}>
+                        {!soloLectura && <div style={{ display: 'flex', gap: '6px' }}>
                           <button onClick={() => editandoGabarra === g.id ? setEditandoGabarra(null) : abrirEditarGabarra(g)}
                             style={{ background: editandoGabarra === g.id ? '#022847' : 'none', color: editandoGabarra === g.id ? '#fff' : '#374151', border: '1px solid #d1d5db', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
                             {editandoGabarra === g.id ? 'Cerrar' : 'Editar'}
@@ -381,7 +381,7 @@ export default function CatalogosInline() {
                             style={{ background: 'none', border: `1px solid ${g.activa ? '#fca5a5' : '#86efac'}`, color: g.activa ? '#dc2626' : '#15803d', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
                             {g.activa ? 'Desactivar' : 'Activar'}
                           </button>
-                        </div>
+                        </div>}
                       </td>
                     </tr>
                     {editandoGabarra === g.id && (
@@ -431,10 +431,10 @@ export default function CatalogosInline() {
       {tab === 'clientes' && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
-            <button onClick={() => { setFormCliente({ nombre: '', grupo: 'Grupo Arias', activo: true }); setEditandoCliente(null); setMostrandoFormCliente(true) }}
+            {!soloLectura && <button onClick={() => { setFormCliente({ nombre: '', grupo: 'Grupo Arias', activo: true }); setEditandoCliente(null); setMostrandoFormCliente(true) }}
               style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', fontWeight: '500' }}>
               + Nuevo cliente
-            </button>
+            </button>}
           </div>
 
           {mostrandoFormCliente && !editandoCliente && (
@@ -493,7 +493,7 @@ export default function CatalogosInline() {
                             </span>
                           </td>
                           <td style={{ padding: '10px 14px' }}>
-                            <div style={{ display: 'flex', gap: '6px' }}>
+                            {!soloLectura && <div style={{ display: 'flex', gap: '6px' }}>
                               <button onClick={() => editandoCliente === c.id ? setEditandoCliente(null) : abrirEditarCliente(c)}
                                 style={{ background: editandoCliente === c.id ? '#022847' : 'none', color: editandoCliente === c.id ? '#fff' : '#374151', border: '1px solid #d1d5db', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
                                 {editandoCliente === c.id ? 'Cerrar' : 'Editar'}
@@ -502,7 +502,7 @@ export default function CatalogosInline() {
                                 style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>
                                   Eliminar
                               </button>
-                            </div>
+                            </div>}
                           </td>
                         </tr>
                         {editandoCliente === c.id && (
