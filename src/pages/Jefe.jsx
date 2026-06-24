@@ -933,7 +933,7 @@ export default function Jefe({ soloLectura = false }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <img src="/logo-costalogistics.png" alt="CostaLogistics" style={{ height: '32px', width: 'auto', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '3px 8px' }} />
           <div>
-            <div style={{ color: '#fff', fontSize: '14px', fontWeight: '500' }}>CostaLogistics — Jefe</div>
+            <div style={{ color: '#fff', fontSize: '14px', fontWeight: '500' }}>CostaLogistics — {soloLectura ? 'Visualización' : 'Jefe'}</div>
             <div style={{ color: '#85B7EB', fontSize: '12px' }}>{perfil?.nombre}</div>
           </div>
         </div>
