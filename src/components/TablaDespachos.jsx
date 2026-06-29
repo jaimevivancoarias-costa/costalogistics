@@ -271,7 +271,8 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
 
       <button onClick={() => {
         const nuevosCarros = [...carros, { transportista_id: '', chofer_nombre_despacho: '', finca_id: '', piscina_id: '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '', observacion: '' }]
-        if (lbsProgramadasDespacho > 0) {
+        const hayLbsIngresadas = carros.some(c => parseFloat(c.lbs_programadas) > 0)
+        if (lbsProgramadasDespacho > 0 && !hayLbsIngresadas) {
           const lbsPorCarro = Math.round(lbsProgramadasDespacho / nuevosCarros.length)
           const binsPorCarro = Math.ceil(lbsPorCarro / 1000)
           setCarros(nuevosCarros.map(c => ({ ...c, lbs_programadas: lbsPorCarro, bins: binsPorCarro, sacos_hielo: binsPorCarro * multiplicador, sellos_cable: binsPorCarro * 4, sellos_plastico: 0 })))
