@@ -1195,13 +1195,17 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
         sal_entregada: carros.reduce((s, c) => s + (c.sal_entregada || 0), 0),
       }
       const carrosHTML = carros.map((c, ci) => `
-        <tr style="border-bottom:0.5px solid #e5e7eb">
-          <td style="padding:6px 8px;font-size:11px;font-weight:600;color:#022847">${c.transportistas?.placa || '—'}</td>
-         <td style="padding:6px 8px;font-size:11px">${c.chofer_nombre_despacho || c.transportistas?.chofer_nombre || '—'}<br/>${c.transportistas?.chofer_cedula ? `<span style="font-size:10px;color:#6b7280">CI: ${c.transportistas.chofer_cedula}</span>` : ''}${c.transportistas?.chofer_celular ? ` <span style="font-size:10px;color:#6b7280">📞 ${c.transportistas.chofer_celular}</span>` : ''}</td>
-          <td style="padding:6px 8px;font-size:11px">${c.fincas?.nombre || c.origen_externo || '—'}${c.piscinas?.numero ? ` P.${c.piscinas.numero}` : ''}</td>
-          <td style="padding:6px 8px;font-size:11px;text-align:right">${(c.lbs_programadas || 0).toLocaleString()}</td>
-          <td style="padding:6px 8px;font-size:11px;text-align:center">${c.bins_total || 0}</td>
-          <td style="padding:6px 8px;font-size:11px">${matChips(c)}</td>
+        <tr style="border-bottom:0.5px solid #e5e7eb;vertical-align:top">
+          <td style="padding:8px 10px;font-size:12px;font-weight:700;color:#022847;white-space:nowrap">${c.transportistas?.placa || '—'}</td>
+          <td style="padding:8px 10px;font-size:11px">
+            <div style="font-weight:600;color:#111827;margin-bottom:3px">${c.chofer_nombre_despacho || c.transportistas?.chofer_nombre || '—'}</div>
+            ${c.transportistas?.chofer_cedula ? `<div style="font-size:10px;color:#6b7280;margin-bottom:1px">CI: ${c.transportistas.chofer_cedula}</div>` : ''}
+            ${c.transportistas?.chofer_celular ? `<div style="font-size:10px;color:#6b7280">📞 ${c.transportistas.chofer_celular}</div>` : ''}
+          </td>
+          <td style="padding:8px 10px;font-size:11px;color:#374151">${c.fincas?.nombre || c.origen_externo || '—'}${c.piscinas?.numero ? `<br/><span style="font-size:10px;color:#6b7280">P.${c.piscinas.numero}</span>` : ''}</td>
+          <td style="padding:8px 10px;font-size:12px;text-align:right;font-weight:500">${(c.lbs_programadas || 0).toLocaleString()}</td>
+          <td style="padding:8px 10px;font-size:12px;text-align:center;font-weight:600;color:#022847">${c.bins_total || 0}</td>
+          <td style="padding:8px 10px;font-size:11px">${matChips(c)}</td>
         </tr>
       `).join('')
   
@@ -1214,13 +1218,13 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
           ${tm.observacion ? `<div style="font-size:11px;color:#d97706;margin-bottom:8px">⚠ ${tm.observacion}</div>` : ''}
           <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:6px;overflow:hidden">
             <thead>
-              <tr style="background:#f0f4f8">
-                <th style="padding:6px 8px;font-size:10px;color:#6b7280;font-weight:600;text-align:left">Placa</th>
-                <th style="padding:6px 8px;font-size:10px;color:#6b7280;font-weight:600;text-align:left">Chofer</th>
-                <th style="padding:6px 8px;font-size:10px;color:#6b7280;font-weight:600;text-align:left">Finca / Origen</th>
-                <th style="padding:6px 8px;font-size:10px;color:#6b7280;font-weight:600;text-align:right">Lbs</th>
-                <th style="padding:6px 8px;font-size:10px;color:#6b7280;font-weight:600;text-align:center">Bins</th>
-                <th style="padding:6px 8px;font-size:10px;color:#6b7280;font-weight:600;text-align:left">Materiales</th>
+              <tr style="background:#022847">
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:left;width:90px">Placa</th>
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:left;width:160px">Chofer</th>
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:left">Finca / Origen</th>
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:right;width:70px">Lbs</th>
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:center;width:50px">Bins</th>
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:left">Materiales</th>
               </tr>
             </thead>
             <tbody>${carrosHTML}</tbody>
