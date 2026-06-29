@@ -74,7 +74,7 @@ function SearchSelect({ options, value, onChange, placeholder, renderOption, ren
   )
 }
 
-function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transportistas, fincas, gabarraExistente, carrosExistentes, onGuardado, onCancelar, tipoDespacho }) {
+function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transportistas, fincas, gabarraExistente, carrosExistentes, onGuardado, onCancelar, tipoDespacho, lbsProgramadasDespacho = 0 }) {
   const mesActual = new Date().getMonth() + 1
   const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
@@ -269,7 +269,16 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
         </div>
       ))}
 
-      <button onClick={() => setCarros(prev => [...prev, { transportista_id: '', chofer_nombre_despacho: '', finca_id: '', piscina_id: '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '', observacion: '' }])}
+      <button onClick={() => {
+        const nuevosCarros = [...carros, { transportista_id: '', chofer_nombre_despacho: '', finca_id: '', piscina_id: '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '', observacion: '' }]
+        if (lbsProgramadasDespacho > 0) {
+          const lbsPorCarro = Math.round(lbsProgramadasDespacho / nuevosCarros.length)
+          const binsPorCarro = Math.ceil(lbsPorCarro / 1000)
+          setCarros(nuevosCarros.map(c => ({ ...c, lbs_programadas: lbsPorCarro, bins: binsPorCarro, sacos_hielo: binsPorCarro * multiplicador, sellos_cable: binsPorCarro * 4, sellos_plastico: 0 })))
+        } else {
+          setCarros(nuevosCarros)
+        }
+      }}
         style={{ background: '#0C447C', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '4px', marginBottom: '10px' }}>
         + Agregar carro
       </button>
@@ -1606,6 +1615,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       transportistas={transportistas}
                                       fincas={fincas}
                                       tipoDespacho={d.tipo_despacho}
+                                      lbsProgramadasDespacho={d.lbs_programadas || 0}
                                       onGuardado={() => { setAgregandoMaritimo(null); cargarDespachos() }}
                                       onCancelar={() => setAgregandoMaritimo(null)} />
                                   )}
@@ -1659,6 +1669,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                             transportistas={transportistas}
                                             tipoDespacho={d.tipo_despacho}
                                             fincas={fincas}
+                                            lbsProgramadasDespacho={d.lbs_programadas || 0}
                                             gabarraExistente={tm}
                                             carrosExistentes={(carrosMaritimosPorDespacho[d.id] || []).filter(c => c.gabarra_parent_id === tm.id)}
                                             onGuardado={() => { setEditandoGabarra(null); cargarDespachos() }}
