@@ -398,7 +398,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const [guias, setGuias] = useState(
     transportistaExistente?.guias?.length > 0
       ? transportistaExistente.guias.map(g => ({ numero_guia: g.numero_guia || '', finca_id: g.finca_id || despacho.finca_id || '', piscina_id: g.piscina_id || despacho.piscina_id || '', lbs_programadas: g.lbs_programadas ?? despacho.lbs_programadas ?? '', lbs_recibidas: g.lbs_recibidas ?? '', bins: g.bins || '' }))
-      : [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || '', lbs_programadas: despacho.lbs_programadas || '', lbs_recibidas: '', bins: '' }]
+      : [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', lbs_programadas: despacho.lbs_programadas || '', lbs_recibidas: '', bins: '' }]
   )
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
   const [loading, setLoading] = useState(false)
@@ -421,7 +421,12 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
 
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
   function setGuia(i, f, v) { setGuias(prev => prev.map((g, idx) => idx === i ? { ...g, [f]: v } : g)) }
-  function agregarGuia() { setGuias(prev => [...prev, { numero_guia: '', finca_id: '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }]) }
+  function agregarGuia() {
+    const soloFinca = !despacho.fincas_adicionales?.length && despacho.finca_id ? despacho.finca_id : ''
+    const soloFincaPiscinas = soloFinca ? (piscinasPorFinca[soloFinca] || []) : []
+    const soloPiscina = soloFincaPiscinas.length === 1 ? soloFincaPiscinas[0].id : (despacho.piscina_id || '')
+    setGuias(prev => [...prev, { numero_guia: '', finca_id: soloFinca, piscina_id: soloPiscina, lbs_programadas: '', lbs_recibidas: '', bins: '' }])
+  }
   function quitarGuia(i) { setGuias(prev => prev.filter((_, idx) => idx !== i)) }
 
   async function guardar() {
