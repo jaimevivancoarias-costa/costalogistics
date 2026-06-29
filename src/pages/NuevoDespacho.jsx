@@ -312,6 +312,8 @@ export default function NuevoDespacho() {
   function quitarTransportistaMaritimo(id) { setTransportistasMaritimos(prev => prev.filter(t => t.id !== id)) }
 
   const [piscinasSeleccionadasFinca, setPiscinasSeleccionadasFinca] = useState([])
+  const [piscinasAdicSeleccionadas, setPiscinasAdicSeleccionadas] = useState([])
+  const [piscinasAdicFinca, setPiscinasAdicFinca] = useState([])
 
   function agregarPiscinaFinca(piscinaId) {
     if (!piscinaId || piscinasSeleccionadasFinca.find(p => p.id === piscinaId)) return
@@ -329,13 +331,12 @@ export default function NuevoDespacho() {
     setFincasAdicionales(prev => [...prev, {
       finca_id: fincaForm.finca_id,
       finca_nombre: f?.nombre,
-      piscinas: piscinasSeleccionadasFinca,
-      // backward compat
-      piscina_id: piscinasSeleccionadasFinca[0]?.id || null,
-      piscina_numero: piscinasSeleccionadasFinca[0]?.numero || null,
+      piscinas: piscinasAdicSeleccionadas,
+      piscina_id: piscinasAdicSeleccionadas[0]?.id || null,
+      piscina_numero: piscinasAdicSeleccionadas[0]?.numero || null,
     }])
     setFincaForm({ finca_id: '', piscina_id: '' })
-    setPiscinasSeleccionadasFinca([])
+    setPiscinasAdicSeleccionadas([])
     setAgregandoFinca(false)
   }
 
@@ -547,6 +548,7 @@ export default function NuevoDespacho() {
                         value={fincaForm.finca_id}
                         onChange={v => {
                           setFincaForm(f => ({ ...f, finca_id: v, piscina_id: '' }))
+                          setPiscinasAdicSeleccionadas([])
                           if (v && !piscinasPorFincaCarro[v]) {
                             supabaseCL.from('piscinas').select('id, numero').eq('finca_id', v).eq('activa', true)
                               .then(({ data }) => setPiscinasPorFincaCarro(p => ({ ...p, [v]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
@@ -558,9 +560,28 @@ export default function NuevoDespacho() {
                       />
                     </div>
                     <div>
-                    <label style={lbl}>Piscina</label>
-                    <SearchSelect options={piscinasPorFincaCarro[fincaForm.finca_id] || []} value={fincaForm.piscina_id} onChange={v => setFincaForm(f => ({ ...f, piscina_id: v }))} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
-                  </div>
+                      <label style={lbl}>Piscinas</label>
+                      <SearchSelect
+                        options={(piscinasPorFincaCarro[fincaForm.finca_id] || []).filter(p => !piscinasAdicSeleccionadas.find(s => s.id === p.id))}
+                        value=""
+                        onChange={v => {
+                          const p = (piscinasPorFincaCarro[fincaForm.finca_id] || []).find(x => x.id === v)
+                          if (p) setPiscinasAdicSeleccionadas(prev => [...prev, { id: p.id, numero: parseInt(p.numero) }].sort((a, b) => a.numero - b.numero))
+                        }}
+                        placeholder="Agregar piscina..."
+                        renderOption={p => `P.${p.numero}`}
+                        renderValue={p => `P.${p.numero}`} />
+                      {piscinasAdicSeleccionadas.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
+                          {piscinasAdicSeleccionadas.map(p => (
+                            <div key={p.id} style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              P.{p.numero}
+                              <button onClick={() => setPiscinasAdicSeleccionadas(prev => prev.filter(x => x.id !== p.id))} style={{ background: 'none', border: 'none', color: '#0C447C', cursor: 'pointer', fontSize: '11px', padding: '0', lineHeight: 1 }}>✕</button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <button onClick={agregarFinca} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Agregar finca</button>
