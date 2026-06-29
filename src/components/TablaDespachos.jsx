@@ -2006,7 +2006,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                               </div>
                             )
                           })()}
-                          {mostrandoLogisticaPropia === d.id && (<FormLogisticaPropia
+                          {mostrandoLogisticaPropia === d.id && (<FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas} datosExistentes={logisticaPropiaData[d.id] || null} choferesExistentes={dts.filter(dt => dt.tipo === 'logistica_propia_chofer')} onGuardado={() => { setMostrandoLogisticaPropia(null); cargarDespachos() }} onCancelar={() => setMostrandoLogisticaPropia(null)} />)}
 
                           {dts.filter(dt => dt.tipo === 'terrestre').length > 0 && (
                             <div id={`despacho-liq-${d.id}`} style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px', marginTop: '16px' }}>
