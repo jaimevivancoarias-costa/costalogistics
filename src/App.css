@@ -182,3 +182,36 @@
     border-right-color: var(--border);
   }
 }
+/* ── MOBILE RESPONSIVE ─────────────────────────────── */
+@media (max-width: 768px) {
+
+  /* Topbar */
+  .topbar { padding: 8px 12px !important; flex-wrap: wrap; gap: 6px; }
+  .topbar-logo { height: 26px !important; }
+  .topbar-title { font-size: 12px !important; }
+  .topbar-sub { font-size: 10px !important; }
+  .topbar-btn { padding: 4px 8px !important; font-size: 11px !important; }
+
+  /* Tabs */
+  .tabs-row { flex-wrap: wrap !important; gap: 4px !important; }
+  .tab-btn { padding: 6px 10px !important; font-size: 12px !important; flex: 1 1 auto; text-align: center; }
+
+  /* KPI cards */
+  .kpi-grid { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+
+  /* Tabla despachos — ocultar columnas secundarias */
+  .col-gabarra, .col-dif, .col-transp { display: none !important; }
+
+  /* Despacho expandido — una columna */
+  .despacho-grid { grid-template-columns: 1fr !important; }
+
+  /* Formularios — una columna */
+  .form-grid-3 { grid-template-columns: 1fr !important; }
+  .form-grid-4 { grid-template-columns: 1fr 1fr !important; }
+
+  /* Conciliación */
+  .conciliacion-table { font-size: 11px !important; }
+
+  /* Margen general */
+  .main-content { padding: 10px !important; }
+}
