@@ -1019,6 +1019,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   const [transportistas, setTransportistas] = useState([])
   const [clientes, setClientes] = useState([])
   const [fincas, setFincas] = useState([])
+  const [aguajesDisponibles, setAguajesDisponibles] = useState([])
   const [filtroFecha, setFiltroFecha] = useState('')
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroFinca, setFiltroFinca] = useState('')
@@ -1039,16 +1040,18 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   }, [expandirDespachoId, abrirLiquidacionId, despachos])
 
   async function cargarCatalogos() {
-    const [g, t, c, f] = await Promise.all([
+    const [g, t, c, f, ag] = await Promise.all([
       supabaseCL.from('gabarras').select('id, nombre').eq('activa', true).order('nombre'),
       supabaseCL.from('transportistas').select('id, placa, chofer_nombre, chofer_cedula, chofer_celular, tipo').eq('activo', true).order('chofer_nombre'),
       supabaseCL.from('clientes').select('id, nombre').eq('activo', true).order('nombre'),
       supabaseCL.from('fincas').select('id, nombre').eq('activa', true).order('nombre'),
+      supabaseCL.from('aguajes').select('id, numero, anio, estado').order('anio', { ascending: false }).order('numero', { ascending: false }),
     ])
     setGabarras(g.data || [])
     setTransportistas(t.data || [])
     setClientes(c.data || [])
     setFincas(f.data || [])
+    setAguajesDisponibles(ag.data || [])
   }
 
   async function cargarDespachos() {
@@ -1118,7 +1121,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     fincasAd.forEach(fa => { if (fa.finca_id) cargarPiscinasFincaEdit(fa.finca_id) })
     if (d.finca_id) cargarPiscinasFincaEdit(d.finca_id)
     setEditValues({
-      fecha: d.fecha || '', cliente_id: d.cliente_id || '', finca_id: d.finca_id || '', piscina_id: d.piscina_id || '',
+      fecha: d.fecha || '', aguaje_id: d.aguaje_id || '', cliente_id: d.cliente_id || '', finca_id: d.finca_id || '', piscina_id: d.piscina_id || '',
       fincas_adicionales: d.fincas_adicionales || [],
       gramaje: d.gramaje || '', lbs_programadas: d.lbs_programadas || '', bins_programados: d.bins_programados || '',
       sacos_hielo: d.sacos_hielo ?? 0, sellos_cable: d.sellos_cable ?? 0, sellos_plastico: d.sellos_plastico ?? 0,
@@ -1130,7 +1133,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
 
   async function guardarEdicionDespacho(d) {
    await supabaseCL.from('despachos').update({
-      fecha: editValues.fecha || null, cliente_id: editValues.cliente_id || null, finca_id: editValues.finca_id || null,
+      fecha: editValues.fecha || null, aguaje_id: editValues.aguaje_id || null, cliente_id: editValues.cliente_id || null, finca_id: editValues.finca_id || null,
       piscina_id: editValues.piscina_id || null,
       fincas_adicionales: editValues.fincas_adicionales || [], gramaje: editValues.gramaje || null,
       lbs_programadas: parseFloat(editValues.lbs_programadas) || 0, bins_programados: parseInt(editValues.bins_programados) || 0,
@@ -1808,6 +1811,13 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                   </select>
                                 </div>
                                 <div><label style={lbl}>Fecha</label><input type="date" style={inp} value={editValues.fecha} onChange={e => setEditValues(v => ({ ...v, fecha: e.target.value }))} /></div>
+                                <div><label style={lbl}>Aguaje</label>
+                                  <select style={inp} value={editValues.aguaje_id} onChange={e => setEditValues(v => ({ ...v, aguaje_id: e.target.value }))}>
+                                    {aguajesDisponibles.map(ag => (
+                                      <option key={ag.id} value={ag.id}>Aguaje #{ag.numero} / {ag.anio} {ag.estado === 'cerrado' ? '🔒' : '●'}</option>
+                                    ))}
+                                  </select>
+                                </div>
                                 <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={editValues.lbs_programadas} onChange={e => setEditValues(v => ({ ...v, lbs_programadas: e.target.value }))} /></div>
                                 <div><label style={lbl}>Bins</label><input type="number" inputMode="numeric" style={inp} value={editValues.bins_programados} onChange={e => setEditValues(v => ({ ...v, bins_programados: e.target.value }))} /></div>
                                 <div><label style={lbl}>Finca principal</label><SearchSelect options={fincas} value={editValues.finca_id || ''} onChange={v => { setEditValues(ev => ({ ...ev, finca_id: v })); cargarPiscinasFincaEdit(v) }} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} /></div>
