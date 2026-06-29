@@ -1197,7 +1197,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       const carrosHTML = carros.map((c, ci) => `
         <tr style="border-bottom:0.5px solid #e5e7eb">
           <td style="padding:6px 8px;font-size:11px;font-weight:600;color:#022847">${c.transportistas?.placa || '—'}</td>
-          <td style="padding:6px 8px;font-size:11px">${c.chofer_nombre_despacho || c.transportistas?.chofer_nombre || '—'}</td>
+         <td style="padding:6px 8px;font-size:11px">${c.chofer_nombre_despacho || c.transportistas?.chofer_nombre || '—'}<br/>${c.transportistas?.chofer_cedula ? `<span style="font-size:10px;color:#6b7280">CI: ${c.transportistas.chofer_cedula}</span>` : ''}${c.transportistas?.chofer_celular ? ` <span style="font-size:10px;color:#6b7280">📞 ${c.transportistas.chofer_celular}</span>` : ''}</td>
           <td style="padding:6px 8px;font-size:11px">${c.fincas?.nombre || c.origen_externo || '—'}${c.piscinas?.numero ? ` P.${c.piscinas.numero}` : ''}</td>
           <td style="padding:6px 8px;font-size:11px;text-align:right">${(c.lbs_programadas || 0).toLocaleString()}</td>
           <td style="padding:6px 8px;font-size:11px;text-align:center">${c.bins_total || 0}</td>
