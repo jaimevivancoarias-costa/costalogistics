@@ -929,9 +929,9 @@ export default function Jefe({ soloLectura = false }) {
   return (
     <div style={{ minHeight: '100vh', background: '#f5f5f5' }}>
       {/* Topbar */}
-      <div style={{ background: '#022847', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative' }}>
+      <div className="topbar" style={{ background: '#022847', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <img src="/logo-costalogistics.png" alt="CostaLogistics" style={{ height: '32px', width: 'auto', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '3px 8px' }} />
+          <img src="/logo-costalogistics.png" alt="CostaLogistics" className="topbar-logo" style={{ height: '32px', width: 'auto', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '3px 8px' }} />
           <div>
             <div style={{ color: '#fff', fontSize: '14px', fontWeight: '500' }}>CostaLogistics — {soloLectura ? 'Visualización' : 'Jefe'}</div>
             <div style={{ color: '#85B7EB', fontSize: '12px' }}>{perfil?.nombre}</div>
@@ -997,8 +997,8 @@ export default function Jefe({ soloLectura = false }) {
         </div>
       </div>
 
-      <div style={{ padding: '20px', maxWidth: '1400px', margin: '0 auto' }}>
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
+      <div className="main-content" style={{ padding: '20px', maxWidth: '1400px', margin: '0 auto' }}>
+        <div className="tabs-row" style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
           {[
             { id: 'despachos', label: 'Despachos' },
             { id: 'liquidacion', label: 'Liquidación por cliente' },
@@ -1018,7 +1018,7 @@ export default function Jefe({ soloLectura = false }) {
         {/* ── DESPACHOS ─────────────────────────────────────────────────────────── */}
         {vista === 'despachos' && aguajeActivo && (
           <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
+            <div className="kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
               {[
                 { label: 'Despachos', value: dashDespachos.length },
                 { label: 'Lbs programadas', value: fmtN(totalLbsProg) },
