@@ -1945,7 +1945,68 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                             ))}
                           </div>
 
-                          {mostrandoLogisticaPropia === d.id && (<FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas} datosExistentes={logisticaPropiaData[d.id] || null} choferesExistentes={dts.filter(dt => dt.tipo === 'logistica_propia_chofer')} onGuardado={() => { setMostrandoLogisticaPropia(null); cargarDespachos() }} onCancelar={() => setMostrandoLogisticaPropia(null)} />)}
+                          {(() => {
+                            const carrosMaritimos = (carrosMaritimosPorDespacho[d.id] || [])
+                            const hayMaritimo = carrosMaritimos.length > 0
+                            const hayTerrestre = dts.filter(dt => dt.tipo === 'terrestre').length > 0
+                            if (!hayMaritimo || !hayTerrestre) return null
+                            const campos = [
+                              { label: 'Sacos hielo', mKey: 'sacos_hielo', tKey: 'sacos_hielo' },
+                              { label: 'Sellos cable', mKey: 'sellos_cable', tKey: 'sellos_cable' },
+                              { label: 'Sellos plástico', mKey: 'sellos_plastico', tKey: 'sellos_plastico' },
+                              { label: 'Sellos botella', mKey: 'sello_botella', tKey: 'sello_botella' },
+                              { label: 'Fajas', mKey: 'fajas', tKey: 'fajas' },
+                              { label: 'Kavetas caladas', mKey: 'kavetas_caladas', tKey: 'kavetas_caladas' },
+                              { label: 'Kavetas cónicas', mKey: 'kavetas_conicas', tKey: 'kavetas_conicas' },
+                              { label: 'Metabisulfito', mKey: 'meta_entregado', tKey: 'meta_entregado' },
+                              { label: 'Sal (kg)', mKey: 'sal_entregada', tKey: 'sal_entregada' },
+                            ]
+                            const planificado = {}
+                            const despachado = {}
+                            campos.forEach(c => {
+                              planificado[c.mKey] = carrosMaritimos.reduce((s, x) => s + (parseInt(x[c.mKey]) || 0), 0)
+                              despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre').reduce((s, x) => s + (parseInt(x[c.tKey]) || 0), 0)
+                            })
+                            const filas = campos.filter(c => planificado[c.mKey] > 0 || despachado[c.tKey] > 0).map(c => ({
+                              label: c.label,
+                              plan: planificado[c.mKey],
+                              desp: despachado[c.tKey],
+                              dif: planificado[c.mKey] - despachado[c.tKey],
+                            }))
+                            if (!filas.length) return null
+                            const hayDiferencia = filas.some(f => f.dif !== 0)
+                            return (
+                              <div style={{ marginTop: '16px', marginBottom: '16px', background: '#fff', border: `0.5px solid ${hayDiferencia ? '#fca5a5' : '#86efac'}`, borderRadius: '10px', overflow: 'hidden' }}>
+                                <div style={{ padding: '10px 14px', background: hayDiferencia ? '#fef2f2' : '#f0fdf4', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                  <div style={{ fontSize: '12px', fontWeight: '600', color: hayDiferencia ? '#dc2626' : '#15803d', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                    {hayDiferencia ? '⚠ Conciliación de materiales — hay diferencias' : '✓ Conciliación de materiales — todo cuadra'}
+                                  </div>
+                                </div>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                                  <thead>
+                                    <tr style={{ background: '#f9fafb' }}>
+                                      {['Material', 'Planificado', 'Despachado', 'Diferencia'].map((h, i) => (
+                                        <th key={i} style={{ padding: '8px 14px', textAlign: i === 0 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {filas.map((f, i) => (
+                                      <tr key={i} style={{ borderBottom: '0.5px solid #f3f4f6', background: f.dif !== 0 ? '#fef9f9' : '#fff' }}>
+                                        <td style={{ padding: '7px 14px', fontWeight: '500', color: '#374151' }}>{f.label}</td>
+                                        <td style={{ padding: '7px 14px', textAlign: 'right', color: '#6b7280' }}>{f.plan}</td>
+                                        <td style={{ padding: '7px 14px', textAlign: 'right', color: '#374151' }}>{f.desp}</td>
+                                        <td style={{ padding: '7px 14px', textAlign: 'right', fontWeight: '600', color: f.dif > 0 ? '#dc2626' : f.dif < 0 ? '#d97706' : '#15803d' }}>
+                                          {f.dif > 0 ? `−${f.dif} falta` : f.dif < 0 ? `+${Math.abs(f.dif)} sobra` : '✓'}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )
+                          })()}
+                          {mostrandoLogisticaPropia === d.id && (<FormLogisticaPropia
 
                           {dts.filter(dt => dt.tipo === 'terrestre').length > 0 && (
                             <div id={`despacho-liq-${d.id}`} style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px', marginTop: '16px' }}>
