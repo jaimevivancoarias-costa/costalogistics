@@ -656,7 +656,11 @@ export default function NuevoDespacho() {
                   </div>
                 ))}
                 <button onClick={() => {
-                  const nuevosCarros = [...(g.carros || []), { transportista_id: '', chofer_nombre_despacho: '', cliente_id: form.cliente_id || '', finca_id: form.tipo_despacho === 'externo' ? '' : (form.finca_id || ''), piscina_id: form.tipo_despacho === 'externo' ? '' : (piscinasSeleccionadasFinca.length === 1 ? piscinasSeleccionadasFinca[0].id : (piscinasSeleccionadasFinca.length === 0 && piscinasFinca.length === 1 ? piscinasFinca[0].id : '')), origen_externo: form.tipo_despacho === 'externo' ? (form.destino_externo || '') : '', piscinas_externo: form.tipo_despacho === 'externo' ? (form.piscinas_externo || '') : '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '' }]
+                  const nuevosCarros = [...(g.carros || []), { transportista_id: '', chofer_nombre_despacho: '', cliente_id: form.cliente_id || '', finca_id: form.tipo_despacho === 'externo' ? '' : (form.finca_id || ''), piscina_id: form.tipo_despacho === 'externo' ? '' : (piscinasSeleccionadasFinca.length === 1 ? piscinasSeleccionadasFinca[0].id : ''), origen_externo: form.tipo_despacho === 'externo' ? (form.destino_externo || '') : '', piscinas_externo: form.tipo_despacho === 'externo' ? (form.piscinas_externo || '') : '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '' }]
+                  if (form.finca_id && !piscinasPorFincaCarro[form.finca_id]) {
+                    supabaseCL.from('piscinas').select('id, numero').eq('finca_id', form.finca_id).eq('activa', true)
+                      .then(({ data }) => setPiscinasPorFincaCarro(p => ({ ...p, [form.finca_id]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
+                  }
                   const lbsTotal = parseFloat(form.lbs_programadas) || 0
                   const carrosFinal = lbsTotal > 0
                     ? nuevosCarros.map(c => {
