@@ -428,7 +428,16 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     const soloPiscina = soloFinca
       ? (soloFincaPiscinas.length === 1 ? soloFincaPiscinas[0].id : (despacho.piscina_id || despacho.piscinas?.id || ''))
       : ''
-    setGuias(prev => [...prev, { numero_guia: '', finca_id: soloFinca, piscina_id: soloPiscina, lbs_programadas: '', lbs_recibidas: '', bins: '' }])
+    setGuias(prev => {
+      const nuevasGuias = [...prev, { numero_guia: '', finca_id: soloFinca, piscina_id: soloPiscina, lbs_programadas: '', lbs_recibidas: '', bins: '' }]
+      const lbsTotal = parseFloat(despacho.lbs_programadas) || 0
+      if (lbsTotal > 0) {
+        const lbsPorGuia = Math.round(lbsTotal / nuevasGuias.length)
+        const binsPorGuia = Math.ceil(lbsPorGuia / 1000)
+        return nuevasGuias.map(g => ({ ...g, lbs_programadas: lbsPorGuia, bins: binsPorGuia }))
+      }
+      return nuevasGuias
+    })
   }
   function quitarGuia(i) { setGuias(prev => prev.filter((_, idx) => idx !== i)) }
 
