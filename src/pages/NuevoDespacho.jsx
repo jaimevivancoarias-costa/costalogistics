@@ -655,7 +655,18 @@ export default function NuevoDespacho() {
                     </div>
                   </div>
                 ))}
-                <button onClick={() => setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: [...(x.carros || []), { transportista_id: '', chofer_nombre_despacho: '', cliente_id: form.cliente_id || '', finca_id: form.tipo_despacho === 'externo' ? '' : (form.finca_id || ''),piscina_id: '', origen_externo: form.tipo_despacho === 'externo' ? (form.destino_externo || '') : '', piscinas_externo: form.tipo_despacho === 'externo' ? (form.piscinas_externo || '') : '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '' }] }))}
+                <button onClick={() => {
+                  const nuevosCarros = [...(g.carros || []), { transportista_id: '', chofer_nombre_despacho: '', cliente_id: form.cliente_id || '', finca_id: form.tipo_despacho === 'externo' ? '' : (form.finca_id || ''), piscina_id: '', origen_externo: form.tipo_despacho === 'externo' ? (form.destino_externo || '') : '', piscinas_externo: form.tipo_despacho === 'externo' ? (form.piscinas_externo || '') : '', bins: '', lbs_programadas: '', sacos_hielo: '', sellos_cable: '', sellos_plastico: '', sello_botella: '', fajas: '', kavetas_caladas: '', kavetas_conicas: '', meta_entregado: '', sal_entregada: '' }]
+                  const lbsTotal = parseFloat(form.lbs_programadas) || 0
+                  const carrosFinal = lbsTotal > 0
+                    ? nuevosCarros.map(c => {
+                        const lbsPorCarro = Math.round(lbsTotal / nuevosCarros.length)
+                        const binsPorCarro = Math.ceil(lbsPorCarro / 1000)
+                        return { ...c, lbs_programadas: lbsPorCarro, bins: binsPorCarro, sacos_hielo: binsPorCarro * multiplicador, sellos_cable: binsPorCarro * 4, sellos_plastico: 0 }
+                      })
+                    : nuevosCarros
+                  setGabarrasSeleccionadas(prev => prev.map((x, xi) => xi !== gi ? x : { ...x, carros: carrosFinal }))
+                }}
                   style={{ background: '#0C447C', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', marginTop: '4px' }}>
                   + Agregar carro
                 </button>
