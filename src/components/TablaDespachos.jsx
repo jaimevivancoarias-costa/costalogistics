@@ -1630,11 +1630,13 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       gabarras={gabarras}
                                       maritimosExistentes={maritimos}
                                       transportistas={transportistas}
-                                      fincas={fincas}
                                       tipoDespacho={d.tipo_despacho}
-                                      lbsProgramadasDespacho={d.lbs_programadas || 0}
-                                      onGuardado={() => { setAgregandoMaritimo(null); cargarDespachos() }}
-                                      onCancelar={() => setAgregandoMaritimo(null)} />
+                                      fincas={fincas}
+                                      lbsProgramadasDespacho={0}
+                                      gabarraExistente={tm}
+                                      carrosExistentes={(carrosMaritimosPorDespacho[d.id] || []).filter(c => c.gabarra_parent_id === tm.id)}
+                                      onGuardado={() => { setEditandoGabarra(null); cargarDespachos() }}
+                                      onCancelar={() => setEditandoGabarra(null)} />
                                   )}
                                   {maritimos.length === 0 && agregandoMaritimo !== d.id && (
                                     <div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin datos maritimos</div>
