@@ -682,8 +682,9 @@ export default function NuevoDespacho() {
                     supabaseCL.from('piscinas').select('id, numero').eq('finca_id', form.finca_id).eq('activa', true)
                       .then(({ data }) => setPiscinasPorFincaCarro(p => ({ ...p, [form.finca_id]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
                   }
+                  const hayLbsIngresadas = (g.carros || []).some(c => parseFloat(c.lbs_programadas) > 0)
                   const lbsTotal = parseFloat(form.lbs_programadas) || 0
-                  const carrosFinal = lbsTotal > 0
+                  const carrosFinal = (lbsTotal > 0 && !hayLbsIngresadas)
                     ? nuevosCarros.map(c => {
                         const lbsPorCarro = Math.round(lbsTotal / nuevosCarros.length)
                         const binsPorCarro = Math.ceil(lbsPorCarro / 1000)
