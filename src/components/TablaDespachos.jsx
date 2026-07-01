@@ -1994,18 +1994,24 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre').flatMap(dt => dt.guias || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
                               } else {
                                 planificado[c.mKey] = carrosMaritimos.reduce((s, x) => s + (parseInt(x[c.mKey]) || 0), 0)
-                                despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre').reduce((s, x) => {
-                                  const entregado = parseInt(x[c.tKey]) || 0
-                                  const devuelto = DEVOLUCION_MAP[c.tKey] ? (parseInt(x[DEVOLUCION_MAP[c.tKey]]) || 0) : 0
-                                  return s + entregado - devuelto
-                                }, 0)
+                                despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre').reduce((s, x) => s + (parseInt(x[c.tKey]) || 0), 0)
                               }
                             })
-                            const filas = campos.filter(c => planificado[c.mKey] > 0 || despachado[c.tKey] > 0).map(c => ({
+                            const devuelto = {}
+                            campos.forEach(c => {
+                              if (c.mKey === 'bins_total') {
+                                devuelto[c.mKey] = dts.filter(dt => dt.tipo === 'terrestre').reduce((s, x) => s + (parseInt(x.bins_devueltos) || 0), 0)
+                              } else {
+                                const devKey = DEVOLUCION_MAP[c.tKey]
+                                devuelto[c.mKey] = devKey ? dts.filter(dt => dt.tipo === 'terrestre').reduce((s, x) => s + (parseInt(x[devKey]) || 0), 0) : 0
+                              }
+                            })
+                            const filas = campos.filter(c => planificado[c.mKey] > 0 || despachado[c.tKey] > 0 || devuelto[c.mKey] > 0).map(c => ({
                               label: c.label,
                               plan: planificado[c.mKey],
                               desp: despachado[c.tKey],
-                              dif: planificado[c.mKey] - despachado[c.tKey],
+                              dev: devuelto[c.mKey],
+                              dif: planificado[c.mKey] - (despachado[c.tKey] + devuelto[c.mKey]),
                               soloInfo: c.soloInfo || false,
                             }))
                             if (!filas.length) return null
@@ -2020,9 +2026,9 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                                   <thead>
                                     <tr style={{ background: '#f9fafb' }}>
-                                      {['Material', 'Planificado', 'Despachado', 'Diferencia'].map((h, i) => (
-                                        <th key={i} style={{ padding: '8px 14px', textAlign: i === 0 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
-                                      ))}
+                                      {['Material', 'Planificado', 'Despachado', 'Devuelto', 'Diferencia'].map((h, i) => (
+                                    <th key={i} style={{ padding: '8px 14px', textAlign: i === 0 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
+                                  ))}
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -2031,6 +2037,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                         <td style={{ padding: '7px 14px', fontWeight: '500', color: '#374151' }}>{f.label}</td>
                                         <td style={{ padding: '7px 14px', textAlign: 'right', color: '#6b7280' }}>{f.plan}</td>
                                         <td style={{ padding: '7px 14px', textAlign: 'right', color: '#374151' }}>{f.desp}</td>
+                                        <td style={{ padding: '7px 14px', textAlign: 'right', color: f.dev > 0 ? '#dc2626' : '#9ca3af' }}>{f.dev > 0 ? `−${f.dev}` : '—'}</td>
                                         <td style={{ padding: '7px 14px', textAlign: 'right', fontWeight: '600', color: f.soloInfo ? '#15803d' : f.dif > 0 ? '#dc2626' : f.dif < 0 ? '#d97706' : '#15803d' }}>
                                           {f.soloInfo ? '✓' : f.dif > 0 ? `−${f.dif} falta` : f.dif < 0 ? `+${Math.abs(f.dif)} sobra` : '✓'}
                                         </td>
