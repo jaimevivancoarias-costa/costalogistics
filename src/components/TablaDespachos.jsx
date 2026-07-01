@@ -76,7 +76,7 @@ function SearchSelect({ options, value, onChange, placeholder, renderOption, ren
 
 function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transportistas, fincas, gabarraExistente, carrosExistentes, onGuardado, onCancelar, tipoDespacho, lbsProgramadasDespacho = 0 }) {
   const mesActual = new Date().getMonth() + 1
-  const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
+  const multiplicadorDefault = 23
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
   const [gabarra_id, setGabarra_id] = useState(gabarraExistente?.gabarra_id || '')
   const [observacion, setObservacion] = useState(gabarraExistente?.observacion || '')
@@ -378,7 +378,7 @@ function NuevaGabarraInline({ onGuardado, onCancelar }) {
 
 function FormTransportista({ despacho, transportistaExistente = null, transportistas, fincas, onGuardado, onCancelar }) {
   const mesActual = new Date().getMonth() + 1
-  const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
+  const multiplicadorDefault = 23
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
   const [transportistaId, setTransportistaId] = useState(transportistaExistente?.transportista_id || '')
   const [choferNombreDespacho, setChoferNombreDespacho] = useState(transportistaExistente?.chofer_nombre_despacho || '')
@@ -663,7 +663,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
 
 function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes, choferesExistentes, onGuardado, onCancelar }) {
   const mesActual = new Date().getMonth() + 1
-  const multiplicadorDefault = mesActual >= 2 && mesActual <= 5 ? 23 : 22
+  const multiplicadorDefault = 23
   const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
   const [choferes, setChoferes] = useState(choferesExistentes?.map(dt => ({ ...dt.transportistas, id: dt.transportista_id })) || [])
   const [materiales, setMateriales] = useState({
