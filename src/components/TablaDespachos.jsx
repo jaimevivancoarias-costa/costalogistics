@@ -393,7 +393,10 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     sal_devuelta: transportistaExistente?.sal_devuelta || 0, bins_devueltos: transportistaExistente?.bins_devueltos || 0,
     kavetas_caladas_devueltas: transportistaExistente?.kavetas_caladas_devueltas || 0,
     kavetas_conicas_devueltas: transportistaExistente?.kavetas_conicas_devueltas || 0,
-    sellos_devueltos: transportistaExistente?.sellos_devueltos || 0, fajas_devueltas: transportistaExistente?.fajas_devueltas || 0,
+    sellos_cable_devueltos: transportistaExistente?.sellos_cable_devueltos || 0,
+    sellos_plastico_devueltos: transportistaExistente?.sellos_plastico_devueltos || 0,
+    sellos_botella_devueltos: transportistaExistente?.sellos_botella_devueltos || 0,
+    fajas_devueltas: transportistaExistente?.fajas_devueltas || 0,
     sacos_hielo_devueltos: transportistaExistente?.sacos_hielo_devueltos || 0, observacion: transportistaExistente?.observacion || '',
   })
   const [guias, setGuias] = useState(
@@ -642,7 +645,9 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           <div><label style={lblR}>Bins devueltos</label><input type="number" inputMode="numeric" style={inp} value={materiales.bins_devueltos} onChange={e => setMat('bins_devueltos', e.target.value)} /></div>
           <div><label style={lblR}>Kavetas caladas dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_caladas_devueltas} onChange={e => setMat('kavetas_caladas_devueltas', e.target.value)} /></div>
           <div><label style={lblR}>Kavetas conicas dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_conicas_devueltas} onChange={e => setMat('kavetas_conicas_devueltas', e.target.value)} /></div>
-          <div><label style={lblR}>Sellos devueltos</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_devueltos} onChange={e => setMat('sellos_devueltos', e.target.value)} /></div>
+          <div><label style={lblR}>Sellos cable dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_cable_devueltos} onChange={e => setMat('sellos_cable_devueltos', e.target.value)} /></div>
+          <div><label style={lblR}>Sellos plástico dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_plastico_devueltos} onChange={e => setMat('sellos_plastico_devueltos', e.target.value)} /></div>
+          <div><label style={lblR}>Sellos botella dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_botella_devueltos} onChange={e => setMat('sellos_botella_devueltos', e.target.value)} /></div>
           <div><label style={lblR}>Fajas devueltas</label><input type="number" inputMode="numeric" style={inp} value={materiales.fajas_devueltas} onChange={e => setMat('fajas_devueltas', e.target.value)} /></div>
           <div><label style={lblR}>Sacos hielo dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sacos_hielo_devueltos} onChange={e => setMat('sacos_hielo_devueltos', e.target.value)} /></div>
           <div><label style={lblR}>Metabisulfito dev. (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.meta_devuelto} onChange={e => setMat('meta_devuelto', e.target.value)} /></div>
@@ -1979,9 +1984,9 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                             const despachado = {}
                             const DEVOLUCION_MAP = {
                               sacos_hielo: 'sacos_hielo_devueltos',
-                              sellos_cable: 'sellos_devueltos',
-                              sellos_plastico: 'sellos_devueltos',
-                              sello_botella: 'sellos_devueltos',
+                              sellos_cable: 'sellos_cable_devueltos',
+                              sellos_plastico: 'sellos_plastico_devueltos',
+                              sello_botella: 'sellos_botella_devueltos',
                               fajas: 'fajas_devueltas',
                               kavetas_caladas: 'kavetas_caladas_devueltas',
                               kavetas_conicas: 'kavetas_conicas_devueltas',
