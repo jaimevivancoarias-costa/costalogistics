@@ -1977,29 +1977,28 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                             ]
                             const planificado = {}
                             const despachado = {}
+                            const DEVOLUCION_MAP = {
+                              sacos_hielo: 'sacos_hielo_devueltos',
+                              sellos_cable: 'sellos_devueltos',
+                              sellos_plastico: 'sellos_devueltos',
+                              sello_botella: 'sellos_devueltos',
+                              fajas: 'fajas_devueltas',
+                              kavetas_caladas: 'kavetas_caladas_devueltas',
+                              kavetas_conicas: 'kavetas_conicas_devueltas',
+                              meta_entregado: 'meta_devuelto',
+                              sal_entregada: 'sal_devuelta',
+                            }
                             campos.forEach(c => {
                               if (c.mKey === 'bins_total') {
                                 planificado[c.mKey] = carrosMaritimos.reduce((s, x) => s + (parseInt(x.bins_total) || 0), 0)
                                 despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre').flatMap(dt => dt.guias || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
                               } else {
                                 planificado[c.mKey] = carrosMaritimos.reduce((s, x) => s + (parseInt(x[c.mKey]) || 0), 0)
-                                const DEVOLUCION_MAP = {
-                                sacos_hielo: 'sacos_hielo_devueltos',
-                                sellos_cable: 'sellos_devueltos',
-                                sellos_plastico: 'sellos_devueltos',
-                                sello_botella: 'sellos_devueltos',
-                                fajas: 'fajas_devueltas',
-                                kavetas_caladas: 'kavetas_caladas_devueltas',
-                                kavetas_conicas: 'kavetas_conicas_devueltas',
-                                meta_entregado: 'meta_devuelto',
-                                sal_entregada: 'sal_devuelta',
-                              }
-                              despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre').reduce((s, x) => {
-                                const entregado = parseInt(x[c.tKey]) || 0
-                                const devKeyDev = DEVOLUCION_MAP[c.tKey]
-                                const devuelto = devKeyDev ? (parseInt(x[devKeyDev]) || 0) : 0
-                                return s + entregado - devuelto
-                              }, 0)
+                                despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre').reduce((s, x) => {
+                                  const entregado = parseInt(x[c.tKey]) || 0
+                                  const devuelto = DEVOLUCION_MAP[c.tKey] ? (parseInt(x[DEVOLUCION_MAP[c.tKey]]) || 0) : 0
+                                  return s + entregado - devuelto
+                                }, 0)
                               }
                             })
                             const filas = campos.filter(c => planificado[c.mKey] > 0 || despachado[c.tKey] > 0).map(c => ({
