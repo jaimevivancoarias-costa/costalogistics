@@ -183,7 +183,7 @@ export default function NuevoDespacho() {
   const [piscinas, setPiscinas] = useState([])
   const [loading, setLoading] = useState(false)
   const mesActual = new Date().getMonth() + 1
-  const [multiplicador, setMultiplicador] = useState(mesActual >= 2 && mesActual <= 5 ? 23 : 22)
+  const [multiplicador, setMultiplicador] = useState(23)
   const [mostrandoNuevoCliente, setMostrandoNuevoCliente] = useState(false)
 
   const [gabarrasSeleccionadas, setGabarrasSeleccionadas] = useState([])
@@ -219,7 +219,7 @@ export default function NuevoDespacho() {
 
   useEffect(() => {
     const mes = new Date().getMonth() + 1
-    setMultiplicador(mes >= 2 && mes <= 5 ? 23 : 22)
+   setMultiplicador(23)
     cargarCatalogos()
   }, [])
 
