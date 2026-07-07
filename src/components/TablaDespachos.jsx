@@ -1241,6 +1241,11 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       kavetas_conicas: todosCarros.reduce((s, c) => s + (c.kavetas_conicas || 0), 0),
     }
   
+    const fincasListado = d.tipo_despacho === 'externo' ? [] : [
+      d.finca_id ? { nombre: d.fincas?.nombre || d.finca_id, piscinas: d.piscinas?.numero ? `P.${d.piscinas.numero}` : '', lbs: d.finca_principal_lbs || null } : null,
+      ...((d.fincas_adicionales || []).map(f => ({ nombre: f.finca_nombre || f.finca_id, piscinas: formatPiscinas(f), lbs: f.lbs_programadas || null })))
+    ].filter(Boolean)
+
     const matChips = (obj) => {
       const items = [
         { l: 'Sacos hielo', v: obj.sacos_hielo },
@@ -1272,20 +1277,70 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
         meta_entregado: carros.reduce((s, c) => s + (c.meta_entregado || 0), 0),
         sal_entregada: carros.reduce((s, c) => s + (c.sal_entregada || 0), 0),
       }
-      const carrosHTML = carros.map((c, ci) => `
-        <tr style="border-bottom:0.5px solid #e5e7eb;vertical-align:top">
-          <td style="padding:8px 10px;font-size:12px;font-weight:700;color:#022847;white-space:nowrap">${c.transportistas?.placa || '—'}</td>
-          <td style="padding:8px 10px;font-size:11px">
-            <div style="font-weight:600;color:#111827;margin-bottom:3px">${c.chofer_nombre_despacho || c.transportistas?.chofer_nombre || '—'}</div>
-            ${c.transportistas?.chofer_cedula ? `<div style="font-size:10px;color:#6b7280;margin-bottom:1px">CI: ${c.transportistas.chofer_cedula}</div>` : ''}
-            ${c.transportistas?.chofer_celular ? `<div style="font-size:10px;color:#6b7280">📞 ${c.transportistas.chofer_celular}</div>` : ''}
-          </td>
-          <td style="padding:8px 10px;font-size:11px;color:#374151">${c.fincas?.nombre || c.origen_externo || '—'}${c.piscinas?.numero ? `<br/><span style="font-size:10px;color:#6b7280">P.${c.piscinas.numero}</span>` : ''}</td>
-          <td style="padding:8px 10px;font-size:12px;text-align:right;font-weight:500">${(c.lbs_programadas || 0).toLocaleString()}</td>
-          <td style="padding:8px 10px;font-size:12px;text-align:center;font-weight:600;color:#022847">${c.bins_total || 0}</td>
-          <td style="padding:8px 10px;font-size:11px">${matChips(c)}</td>
-        </tr>
-      `).join('')
+
+      const gruposFinca = []
+      carros.forEach(c => {
+        const key = c.finca_id || c.origen_externo || '__sin_finca__'
+        let grupo = gruposFinca.find(g => g.key === key)
+        if (!grupo) {
+          grupo = { key, nombre: c.fincas?.nombre || c.origen_externo || 'Sin finca', piscina: c.piscinas?.numero, carros: [] }
+          gruposFinca.push(grupo)
+        }
+        grupo.carros.push(c)
+      })
+
+      const filasHTML = gruposFinca.map(grupo => {
+        const lbsGrupo = grupo.carros.reduce((s, c) => s + (c.lbs_programadas || 0), 0)
+        const binsGrupo = grupo.carros.reduce((s, c) => s + (c.bins_total || 0), 0)
+        const headerRow = `
+          <tr>
+            <td colspan="5" style="padding:8px 10px 5px 10px;font-size:10px;font-weight:700;color:#0C447C;text-transform:uppercase;letter-spacing:0.03em;background:#f0f9ff;border-top:1px solid #bae6fd">
+              ${grupo.nombre}${grupo.piscina ? ` P.${grupo.piscina}` : ''} — ${grupo.carros.length} carro${grupo.carros.length !== 1 ? 's' : ''} · ${lbsGrupo.toLocaleString()} lbs · ${binsGrupo} bins
+            </td>
+          </tr>
+        `
+        const carrosRows = grupo.carros.map(c => `
+          <tr style="border-bottom:0.5px solid #e5e7eb;vertical-align:top">
+            <td style="padding:7px 10px;font-size:12px;font-weight:700;color:#022847;white-space:nowrap">${c.transportistas?.placa || '—'}</td>
+            <td style="padding:7px 10px;font-size:11px">
+              <div style="font-weight:600;color:#111827;margin-bottom:3px">${c.chofer_nombre_despacho || c.transportistas?.chofer_nombre || '—'}</div>
+              ${c.transportistas?.chofer_cedula ? `<div style="font-size:10px;color:#6b7280;margin-bottom:1px">CI: ${c.transportistas.chofer_cedula}</div>` : ''}
+              ${c.transportistas?.chofer_celular ? `<div style="font-size:10px;color:#6b7280">📞 ${c.transportistas.chofer_celular}</div>` : ''}
+            </td>
+            <td style="padding:7px 10px;font-size:12px;text-align:right;font-weight:500">${(c.lbs_programadas || 0).toLocaleString()}</td>
+            <td style="padding:7px 10px;font-size:12px;text-align:center;font-weight:600;color:#022847">${c.bins_total || 0}</td>
+            <td style="padding:7px 10px;font-size:11px">${matChips(c)}</td>
+          </tr>
+        `).join('')
+        return headerRow + carrosRows
+      }).join('')
+
+      return `
+        <div style="background:#E6F1FB;border:0.5px solid #B5D4F4;border-radius:8px;padding:12px;margin-bottom:12px;page-break-inside:avoid">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <span style="font-size:14px;font-weight:700;color:#042C53">${tm.gabarras?.nombre || '—'}</span>
+            <span style="background:#B5D4F4;color:#042C53;font-size:11px;padding:3px 10px;border-radius:20px">${carros.length} carro${carros.length !== 1 ? 's' : ''} · ${totalLbs.toLocaleString()} lbs · ${totalBins} bins</span>
+          </div>
+          ${tm.observacion ? `<div style="font-size:11px;color:#d97706;margin-bottom:8px">⚠ ${tm.observacion}</div>` : ''}
+          <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:6px;overflow:hidden">
+            <thead>
+              <tr style="background:#022847">
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:left;width:90px">Placa</th>
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:left;width:170px">Chofer</th>
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:right;width:70px">Lbs</th>
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:center;width:50px">Bins</th>
+                <th style="padding:7px 10px;font-size:10px;color:#B5D4F4;font-weight:600;text-align:left">Materiales</th>
+              </tr>
+            </thead>
+            <tbody>${filasHTML}</tbody>
+          </table>
+          <div style="background:#EAF3DE;border-radius:6px;padding:8px 10px;margin-top:8px">
+            <span style="font-size:10px;font-weight:600;color:#27500A;text-transform:uppercase;margin-right:8px">Total gabarra:</span>
+            ${matChips(totalMat)}
+          </div>
+        </div>
+      `
+    }).join('')
   
       return `
         <div style="background:#E6F1FB;border:0.5px solid #B5D4F4;border-radius:8px;padding:12px;margin-bottom:12px;page-break-inside:avoid">
@@ -1342,22 +1397,46 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       </div>
     </div>
   
-    <div style="background:#f0f9ff;border:0.5px solid #bae6fd;border-radius:8px;padding:12px 16px;margin-bottom:16px">
+    <div style="background:#f0f9ff;border:0.5px solid #bae6fd;border-radius:8px;padding:12px 16px;margin-bottom:12px">
       <div style="font-size:10px;font-weight:600;color:#0369a1;text-transform:uppercase;margin-bottom:10px">Planificación</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px">
         <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Cliente</div><div style="font-size:12px;font-weight:600">${d.clientes?.nombre || '—'}</div></div>
         <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Fecha</div><div style="font-size:12px;font-weight:600">${d.fecha}</div></div>
         <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Lbs programadas</div><div style="font-size:12px;font-weight:600">${(d.lbs_programadas || 0).toLocaleString()}</div></div>
         <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Bins</div><div style="font-size:12px;font-weight:600">${d.bins_programados || '—'}</div></div>
-        ${d.tipo_despacho === 'externo' ? `
+      </div>
+      ${d.tipo_despacho === 'externo' ? `
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px;padding-top:10px;border-top:0.5px solid #bae6fd">
         <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Origen</div><div style="font-size:12px;font-weight:600">${d.destino_externo || '—'}</div></div>
         <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Piscinas</div><div style="font-size:12px;font-weight:600">${d.piscinas_externo || '—'}</div></div>
         <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Muelle</div><div style="font-size:12px;font-weight:600">${d.muelle || '—'}</div></div>
-        ` : `
-        <div><div style="font-size:9px;color:#9ca3af;margin-bottom:2px">Finca</div><div style="font-size:12px;font-weight:600">${d.fincas?.nombre || '—'}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}</div></div>
-        `}
       </div>
+      ` : ''}
     </div>
+  
+    ${fincasListado.length > 0 ? `
+    <div style="background:#fff;border:0.5px solid #e5e7eb;border-radius:8px;padding:12px 16px;margin-bottom:16px">
+      <div style="font-size:10px;font-weight:600;color:#022847;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px">Fincas y piscinas</div>
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr style="border-bottom:1px solid #e5e7eb">
+            <th style="text-align:left;padding:4px 8px;font-size:9px;color:#9ca3af;text-transform:uppercase">Finca</th>
+            <th style="text-align:left;padding:4px 8px;font-size:9px;color:#9ca3af;text-transform:uppercase">Piscinas</th>
+            <th style="text-align:right;padding:4px 8px;font-size:9px;color:#9ca3af;text-transform:uppercase">Lbs programadas</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${fincasListado.map(f => `
+          <tr style="border-bottom:0.5px solid #f3f4f6">
+            <td style="padding:6px 8px;font-size:12px;font-weight:600;color:#022847">${f.nombre}</td>
+            <td style="padding:6px 8px;font-size:11px;color:#6b7280">${f.piscinas || '—'}</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right;font-weight:500">${f.lbs ? Number(f.lbs).toLocaleString() : '—'}</td>
+          </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+    ` : ''}
   
     <div style="font-size:10px;font-weight:600;color:#022847;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px">Marítimos — ${maritimos.length} gabarra${maritimos.length !== 1 ? 's' : ''}</div>
   
