@@ -421,8 +421,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   })
   const [guias, setGuias] = useState(
     transportistaExistente?.guias?.length > 0
-      ? transportistaExistente.guias.map(g => ({ numero_guia: g.numero_guia || '', finca_id: g.finca_id || despacho.finca_id || '', piscina_id: g.piscina_id || despacho.piscina_id || '', lbs_programadas: g.lbs_programadas ?? despacho.lbs_programadas ?? '', lbs_recibidas: g.lbs_recibidas ?? '', bins: g.bins || '' }))
-      : [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', lbs_programadas: despacho.lbs_programadas || '', lbs_recibidas: '', bins: '' }]
+      ? transportistaExistente.guias.map(g => ({ numero_guia: g.numero_guia || '', finca_id: g.finca_id || despacho.finca_id || '', piscina_id: g.piscina_id || despacho.piscina_id || '', origen_externo: g.origen_externo || despacho.destino_externo || '', piscinas_externo: g.piscinas_externo || despacho.piscinas_externo || '', lbs_programadas: g.lbs_programadas ?? despacho.lbs_programadas ?? '', lbs_recibidas: g.lbs_recibidas ?? '', bins: g.bins || '' }))
+      : [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', origen_externo: despacho.destino_externo || '', piscinas_externo: despacho.piscinas_externo || '', lbs_programadas: despacho.lbs_programadas || '', lbs_recibidas: '', bins: '' }]
   )
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
   const binsTotal = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
@@ -447,6 +447,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
 
   useEffect(() => {
     if (!transportistaExistente) return
+    if (despacho.tipo_despacho === 'externo') return
     const fincasACargar = [...new Set(guias.map(g => g.finca_id).filter(Boolean))]
     fincasACargar.forEach(fincaId => {
       if (!piscinasPorFinca[fincaId]) {
@@ -464,8 +465,9 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   function setGuia(i, f, v) { setGuias(prev => prev.map((g, idx) => idx === i ? { ...g, [f]: v } : g)) }
   function agregarGuia() {
     setGuias(prev => {
-      const { fincaDefault, piscinaDefault } = fincaPiscinaDefault(prev[prev.length - 1])
-      return [...prev, { numero_guia: '', finca_id: fincaDefault, piscina_id: piscinaDefault, lbs_programadas: '', lbs_recibidas: '', bins: '' }]
+      const ultima = prev[prev.length - 1]
+      const { fincaDefault, piscinaDefault } = fincaPiscinaDefault(ultima)
+      return [...prev, { numero_guia: '', finca_id: fincaDefault, piscina_id: piscinaDefault, origen_externo: ultima?.origen_externo || '', piscinas_externo: ultima?.piscinas_externo || '', lbs_programadas: '', lbs_recibidas: '', bins: '' }]
     })
   }
   function quitarGuia(i) { setGuias(prev => prev.filter((_, idx) => idx !== i)) }
@@ -476,7 +478,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       key: `${Date.now()}-${Math.random()}`,
       transportistaId: '', choferNombreDespacho: '', choferCedula: '', choferCelular: '', mostrandoNuevaPlaca: false,
       materiales: { sacos_hielo: 0, sellos_cable: 0, sellos_plastico: 0, sello_botella: 0, fajas: 0, kavetas_caladas: 0, kavetas_conicas: 0, meta_entregado: 0, meta_devuelto: 0, sal_entregada: 0, sal_devuelta: 0, bins_devueltos: 0, kavetas_caladas_devueltas: 0, kavetas_conicas_devueltas: 0, sellos_cable_devueltos: 0, sellos_plastico_devueltos: 0, sellos_botella_devueltos: 0, fajas_devueltas: 0, sacos_hielo_devueltos: 0, observacion: '' },
-      guias: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', lbs_programadas: '', lbs_recibidas: '', bins: '' }],
+      guias: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', origen_externo: despacho.destino_externo || '', piscinas_externo: despacho.piscinas_externo || '', lbs_programadas: '', lbs_recibidas: '', bins: '' }],
     }
   }
   const [bloques, setBloques] = useState(!transportistaExistente ? [crearBloqueVacio()] : [])
@@ -484,6 +486,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
 
   useEffect(() => {
     if (transportistaExistente) return
+    if (despacho.tipo_despacho === 'externo') return
     const fincasACargar = [...new Set(bloques.flatMap(b => b.guias.map(g => g.finca_id)).filter(Boolean))]
     fincasACargar.forEach(fincaId => {
       if (!piscinasPorFincaBloques[fincaId]) {
@@ -536,8 +539,9 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   function agregarGuiaBloque(idx) {
     setBloques(prev => prev.map((b, i) => {
       if (i !== idx) return b
-      const { fincaDefault, piscinaDefault } = fincaPiscinaDefault(b.guias[b.guias.length - 1])
-      return { ...b, guias: [...b.guias, { numero_guia: '', finca_id: fincaDefault, piscina_id: piscinaDefault, lbs_programadas: '', lbs_recibidas: '', bins: '' }] }
+      const ultima = b.guias[b.guias.length - 1]
+      const { fincaDefault, piscinaDefault } = fincaPiscinaDefault(ultima)
+      return { ...b, guias: [...b.guias, { numero_guia: '', finca_id: fincaDefault, piscina_id: piscinaDefault, origen_externo: ultima?.origen_externo || '', piscinas_externo: ultima?.piscinas_externo || '', lbs_programadas: '', lbs_recibidas: '', bins: '' }] }
     }))
   }
   function quitarGuiaBloque(idx, gi) { setBloques(prev => prev.map((b, i) => i !== idx ? b : { ...b, guias: b.guias.filter((_, x) => x !== gi) })) }
@@ -560,8 +564,12 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       await supabaseCL.from('guias').insert(guias.map(g => ({
         despacho_id: despacho.id, despacho_transportista_id: transportistaExistente.id,
         transportista_id: transportistaExistente.transportista_id,
-        cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null,
-        piscina_id: g.piscina_id || null, numero_guia: g.numero_guia,
+        cliente_id: despacho.cliente_id,
+        finca_id: despacho.tipo_despacho === 'externo' ? null : (g.finca_id || despacho.finca_id || null),
+        piscina_id: despacho.tipo_despacho === 'externo' ? null : (g.piscina_id || null),
+        origen_externo: despacho.tipo_despacho === 'externo' ? (g.origen_externo || null) : null,
+        piscinas_externo: despacho.tipo_despacho === 'externo' ? (g.piscinas_externo || null) : null,
+        numero_guia: g.numero_guia,
         lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0,
         lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
         bins: parseInt(g.bins) || 0,
@@ -584,8 +592,12 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       await supabaseCL.from('guias').insert(b.guias.map(g => ({
         despacho_id: despacho.id, despacho_transportista_id: dt?.id,
         transportista_id: b.transportistaId,
-        cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null,
-        piscina_id: g.piscina_id || null, numero_guia: g.numero_guia,
+        cliente_id: despacho.cliente_id,
+        finca_id: despacho.tipo_despacho === 'externo' ? null : (g.finca_id || despacho.finca_id || null),
+        piscina_id: despacho.tipo_despacho === 'externo' ? null : (g.piscina_id || null),
+        origen_externo: despacho.tipo_despacho === 'externo' ? (g.origen_externo || null) : null,
+        piscinas_externo: despacho.tipo_despacho === 'externo' ? (g.piscinas_externo || null) : null,
+        numero_guia: g.numero_guia,
         lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0,
         lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
         bins: parseInt(g.bins) || 0,
@@ -835,7 +847,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                               placeholder="0" style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'right' }} />
                             <div>
                               {despacho.tipo_despacho === 'externo'
-                                ? <input value={g.finca_id || ''} onChange={e => setBloqueGuia(idx, gi, 'finca_id', e.target.value)} placeholder="Finca..." style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                                ? <input value={g.origen_externo || ''} onChange={e => setBloqueGuia(idx, gi, 'origen_externo', e.target.value)} placeholder="Finca..." style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
                                 : <>
                                     <SearchSelect options={g.otraFinca ? fincas : (fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas)} value={g.finca_id} onChange={v => { setBloqueGuia(idx, gi, 'finca_id', v); if (!g.otraFinca) { const pis = fincasDelDespacho.find(f => f.id === v)?.piscinas || []; setBloqueGuia(idx, gi, 'piscina_id', pis.length === 1 ? pis[0].id : '') } }} placeholder="Finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
                                     {fincasDelDespacho.length > 0 && (
@@ -845,6 +857,12 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                                       </button>
                                     )}
                                   </>
+                              }
+                            </div>
+                            <div>
+                              {despacho.tipo_despacho === 'externo'
+                                ? <input value={g.piscinas_externo || ''} onChange={e => setBloqueGuia(idx, gi, 'piscinas_externo', e.target.value)} placeholder="P.1..." style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                                : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFincaBloques[g.finca_id] || []} value={g.piscina_id} onChange={v => setBloqueGuia(idx, gi, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
                               }
                             </div>
                             <div>
@@ -2407,7 +2425,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                                   return (
                                                     <tr key={gi} style={{ borderTop: gi > 0 ? '0.5px solid #e5e7eb' : 'none' }}>
                                                       <td style={{ padding: '8px 16px', fontSize: '13px', fontWeight: '600', color: '#0C447C' }}>#{g.numero_guia}</td>
-                                                      <td style={{ padding: '8px 16px', fontSize: '13px', color: '#374151', textTransform: 'uppercase' }}>{g.fincas?.nombre}{g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</td>
+                                                      <td style={{ padding: '8px 16px', fontSize: '13px', color: '#374151', textTransform: 'uppercase' }}>{g.fincas?.nombre || g.origen_externo || '—'}{g.piscinas?.numero ? ` P.${g.piscinas.numero}` : (g.piscinas_externo ? ` ${g.piscinas_externo}` : '')}</td>
                                                       <td style={{ padding: '8px 16px', fontSize: '13px', textAlign: 'right', color: '#9ca3af' }}>{g.bins}</td>
                                                       <td style={{ padding: '8px 16px', fontSize: '13px', textAlign: 'right', color: difiere ? '#dc2626' : '#9ca3af' }}>{progNum > 0 ? progNum.toLocaleString() : '—'}</td>
                                                       <td style={{ padding: '8px 16px', fontSize: '13px', textAlign: 'right', fontWeight: '600', color: recNum !== null ? '#15803d' : '#dc2626' }}>{recNum !== null ? recNum.toLocaleString() : 'Sin lbs'}</td>
