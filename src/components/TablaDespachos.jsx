@@ -377,10 +377,28 @@ function NuevaGabarraInline({ onGuardado, onCancelar }) {
 }
 
 function FormTransportista({ despacho, transportistaExistente = null, transportistas, fincas, onGuardado, onCancelar }) {
-  const mesActual = new Date().getMonth() + 1
-  const multiplicadorDefault = 23
-  const [multiplicador, setMultiplicador] = useState(multiplicadorDefault)
-  const [transportistaId, setTransportistaId] = useState(transportistaExistente?.transportista_id || '')
+  const [multiplicador, setMultiplicador] = useState(23)
+  const [transportistasState, setTransportistasState] = useState(transportistas)
+  const [loading, setLoading] = useState(false)
+
+  const fincasDelDespacho = [
+    despacho.finca_id ? { id: despacho.finca_id, nombre: despacho.fincas?.nombre || despacho.finca_id, piscinas: despacho.piscina_id ? [{ id: despacho.piscina_id, numero: despacho.piscinas?.numero }] : [] } : null,
+    ...((despacho.fincas_adicionales || []).map(f => ({ id: f.finca_id, nombre: f.finca_nombre, piscinas: f.piscinas || (f.piscina_id ? [{ id: f.piscina_id, numero: f.piscina_numero }] : []) })))
+  ].filter(Boolean)
+
+  function recomputeMateriales(materiales, binsTotal, mult) {
+    return { ...materiales, sacos_hielo: binsTotal * mult, sellos_cable: materiales.sellos_plastico > 0 ? 0 : binsTotal * 4 }
+  }
+
+  function fincaPiscinaDefault(ultimaGuia, guiasPrevias) {
+    const sinFincasAdicionales = !despacho.fincas_adicionales?.length
+    const fincaDefault = ultimaGuia?.finca_id || (sinFincasAdicionales && despacho.finca_id ? despacho.finca_id : '')
+    const piscinasFincaDefault = fincasDelDespacho.find(f => f.id === fincaDefault)?.piscinas || []
+    const piscinaDefault = ultimaGuia?.piscina_id || (piscinasFincaDefault.length === 1 ? piscinasFincaDefault[0].id : (fincaDefault === despacho.finca_id ? (despacho.piscina_id || despacho.piscinas?.id || '') : ''))
+    return { fincaDefault, piscinaDefault }
+  }
+
+  // ---------- Modo edicion (un transportista existente) ----------
   const [choferNombreDespacho, setChoferNombreDespacho] = useState(transportistaExistente?.chofer_nombre_despacho || '')
   const [choferCedula, setChoferCedula] = useState(transportistaExistente?.transportistas?.chofer_cedula || '')
   const [choferCelular, setChoferCelular] = useState(transportistaExistente?.transportistas?.chofer_celular || '')
@@ -405,15 +423,10 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       : [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', lbs_programadas: despacho.lbs_programadas || '', lbs_recibidas: '', bins: '' }]
   )
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
-  const [loading, setLoading] = useState(false)
-  const [mostrandoNuevaPlaca, setMostrandoNuevaPlaca] = useState(false)
   const binsTotal = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
-  const fincasDelDespacho = [
-    despacho.finca_id ? { id: despacho.finca_id, nombre: despacho.fincas?.nombre || despacho.finca_id, piscinas: despacho.piscina_id ? [{ id: despacho.piscina_id, numero: despacho.piscinas?.numero }] : [] } : null,
-    ...((despacho.fincas_adicionales || []).map(f => ({ id: f.finca_id, nombre: f.finca_nombre, piscinas: f.piscinas || (f.piscina_id ? [{ id: f.piscina_id, numero: f.piscina_numero }] : []) })))
-  ].filter(Boolean)
 
   useEffect(() => {
+    if (!transportistaExistente) return
     const fincasACargar = [...new Set(guias.map(g => g.finca_id).filter(Boolean))]
     fincasACargar.forEach(fincaId => {
       if (!piscinasPorFinca[fincaId]) {
@@ -424,38 +437,75 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   }, [guias])
 
   useEffect(() => {
-    if (binsTotal > 0) setMateriales(m => ({ ...m, sacos_hielo: binsTotal * multiplicador, sellos_cable: m.sellos_plastico > 0 ? 0 : binsTotal * 4 }))
+    if (transportistaExistente) setMateriales(m => recomputeMateriales(m, binsTotal, multiplicador))
   }, [binsTotal, multiplicador])
 
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
   function setGuia(i, f, v) { setGuias(prev => prev.map((g, idx) => idx === i ? { ...g, [f]: v } : g)) }
   function agregarGuia() {
     setGuias(prev => {
-      const ultima = prev[prev.length - 1]
-      const sinFincasAdicionales = !despacho.fincas_adicionales?.length
-      const fincaDefault = ultima?.finca_id || (sinFincasAdicionales && despacho.finca_id ? despacho.finca_id : '')
-      const piscinasFincaDefault = fincasDelDespacho.find(f => f.id === fincaDefault)?.piscinas || []
-      const piscinaDefault = ultima?.piscina_id || (piscinasFincaDefault.length === 1 ? piscinasFincaDefault[0].id : (fincaDefault === despacho.finca_id ? (despacho.piscina_id || despacho.piscinas?.id || '') : ''))
-      const hayLbsIngresadas = prev.some(g => parseFloat(g.lbs_programadas) > 0)
-      const nuevasGuias = [...prev, { numero_guia: '', finca_id: fincaDefault, piscina_id: piscinaDefault, lbs_programadas: '', lbs_recibidas: '', bins: '' }]
-      const lbsTotal = parseFloat(despacho.lbs_programadas) || 0
-      if (lbsTotal > 0 && !hayLbsIngresadas) {
-        const lbsPorGuia = Math.round(lbsTotal / nuevasGuias.length)
-        const binsPorGuia = Math.ceil(lbsPorGuia / 1000)
-        return nuevasGuias.map(g => ({ ...g, lbs_programadas: lbsPorGuia, bins: binsPorGuia }))
-      }
-      return nuevasGuias
+      const { fincaDefault, piscinaDefault } = fincaPiscinaDefault(prev[prev.length - 1])
+      return [...prev, { numero_guia: '', finca_id: fincaDefault, piscina_id: piscinaDefault, lbs_programadas: '', lbs_recibidas: '', bins: '' }]
     })
   }
   function quitarGuia(i) { setGuias(prev => prev.filter((_, idx) => idx !== i)) }
 
+  // ---------- Modo alta (varios transportistas nuevos) ----------
+  function crearBloqueVacio() {
+    return {
+      key: `${Date.now()}-${Math.random()}`,
+      transportistaId: '', choferNombreDespacho: '', choferCedula: '', choferCelular: '', mostrandoNuevaPlaca: false,
+      materiales: { sacos_hielo: 0, sellos_cable: 0, sellos_plastico: 0, sello_botella: 0, fajas: 0, kavetas_caladas: 0, kavetas_conicas: 0, meta_entregado: 0, meta_devuelto: 0, sal_entregada: 0, sal_devuelta: 0, bins_devueltos: 0, kavetas_caladas_devueltas: 0, kavetas_conicas_devueltas: 0, sellos_cable_devueltos: 0, sellos_plastico_devueltos: 0, sellos_botella_devueltos: 0, fajas_devueltas: 0, sacos_hielo_devueltos: 0, observacion: '' },
+      guias: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', lbs_programadas: '', lbs_recibidas: '', bins: '' }],
+    }
+  }
+  const [bloques, setBloques] = useState(!transportistaExistente ? [crearBloqueVacio()] : [])
+  const [piscinasPorFincaBloques, setPiscinasPorFincaBloques] = useState({})
+
+  useEffect(() => {
+    if (transportistaExistente) return
+    const fincasACargar = [...new Set(bloques.flatMap(b => b.guias.map(g => g.finca_id)).filter(Boolean))]
+    fincasACargar.forEach(fincaId => {
+      if (!piscinasPorFincaBloques[fincaId]) {
+        supabaseCL.from('piscinas').select('id, numero').eq('finca_id', fincaId).eq('activa', true)
+          .then(({ data }) => setPiscinasPorFincaBloques(p => ({ ...p, [fincaId]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
+      }
+    })
+  }, [bloques])
+
+  function agregarBloque() { setBloques(prev => [...prev, crearBloqueVacio()]) }
+  function quitarBloque(idx) { setBloques(prev => prev.filter((_, i) => i !== idx)) }
+  function setBloqueField(idx, field, value) { setBloques(prev => prev.map((b, i) => i !== idx ? b : { ...b, [field]: value })) }
+  function setBloqueMat(idx, field, value) { setBloques(prev => prev.map((b, i) => i !== idx ? b : { ...b, materiales: { ...b.materiales, [field]: value } })) }
+  function setBloqueMultiplicador(idx, mult) {
+    setBloques(prev => prev.map((b, i) => {
+      if (i !== idx) return b
+      const bt = b.guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+      return { ...b, materiales: recomputeMateriales(b.materiales, bt, mult) }
+    }))
+  }
+  function setBloqueGuia(idx, gi, field, value) {
+    setBloques(prev => prev.map((b, i) => {
+      if (i !== idx) return b
+      const guias = b.guias.map((g, x) => x !== gi ? g : { ...g, [field]: value })
+      const bt = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+      return { ...b, guias, materiales: recomputeMateriales(b.materiales, bt, multiplicador) }
+    }))
+  }
+  function agregarGuiaBloque(idx) {
+    setBloques(prev => prev.map((b, i) => {
+      if (i !== idx) return b
+      const { fincaDefault, piscinaDefault } = fincaPiscinaDefault(b.guias[b.guias.length - 1])
+      return { ...b, guias: [...b.guias, { numero_guia: '', finca_id: fincaDefault, piscina_id: piscinaDefault, lbs_programadas: '', lbs_recibidas: '', bins: '' }] }
+    }))
+  }
+  function quitarGuiaBloque(idx, gi) { setBloques(prev => prev.map((b, i) => i !== idx ? b : { ...b, guias: b.guias.filter((_, x) => x !== gi) })) }
+
   async function guardar() {
-    if (!transportistaId && !transportistaExistente) { alert('Selecciona el transportista'); return }
-    if (guias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
-    setLoading(true)
-    let dtId = transportistaExistente?.id
-    if (transportistaExistente?.id) {
-      await supabaseCL.from('despacho_transportistas').update({ ...materiales, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null }).eq('id', transportistaExistente.id) 
+    if (transportistaExistente) {
+      if (guias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
+      setLoading(true)
+      await supabaseCL.from('despacho_transportistas').update({ ...materiales, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null }).eq('id', transportistaExistente.id)
       await supabaseCL.from('transportistas').update({ chofer_cedula: choferCedula || null, chofer_celular: choferCelular || null }).eq('id', transportistaExistente.transportista_id)
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
       const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).single()
@@ -466,20 +516,41 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         const total_pagar = total_bruto + (parseFloat(liqExistente.viatico) || 0) - total_descuentos
         await supabaseCL.from('liquidacion_despacho').update({ bins_transportados: binsTotal, total_pagar, total_descuentos }).eq('id', liqExistente.id)
       }
-    } else {
-      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: transportistaId, tipo: 'terrestre', ...materiales, bins_total: binsTotal }).select().single()
-      dtId = dt?.id
+      await supabaseCL.from('guias').insert(guias.map(g => ({
+        despacho_id: despacho.id, despacho_transportista_id: transportistaExistente.id,
+        transportista_id: transportistaExistente.transportista_id,
+        cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null,
+        piscina_id: g.piscina_id || null, numero_guia: g.numero_guia,
+        lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0,
+        lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
+        bins: parseInt(g.bins) || 0,
+        estado: (g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined) ? 'recibido' : 'pendiente',
+      })))
+      setLoading(false)
+      onGuardado()
+      return
     }
-    await supabaseCL.from('guias').insert(guias.map(g => ({
-      despacho_id: despacho.id, despacho_transportista_id: dtId,
-      transportista_id: transportistaExistente?.transportista_id || transportistaId,
-      cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null,
-      piscina_id: g.piscina_id || null, numero_guia: g.numero_guia,
-      lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0,
-      lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
-      bins: parseInt(g.bins) || 0,
-      estado: (g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined) ? 'recibido' : 'pendiente',
-    })))
+
+    for (const b of bloques) {
+      if (!b.transportistaId) { alert('Selecciona el transportista en todos los choferes agregados'); return }
+      if (b.guias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
+    }
+    setLoading(true)
+    for (const b of bloques) {
+      const binsTotalBloque = b.guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: b.transportistaId, tipo: 'terrestre', ...b.materiales, bins_total: binsTotalBloque, chofer_nombre_despacho: b.choferNombreDespacho || null }).select().single()
+      await supabaseCL.from('transportistas').update({ chofer_cedula: b.choferCedula || null, chofer_celular: b.choferCelular || null }).eq('id', b.transportistaId)
+      await supabaseCL.from('guias').insert(b.guias.map(g => ({
+        despacho_id: despacho.id, despacho_transportista_id: dt?.id,
+        transportista_id: b.transportistaId,
+        cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null,
+        piscina_id: g.piscina_id || null, numero_guia: g.numero_guia,
+        lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0,
+        lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
+        bins: parseInt(g.bins) || 0,
+        estado: (g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined) ? 'recibido' : 'pendiente',
+      })))
+    }
     await supabaseCL.from('despachos').update({ estado: 'despachado' }).eq('id', despacho.id).eq('estado', 'planificado')
     setLoading(false)
     onGuardado()
@@ -492,177 +563,215 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const lblG = { ...lbl, color: '#3B6D11' }
   const lblR = { ...lbl, color: '#dc2626' }
 
+  function renderMateriales(mat, onSet, mult, onMult) {
+    return (
+      <div style={{ background: '#EAF3DE', borderRadius: '8px', padding: '12px', marginBottom: '12px' }}>
+        <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase' }}>Materiales usados</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '8px 10px', background: '#fff', borderRadius: '8px' }}>
+          <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
+          <button onClick={() => onMult(22)} style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: mult === 22 ? '#022847' : '#e5e7eb', color: mult === 22 ? '#fff' : '#374151' }}>Fria (x22)</button>
+          <button onClick={() => onMult(23)} style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: mult === 23 ? '#022847' : '#e5e7eb', color: mult === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+          <div><label style={lblG}>Sacos hielo</label><input type="number" inputMode="numeric" style={inp} value={mat.sacos_hielo} onChange={e => onSet('sacos_hielo', e.target.value)} /></div>
+          <div><label style={lblG}>Sellos cable</label><input type="number" inputMode="numeric" style={inp} value={mat.sellos_cable} onChange={e => { onSet('sellos_cable', e.target.value); if (parseInt(e.target.value) > 0) onSet('sellos_plastico', 0) }} /></div>
+          <div><label style={lblG}>Sellos plastico</label><input type="number" inputMode="numeric" style={inp} value={mat.sellos_plastico} onChange={e => { onSet('sellos_plastico', e.target.value); if (parseInt(e.target.value) > 0) onSet('sellos_cable', 0) }} /></div>
+          <div><label style={lblG}>Sellos botella</label><input type="number" inputMode="numeric" style={inp} value={mat.sello_botella} onChange={e => onSet('sello_botella', e.target.value)} /></div>
+          <div><label style={lblG}>Fajas</label><input type="number" inputMode="numeric" style={inp} value={mat.fajas} onChange={e => onSet('fajas', e.target.value)} /></div>
+          <div><label style={lblG}>Kavetas caladas</label><input type="number" inputMode="numeric" style={inp} value={mat.kavetas_caladas} onChange={e => onSet('kavetas_caladas', e.target.value)} /></div>
+          <div><label style={lblG}>Kavetas conicas</label><input type="number" inputMode="numeric" style={inp} value={mat.kavetas_conicas} onChange={e => onSet('kavetas_conicas', e.target.value)} /></div>
+          <div><label style={lblG}>Metabisulfito (kg)</label><input type="number" inputMode="numeric" style={inp} value={mat.meta_entregado} onChange={e => onSet('meta_entregado', e.target.value)} /></div>
+          <div><label style={lblG}>Sal (kg)</label><input type="number" inputMode="numeric" style={inp} value={mat.sal_entregada} onChange={e => onSet('sal_entregada', e.target.value)} /></div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div style={{ background: '#f0f9ff', border: '0.5px solid #bae6fd', borderRadius: '10px', padding: '16px', marginBottom: '12px' }}>
       <div style={{ fontSize: '12px', fontWeight: '600', color: '#0369a1', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-        {transportistaExistente ? 'Editar transportista' : 'Agregar transportista terrestre'}
+        {transportistaExistente ? 'Editar transportista' : 'Agregar transportistas terrestres'}
       </div>
       <div style={{ background: '#e0f2fe', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', fontSize: '12px', color: '#0369a1' }}>
         Cliente: <strong>{despacho.clientes?.nombre}</strong>
         {despacho.fincas?.nombre && <> · Finca: <strong>{despacho.fincas.nombre}{despacho.piscinas?.numero ? ` P.${despacho.piscinas.numero}` : ''}</strong></>}
         · Lbs prog.: <strong>{despacho.lbs_programadas?.toLocaleString()}</strong>
       </div>
-      {!transportistaExistente && (
-        <div style={{ marginBottom: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px', marginBottom: '6px' }}>
+
+      {transportistaExistente ? (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px', marginBottom: '14px' }}>
             <div>
-              <label style={lblV}>Placa *</label>
-              <SearchSelect
-                options={transportistas}
-                value={transportistaId}
-                onChange={v => {
-                  setTransportistaId(v)
-                  const t = transportistas.find(x => x.id === v)
-                  setChoferNombreDespacho(t?.chofer_nombre || '')
-                  setChoferCedula(t?.chofer_cedula || '')
-                  setChoferCelular(t?.chofer_celular || '')
-                  setMostrandoNuevaPlaca(false)
-                }}
-                placeholder="Buscar placa..."
-                renderOption={t => `${t.placa} — ${t.chofer_nombre}`}
-                renderValue={t => t.placa} />
-              <button onClick={() => setMostrandoNuevaPlaca(v => !v)}
-                style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
-                {mostrandoNuevaPlaca ? 'Cancelar' : '+ Nueva placa'}
-              </button>
+              <label style={lblV}>Placa</label>
+              <div style={{ padding: '8px 12px', background: '#f0f4f8', borderRadius: '8px', fontWeight: '600', color: '#022847', fontSize: '13px' }}>
+                {transportistaExistente.transportistas?.placa}
+              </div>
             </div>
             <div>
               <label style={lblV}>Nombre chofer en este despacho</label>
-              <input style={inp} value={choferNombreDespacho}
-                onChange={e => setChoferNombreDespacho(e.target.value)}
-                placeholder="Nombre del chofer..." />
-              <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>
-                Modificable si el vehículo lo maneja otro chofer
-              </div>
+              <input style={inp} value={choferNombreDespacho} onChange={e => setChoferNombreDespacho(e.target.value)} placeholder="Nombre del chofer..." />
+              <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>Modificable si el vehículo lo maneja otro chofer</div>
             </div>
-            <div>
-              <label style={lblV}>Cédula</label>
-              <input style={inp} value={choferCedula} onChange={e => setChoferCedula(e.target.value)} placeholder="0912345678" />
-            </div>
-            <div>
-              <label style={lblV}>Celular</label>
-              <input style={inp} value={choferCelular} onChange={e => setChoferCelular(e.target.value)} placeholder="0991234567" />
-            </div>
+            <div><label style={lblV}>Cédula</label><input style={inp} value={choferCedula} onChange={e => setChoferCedula(e.target.value)} placeholder="0912345678" /></div>
+            <div><label style={lblV}>Celular</label><input style={inp} value={choferCelular} onChange={e => setChoferCelular(e.target.value)} placeholder="0991234567" /></div>
           </div>
-          {mostrandoNuevaPlaca && (
-            <NuevaPlacaInline
-              onGuardado={nuevo => {
-                setTransportistas(prev => [...prev, nuevo])
-                setTransportistaId(nuevo.id)
-                setChoferNombreDespacho(nuevo.chofer_nombre)
-                setMostrandoNuevaPlaca(false)
-              }}
-              onCancelar={() => setMostrandoNuevaPlaca(false)} />
-          )}
-        </div>
-      )}
-      {transportistaExistente && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
-          <div>
-            <label style={lblV}>Placa</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px', marginBottom: '14px' }}>
-              <div>
-                <label style={lblV}>Placa</label>
-                <div style={{ padding: '8px 12px', background: '#f0f4f8', borderRadius: '8px', fontWeight: '600', color: '#022847', fontSize: '13px' }}>
-                  {transportistaExistente.transportistas?.placa}
+
+          <div style={{ marginBottom: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+              <div style={{ fontSize: '11px', fontWeight: '600', color: '#0369a1', textTransform: 'uppercase' }}>Guias ({guias.length}) — Bins total: {binsTotal}</div>
+              <button onClick={agregarGuia} style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '4px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Agregar guia</button>
+            </div>
+            {guias.map((g, i) => (
+              <div key={i} style={{ background: '#fff', border: '0.5px solid #bae6fd', borderRadius: '8px', padding: '12px', marginBottom: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: '500', color: '#0369a1' }}>Guia {i + 1}</span>
+                  {guias.length > 1 && <button onClick={() => quitarGuia(i)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr 1fr', gap: '10px' }}>
+                  <div><label style={lblV}>No. Guia *</label><input style={inpG} value={g.numero_guia} onChange={e => setGuia(i, 'numero_guia', e.target.value)} placeholder="ej. 3022" /></div>
+                  <div><label style={lblV}>Lbs recibidas</label><input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => { setGuia(i, 'lbs_recibidas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setGuia(i, 'bins', Math.ceil(lbs / 1000)) }} placeholder="0" /></div>
+                  <div><label style={lblV}>Bins</label><input type="number" inputMode="numeric" style={inpG} value={g.bins} onChange={e => setGuia(i, 'bins', e.target.value)} placeholder="0" /></div>
+                  <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setGuia(i, 'lbs_programadas', e.target.value)} placeholder="0" /></div>
+                  <div><label style={lbl}>Finca origen</label>
+                    {despacho.tipo_despacho === 'externo'
+                      ? <input style={inp} value={g.finca_id || ''} onChange={e => setGuia(i, 'finca_id', e.target.value)} placeholder="ej. Finca Las Palmas..." />
+                      : <SearchSelect options={fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                    }
+                  </div>
+                  <div><label style={lbl}>Piscina</label>
+                    {despacho.tipo_despacho === 'externo'
+                      ? <input style={inp} value={g.piscina_id || ''} onChange={e => setGuia(i, 'piscina_id', e.target.value)} placeholder="ej. P.1, P.2..." />
+                      : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+                    }
+                  </div>
                 </div>
               </div>
-              <div>
-                <label style={lblV}>Nombre chofer en este despacho</label>
-                <input style={inp} value={choferNombreDespacho} onChange={e => setChoferNombreDespacho(e.target.value)} placeholder="Nombre del chofer..." />
-                <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>Modificable si el vehículo lo maneja otro chofer</div>
-              </div>
-              <div>
-                <label style={lblV}>Cédula</label>
-                <input style={inp} value={choferCedula} onChange={e => setChoferCedula(e.target.value)} placeholder="0912345678" />
-              </div>
-              <div>
-                <label style={lblV}>Celular</label>
-                <input style={inp} value={choferCelular} onChange={e => setChoferCelular(e.target.value)} placeholder="0991234567" />
-              </div>
-            </div>
-            <label style={lblV}>Nombre chofer en este despacho</label>
-            <input style={inp} value={choferNombreDespacho}
-              onChange={e => setChoferNombreDespacho(e.target.value)}
-              placeholder="Nombre del chofer..." />
-            <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>
-              Modificable si el vehículo lo maneja otro chofer
-            </div>
+            ))}
           </div>
-        </div>
+
+          {renderMateriales(materiales, setMat, multiplicador, setMultiplicador)}
+
+          <EditSeccion titulo="Devoluciones" color="#dc2626">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+              <div><label style={lblR}>Bins devueltos</label><input type="number" inputMode="numeric" style={inp} value={materiales.bins_devueltos} onChange={e => setMat('bins_devueltos', e.target.value)} /></div>
+              <div><label style={lblR}>Kavetas caladas dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_caladas_devueltas} onChange={e => setMat('kavetas_caladas_devueltas', e.target.value)} /></div>
+              <div><label style={lblR}>Kavetas conicas dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_conicas_devueltas} onChange={e => setMat('kavetas_conicas_devueltas', e.target.value)} /></div>
+              <div><label style={lblR}>Sellos cable dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_cable_devueltos} onChange={e => setMat('sellos_cable_devueltos', e.target.value)} /></div>
+              <div><label style={lblR}>Sellos plástico dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_plastico_devueltos} onChange={e => setMat('sellos_plastico_devueltos', e.target.value)} /></div>
+              <div><label style={lblR}>Sellos botella dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_botella_devueltos} onChange={e => setMat('sellos_botella_devueltos', e.target.value)} /></div>
+              <div><label style={lblR}>Fajas devueltas</label><input type="number" inputMode="numeric" style={inp} value={materiales.fajas_devueltas} onChange={e => setMat('fajas_devueltas', e.target.value)} /></div>
+              <div><label style={lblR}>Sacos hielo dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sacos_hielo_devueltos} onChange={e => setMat('sacos_hielo_devueltos', e.target.value)} /></div>
+              <div><label style={lblR}>Metabisulfito dev. (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.meta_devuelto} onChange={e => setMat('meta_devuelto', e.target.value)} /></div>
+              <div><label style={lblR}>Sal devuelta (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.sal_devuelta} onChange={e => setMat('sal_devuelta', e.target.value)} /></div>
+            </div>
+          </EditSeccion>
+          <div style={{ marginBottom: '12px' }}>
+            <label style={lbl}>Observacion</label>
+            <textarea style={{ ...inp, height: '60px', resize: 'vertical', width: '100%' }} value={materiales.observacion} onChange={e => setMat('observacion', e.target.value)} />
+          </div>
+        </>
+      ) : (
+        <>
+          {bloques.map((b, idx) => {
+            const binsTotalBloque = b.guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+            const transportistasDisponibles = transportistasState.filter(t => t.id === b.transportistaId || !bloques.some(bb => bb.transportistaId === t.id))
+            return (
+              <div key={b.key} style={{ background: '#fff', border: '0.5px solid #bae6fd', borderRadius: '10px', padding: '14px', marginBottom: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: '600', color: '#0369a1', textTransform: 'uppercase' }}>Chofer {idx + 1}</span>
+                  {bloques.length > 1 && <button onClick={() => quitarBloque(idx)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '3px 9px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕ Quitar chofer</button>}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px', marginBottom: '6px' }}>
+                  <div>
+                    <label style={lblV}>Placa *</label>
+                    <SearchSelect
+                      options={transportistasDisponibles}
+                      value={b.transportistaId}
+                      onChange={v => {
+                        const t = transportistasState.find(x => x.id === v)
+                        setBloqueField(idx, 'transportistaId', v)
+                        setBloqueField(idx, 'choferNombreDespacho', t?.chofer_nombre || '')
+                        setBloqueField(idx, 'choferCedula', t?.chofer_cedula || '')
+                        setBloqueField(idx, 'choferCelular', t?.chofer_celular || '')
+                        setBloqueField(idx, 'mostrandoNuevaPlaca', false)
+                      }}
+                      placeholder="Buscar placa..."
+                      renderOption={t => `${t.placa} — ${t.chofer_nombre}`}
+                      renderValue={t => t.placa} />
+                    <button onClick={() => setBloqueField(idx, 'mostrandoNuevaPlaca', !b.mostrandoNuevaPlaca)}
+                      style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+                      {b.mostrandoNuevaPlaca ? 'Cancelar' : '+ Nueva placa'}
+                    </button>
+                    {b.mostrandoNuevaPlaca && (
+                      <NuevaPlacaInline
+                        onGuardado={nuevo => {
+                          setTransportistasState(prev => [...prev, nuevo])
+                          setBloqueField(idx, 'transportistaId', nuevo.id)
+                          setBloqueField(idx, 'choferNombreDespacho', nuevo.chofer_nombre)
+                          setBloqueField(idx, 'choferCedula', nuevo.chofer_cedula || '')
+                          setBloqueField(idx, 'choferCelular', nuevo.chofer_celular || '')
+                          setBloqueField(idx, 'mostrandoNuevaPlaca', false)
+                        }}
+                        onCancelar={() => setBloqueField(idx, 'mostrandoNuevaPlaca', false)} />
+                    )}
+                  </div>
+                  <div>
+                    <label style={lblV}>Nombre chofer en este despacho</label>
+                    <input style={inp} value={b.choferNombreDespacho} onChange={e => setBloqueField(idx, 'choferNombreDespacho', e.target.value)} placeholder="Nombre del chofer..." />
+                  </div>
+                  <div><label style={lblV}>Cédula</label><input style={inp} value={b.choferCedula} onChange={e => setBloqueField(idx, 'choferCedula', e.target.value)} placeholder="0912345678" /></div>
+                  <div><label style={lblV}>Celular</label><input style={inp} value={b.choferCelular} onChange={e => setBloqueField(idx, 'choferCelular', e.target.value)} placeholder="0991234567" /></div>
+                </div>
+
+                <div style={{ marginTop: '10px', marginBottom: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: '600', color: '#0369a1', textTransform: 'uppercase' }}>Guias ({b.guias.length}) — Bins total: {binsTotalBloque}</div>
+                    <button onClick={() => agregarGuiaBloque(idx)} style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '4px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Agregar guia</button>
+                  </div>
+                  {b.guias.map((g, gi) => (
+                    <div key={gi} style={{ background: '#f8faff', border: '0.5px solid #bae6fd', borderRadius: '8px', padding: '10px', marginBottom: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: '500', color: '#0369a1' }}>Guia {gi + 1}</span>
+                        {b.guias.length > 1 && <button onClick={() => quitarGuiaBloque(idx, gi)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr 1fr', gap: '10px' }}>
+                        <div><label style={lblV}>No. Guia *</label><input style={inpG} value={g.numero_guia} onChange={e => setBloqueGuia(idx, gi, 'numero_guia', e.target.value)} placeholder="ej. 3022" /></div>
+                        <div><label style={lblV}>Lbs recibidas</label><input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => { setBloqueGuia(idx, gi, 'lbs_recibidas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setBloqueGuia(idx, gi, 'bins', Math.ceil(lbs / 1000)) }} placeholder="0" /></div>
+                        <div><label style={lblV}>Bins</label><input type="number" inputMode="numeric" style={inpG} value={g.bins} onChange={e => setBloqueGuia(idx, gi, 'bins', e.target.value)} placeholder="0" /></div>
+                        <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setBloqueGuia(idx, gi, 'lbs_programadas', e.target.value)} placeholder="0" /></div>
+                        <div><label style={lbl}>Finca origen</label>
+                          {despacho.tipo_despacho === 'externo'
+                            ? <input style={inp} value={g.finca_id || ''} onChange={e => setBloqueGuia(idx, gi, 'finca_id', e.target.value)} placeholder="ej. Finca Las Palmas..." />
+                            : <SearchSelect options={fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas} value={g.finca_id} onChange={v => setBloqueGuia(idx, gi, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                          }
+                        </div>
+                        <div><label style={lbl}>Piscina</label>
+                          {despacho.tipo_despacho === 'externo'
+                            ? <input style={inp} value={g.piscina_id || ''} onChange={e => setBloqueGuia(idx, gi, 'piscina_id', e.target.value)} placeholder="ej. P.1, P.2..." />
+                            : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFincaBloques[g.finca_id] || []} value={g.piscina_id} onChange={v => setBloqueGuia(idx, gi, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {renderMateriales(b.materiales, (f, v) => setBloqueMat(idx, f, v), multiplicador, (m) => setBloqueMultiplicador(idx, m))}
+
+                <div>
+                  <label style={lbl}>Observacion</label>
+                  <textarea style={{ ...inp, height: '50px', resize: 'vertical', width: '100%' }} value={b.materiales.observacion} onChange={e => setBloqueMat(idx, 'observacion', e.target.value)} />
+                </div>
+              </div>
+            )
+          })}
+
+          <button onClick={agregarBloque} style={{ background: 'none', border: '1px dashed #0369a1', color: '#0369a1', padding: '8px 16px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', marginBottom: '12px' }}>+ Agregar otro chofer</button>
+        </>
       )}
-      <div style={{ marginBottom: '14px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '600', color: '#0369a1', textTransform: 'uppercase' }}>Guias ({guias.length}) — Bins total: {binsTotal}</div>
-          <button onClick={agregarGuia} style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '4px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Agregar guia</button>
-        </div>
-        {guias.map((g, i) => (
-          <div key={i} style={{ background: '#fff', border: '0.5px solid #bae6fd', borderRadius: '8px', padding: '12px', marginBottom: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-              <span style={{ fontSize: '12px', fontWeight: '500', color: '#0369a1' }}>Guia {i + 1}</span>
-              {guias.length > 1 && <button onClick={() => quitarGuia(i)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr 1fr', gap: '10px' }}>
-              <div><label style={lblV}>No. Guia *</label><input style={inpG} value={g.numero_guia} onChange={e => setGuia(i, 'numero_guia', e.target.value)} placeholder="ej. 3022" /></div>
-              <div><label style={lblV}>Lbs recibidas</label><input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => { setGuia(i, 'lbs_recibidas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setGuia(i, 'bins', Math.ceil(lbs / 1000)) }} placeholder="0" /></div>
-              <div><label style={lblV}>Bins</label><input type="number" inputMode="numeric" style={inpG} value={g.bins} onChange={e => setGuia(i, 'bins', e.target.value)} placeholder="0" /></div>
-              <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setGuia(i, 'lbs_programadas', e.target.value)} placeholder="0" /></div>
-              <div><label style={lbl}>Finca origen</label>
-                {despacho.tipo_despacho === 'externo'
-                  ? <input style={inp} value={g.finca_id || ''} onChange={e => setGuia(i, 'finca_id', e.target.value)} placeholder="ej. Finca Las Palmas..." />
-                  : <SearchSelect options={fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
-                }
-              </div>
-              <div><label style={lbl}>Piscina</label>
-                {despacho.tipo_despacho === 'externo'
-                  ? <input style={inp} value={g.piscina_id || ''} onChange={e => setGuia(i, 'piscina_id', e.target.value)} placeholder="ej. P.1, P.2..." />
-                  : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
-                }
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div style={{ background: '#EAF3DE', borderRadius: '8px', padding: '12px', marginBottom: '12px' }}>
-        <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase' }}>Materiales usados</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '8px 10px', background: '#fff', borderRadius: '8px' }}>
-          <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
-          <button onClick={() => { setMultiplicador(22); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 22 })) }} style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 22 ? '#022847' : '#e5e7eb', color: multiplicador === 22 ? '#fff' : '#374151' }}>Fria (x22)</button>
-          <button onClick={() => { setMultiplicador(23); setMateriales(m => ({ ...m, sacos_hielo: binsTotal * 23 })) }} style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: multiplicador === 23 ? '#022847' : '#e5e7eb', color: multiplicador === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
-          {binsTotal > 0 && <span style={{ fontSize: '11px', color: '#6b7280' }}>= {binsTotal * multiplicador} sacos para {binsTotal} bins</span>}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-          <div><label style={lblG}>Sacos hielo</label><input type="number" inputMode="numeric" style={inp} value={materiales.sacos_hielo} onChange={e => setMat('sacos_hielo', e.target.value)} /></div>
-          <div><label style={lblG}>Sellos cable</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_cable} onChange={e => { setMat('sellos_cable', e.target.value); if (parseInt(e.target.value) > 0) setMat('sellos_plastico', 0) }} /></div>
-          <div><label style={lblG}>Sellos plastico</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_plastico} onChange={e => { setMat('sellos_plastico', e.target.value); if (parseInt(e.target.value) > 0) setMat('sellos_cable', 0) }} /></div>
-          <div><label style={lblG}>Sellos botella</label><input type="number" inputMode="numeric" style={inp} value={materiales.sello_botella} onChange={e => setMat('sello_botella', e.target.value)} /></div>
-          <div><label style={lblG}>Fajas</label><input type="number" inputMode="numeric" style={inp} value={materiales.fajas} onChange={e => setMat('fajas', e.target.value)} /></div>
-          <div><label style={lblG}>Kavetas caladas</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_caladas} onChange={e => setMat('kavetas_caladas', e.target.value)} /></div>
-          <div><label style={lblG}>Kavetas conicas</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_conicas} onChange={e => setMat('kavetas_conicas', e.target.value)} /></div>
-          <div><label style={lblG}>Metabisulfito (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.meta_entregado} onChange={e => setMat('meta_entregado', e.target.value)} /></div>
-          <div><label style={lblG}>Sal (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.sal_entregada} onChange={e => setMat('sal_entregada', e.target.value)} /></div>
-        </div>
-      </div>
-      <EditSeccion titulo="Devoluciones" color="#dc2626">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-          <div><label style={lblR}>Bins devueltos</label><input type="number" inputMode="numeric" style={inp} value={materiales.bins_devueltos} onChange={e => setMat('bins_devueltos', e.target.value)} /></div>
-          <div><label style={lblR}>Kavetas caladas dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_caladas_devueltas} onChange={e => setMat('kavetas_caladas_devueltas', e.target.value)} /></div>
-          <div><label style={lblR}>Kavetas conicas dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_conicas_devueltas} onChange={e => setMat('kavetas_conicas_devueltas', e.target.value)} /></div>
-          <div><label style={lblR}>Sellos cable dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_cable_devueltos} onChange={e => setMat('sellos_cable_devueltos', e.target.value)} /></div>
-          <div><label style={lblR}>Sellos plástico dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_plastico_devueltos} onChange={e => setMat('sellos_plastico_devueltos', e.target.value)} /></div>
-          <div><label style={lblR}>Sellos botella dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_botella_devueltos} onChange={e => setMat('sellos_botella_devueltos', e.target.value)} /></div>
-          <div><label style={lblR}>Fajas devueltas</label><input type="number" inputMode="numeric" style={inp} value={materiales.fajas_devueltas} onChange={e => setMat('fajas_devueltas', e.target.value)} /></div>
-          <div><label style={lblR}>Sacos hielo dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sacos_hielo_devueltos} onChange={e => setMat('sacos_hielo_devueltos', e.target.value)} /></div>
-          <div><label style={lblR}>Metabisulfito dev. (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.meta_devuelto} onChange={e => setMat('meta_devuelto', e.target.value)} /></div>
-          <div><label style={lblR}>Sal devuelta (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.sal_devuelta} onChange={e => setMat('sal_devuelta', e.target.value)} /></div>
-        </div>
-      </EditSeccion>
-      <div style={{ marginBottom: '12px' }}>
-        <label style={lbl}>Observacion</label>
-        <textarea style={{ ...inp, height: '60px', resize: 'vertical', width: '100%' }} value={materiales.observacion} onChange={e => setMat('observacion', e.target.value)} />
-      </div>
+
       <div style={{ display: 'flex', gap: '8px' }}>
-        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#93c5fd' : '#0D6CB0', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>{loading ? 'Guardando...' : 'Guardar transportista'}</button>
+        <button onClick={guardar} disabled={loading} style={{ background: loading ? '#93c5fd' : '#0D6CB0', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>{loading ? 'Guardando...' : 'Guardar transportista(s)'}</button>
         <button onClick={onCancelar} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '10px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>Cancelar</button>
       </div>
     </div>
