@@ -1664,7 +1664,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                         {item.esFincas ? (
                                           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '2px' }}>
                                             {[
-                                              d.finca_id ? { nombre: d.fincas?.nombre || d.finca_id, piscinas: d.piscinas?.numero ? `P.${d.piscinas.numero}` : '', lbs: null } : null,
+                                              d.finca_id ? { nombre: d.fincas?.nombre || d.finca_id, piscinas: d.piscinas?.numero ? `P.${d.piscinas.numero}` : '', lbs: d.finca_principal_lbs || null } : null,
                                               ...((d.fincas_adicionales || []).map(f => ({ nombre: f.finca_nombre || f.finca_id, piscinas: formatPiscinas(f), lbs: f.lbs_programadas || null })))
                                             ].filter(Boolean).map((f, fi) => (
                                               <div key={fi} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
