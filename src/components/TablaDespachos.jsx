@@ -1005,6 +1005,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   const [agregandoMaritimo, setAgregandoMaritimo] = useState(null)
   const [agregandoChofer, setAgregandoChofer] = useState(null)
   const [editandoGabarra, setEditandoGabarra] = useState(null)
+  const [gabarrasColapsadas, setGabarrasColapsadas] = useState({})
   const [liqPorDespacho, setLiqPorDespacho] = useState({})
   const [agregandoChoferData, setAgregandoChoferData] = useState(null)
   const [mostrandoNuevaPlacaMaritimo, setMostrandoNuevaPlacaMaritimo] = useState(false)
@@ -1789,15 +1790,17 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                     }
                                     return (
                                       <div key={i} style={{ border: '0.5px solid #e5e7eb', borderRadius: '10px', overflow: 'hidden', marginBottom: '10px' }}>
-                                        <div style={{ background: '#022847', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                          <div>
+                                        <div onClick={() => setGabarrasColapsadas(prev => ({ ...prev, [tm.id]: !prev[tm.id] }))}
+                                          style={{ background: '#022847', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
+                                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                            <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)' }}>{gabarrasColapsadas[tm.id] ? '▶' : '▼'}</span>
                                             <span style={{ fontSize: '13px', fontWeight: '600', color: '#fff', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{tm.gabarras?.nombre}</span>
-                                            <span style={{ marginLeft: '10px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: '11px', padding: '2px 10px', borderRadius: '20px' }}>
+                                            <span style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: '11px', padding: '2px 10px', borderRadius: '20px' }}>
                                               {carros.length} carro{carros.length !== 1 ? 's' : ''} · {totalLbs.toLocaleString()} lbs · {totalBins} bins
                                             </span>
                                           </div>
                                           {!soloLectura && (
-                                            <div style={{ display: 'flex', gap: '4px' }}>
+                                            <div style={{ display: 'flex', gap: '4px' }} onClick={e => e.stopPropagation()}>
                                               <button onClick={() => setEditandoGabarra(editandoGabarra === tm.id ? null : tm.id)}
                                                 style={{ background: 'none', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', padding: '3px 9px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>
                                                 {editandoGabarra === tm.id ? 'Cancelar' : 'Editar'}
@@ -1810,8 +1813,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                             </div>
                                           )}
                                         </div>
-                                        {tm.observacion && <div style={{ padding: '8px 14px 0 14px', fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {tm.observacion}</div>}
-                                        {editandoGabarra === tm.id && (
+                                        {!gabarrasColapsadas[tm.id] && tm.observacion && <div style={{ padding: '8px 14px 0 14px', fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {tm.observacion}</div>}
+                                        {!gabarrasColapsadas[tm.id] && editandoGabarra === tm.id && (
                                           <div style={{ padding: '10px 14px 0 14px' }}>
                                             <FormMaritimoInline
                                               despachoId={d.id}
@@ -1827,7 +1830,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                               onCancelar={() => setEditandoGabarra(null)} />
                                           </div>
                                         )}
-                                        {(() => {
+                                        {!gabarrasColapsadas[tm.id] && (() => {
                                           const gruposPorFinca = []
                                           carros.forEach(c => {
                                             const key = c.finca_id || c.origen_externo || '__sin_finca__'
@@ -1865,7 +1868,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                             )
                                           })
                                         })()}
-                                        {carros.length > 0 && (
+                                        {!gabarrasColapsadas[tm.id] && carros.length > 0 && (
                                           <div style={{ padding: '10px 14px', background: '#f9fafb', borderTop: '0.5px solid #e5e7eb' }}>
                                             <div style={{ fontSize: '10px', fontWeight: '600', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: '3px' }}>Total gabarra</div>
                                             <div style={{ fontSize: '11px', color: '#6b7280' }}>{matTexto(totalMat)}</div>
