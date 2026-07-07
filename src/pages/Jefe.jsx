@@ -1008,7 +1008,13 @@ export default function Jefe({ soloLectura = false }) {
             { id: 'dashboard', label: 'Dashboard', esLink: true },
           ].map(tab => (
             <button key={tab.id}
-              onClick={() => tab.esLink ? navigate(`/dashboard?aguaje=${aguajeMostrado?.id}`) : setVista(tab.id)}
+              onClick={() => {
+                if (tab.esLink) { navigate(`/dashboard?aguaje=${aguajeMostrado?.id}`); return }
+                setVista(tab.id)
+                if ((tab.id === 'liquidacion' || tab.id === 'detalle_costos') && aguajeMostrado?.id) {
+                  cargarDashboard(aguajeMostrado.id)
+                }
+              }}
               style={{ padding: '8px 16px', borderRadius: '8px', border: '0.5px solid #e5e7eb', fontSize: '13px', cursor: 'pointer', fontWeight: vista === tab.id ? '500' : '400', background: tab.esLink ? '#fff' : vista === tab.id ? '#022847' : '#fff', color: tab.esLink ? '#374151' : vista === tab.id ? '#fff' : '#374151' }}>
               {tab.label}
             </button>
