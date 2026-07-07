@@ -1759,34 +1759,58 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                             onGuardado={() => { setEditandoGabarra(null); cargarDespachos() }}
                                             onCancelar={() => setEditandoGabarra(null)} />
                                         )}
-                                        {carros.map((c, ci) => (
-                                          <div key={ci} style={{ background: '#fff', border: '0.5px solid #B5D4F4', borderRadius: '6px', padding: '8px 10px', marginBottom: '6px' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                              <div>
-                                                <span style={{ fontSize: '12px', fontWeight: '600', color: '#022847' }}>{c.transportistas?.placa}</span>
-                                                <span style={{ marginLeft: '8px', fontSize: '12px', color: '#374151' }}>{c.chofer_nombre_despacho || c.transportistas?.chofer_nombre}</span>
-                                                {c.fincas?.nombre && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#6b7280' }}>{c.fincas.nombre}{c.piscinas?.numero ? ` P.${c.piscinas.numero}` : ''}</span>}
+                                        {(() => {
+                                          const gruposPorFinca = []
+                                          carros.forEach(c => {
+                                            const key = c.finca_id || c.origen_externo || '__sin_finca__'
+                                            let grupo = gruposPorFinca.find(g => g.key === key)
+                                            if (!grupo) {
+                                              grupo = { key, nombre: c.fincas?.nombre || c.origen_externo || 'Sin finca', piscina: c.piscinas?.numero, carros: [] }
+                                              gruposPorFinca.push(grupo)
+                                            }
+                                            grupo.carros.push(c)
+                                          })
+                                          return gruposPorFinca.map((grupo, gi) => {
+                                            const lbsFinca = grupo.carros.reduce((s, c) => s + (c.lbs_programadas || 0), 0)
+                                            const binsFinca = grupo.carros.reduce((s, c) => s + (c.bins_total || 0), 0)
+                                            return (
+                                              <div key={gi} style={{ marginBottom: '10px' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', paddingLeft: '2px' }}>
+                                                  <span style={{ fontSize: '11px', fontWeight: '700', color: '#0C447C', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{grupo.nombre}</span>
+                                                  {grupo.piscina && <span style={{ background: '#B5D4F4', color: '#042C53', fontSize: '10px', padding: '1px 7px', borderRadius: '20px' }}>P.{grupo.piscina}</span>}
+                                                  <span style={{ fontSize: '10px', color: '#6b7280' }}>{grupo.carros.length} carro{grupo.carros.length !== 1 ? 's' : ''} · {lbsFinca.toLocaleString()} lbs · {binsFinca} bins</span>
+                                                </div>
+                                                {grupo.carros.map((c, ci) => (
+                                                  <div key={ci} style={{ background: '#fff', border: '0.5px solid #B5D4F4', borderRadius: '6px', padding: '8px 10px', marginBottom: '6px' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                                      <div>
+                                                        <span style={{ fontSize: '12px', fontWeight: '600', color: '#022847' }}>{c.transportistas?.placa}</span>
+                                                        <span style={{ marginLeft: '8px', fontSize: '12px', color: '#374151' }}>{c.chofer_nombre_despacho || c.transportistas?.chofer_nombre}</span>
+                                                      </div>
+                                                      <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap' }}>{c.bins_total || 0} bins · {(c.lbs_programadas || 0).toLocaleString()} lbs</span>
+                                                    </div>
+                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                      {[
+                                                        { label: 'Sacos hielo', value: c.sacos_hielo },
+                                                        { label: 'Sellos cable', value: c.sellos_cable },
+                                                        { label: 'Sellos plástico', value: c.sellos_plastico },
+                                                        { label: 'Sellos botella', value: c.sello_botella },
+                                                        { label: 'Fajas', value: c.fajas },
+                                                        { label: 'Kavetas cal.', value: c.kavetas_caladas },
+                                                        { label: 'Kavetas cón.', value: c.kavetas_conicas },
+                                                        { label: 'Metabisulfito', value: c.meta_entregado },
+                                                        { label: 'Sal (kg)', value: c.sal_entregada },
+                                                      ].filter(x => x.value > 0).map((x, xi) => (
+                                                        <span key={xi} style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{x.label}: {x.value}</span>
+                                                      ))}
+                                                    </div>
+                                                    {c.observacion && <div style={{ marginTop: '4px', fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {c.observacion}</div>}
+                                                  </div>
+                                                ))}
                                               </div>
-                                              <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap' }}>{c.bins_total || 0} bins · {(c.lbs_programadas || 0).toLocaleString()} lbs</span>
-                                            </div>
-                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                                              {[
-                                                { label: 'Sacos hielo', value: c.sacos_hielo },
-                                                { label: 'Sellos cable', value: c.sellos_cable },
-                                                { label: 'Sellos plástico', value: c.sellos_plastico },
-                                                { label: 'Sellos botella', value: c.sello_botella },
-                                                { label: 'Fajas', value: c.fajas },
-                                                { label: 'Kavetas cal.', value: c.kavetas_caladas },
-                                                { label: 'Kavetas cón.', value: c.kavetas_conicas },
-                                                { label: 'Metabisulfito', value: c.meta_entregado },
-                                                { label: 'Sal (kg)', value: c.sal_entregada },
-                                              ].filter(x => x.value > 0).map((x, xi) => (
-                                                <span key={xi} style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{x.label}: {x.value}</span>
-                                              ))}
-                                            </div>
-                                            {c.observacion && <div style={{ marginTop: '4px', fontSize: '11px', color: '#d97706', fontStyle: 'italic' }}>⚠ {c.observacion}</div>}
-                                          </div>
-                                        ))}
+                                            )
+                                          })
+                                        })()}
                                         {carros.length > 0 && (
                                           <div style={{ background: '#EAF3DE', borderRadius: '6px', padding: '8px 10px', marginTop: '4px' }}>
                                             <div style={{ fontSize: '10px', fontWeight: '600', color: '#27500A', textTransform: 'uppercase', marginBottom: '4px' }}>Total gabarra</div>
