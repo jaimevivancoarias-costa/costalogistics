@@ -1561,10 +1561,11 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   </div>
 
   <div style="margin-bottom:22px">
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:18px">
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:18px">
       <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Cliente</div><div style="font-size:13px;font-weight:600;color:#111827;text-transform:uppercase">${d.clientes?.nombre || '—'}</div></div>
       <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Fecha</div><div style="font-size:13px;font-weight:600;color:#111827">${d.fecha}</div></div>
-      <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Lbs programadas</div><div style="font-size:13px;font-weight:600;color:#111827">${(d.lbs_programadas || 0).toLocaleString()} <span style="font-size:11px;font-weight:500;color:#15803d">· ${lbsRecibidasTotalGeneral.toLocaleString()} recibidas</span></div></div>
+      <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Lbs programadas</div><div style="font-size:13px;font-weight:600;color:#111827">${(d.lbs_programadas || 0).toLocaleString()}</div></div>
+      <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Lbs recibidas</div><div style="font-size:13px;font-weight:600;color:#15803d">${lbsRecibidasTotalGeneral.toLocaleString()}</div></div>
       <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Transportistas</div><div style="font-size:13px;font-weight:600;color:#111827">${dts.filter(dt => dt.tipo === 'terrestre').length}</div></div>
     </div>
   </div>
