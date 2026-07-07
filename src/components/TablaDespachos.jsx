@@ -2111,7 +2111,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                             {dts.map(dt => {
                               const colapsado = transportistasColapsados[dt.id]
                               return (
-                              <div key={dt.id} style={{ border: '0.5px solid #e5e7eb', borderRadius: '10px', overflow: 'hidden', marginBottom: '10px' }}>
+                              <div key={dt.id} style={{ border: '0.5px solid #e5e7eb', borderRadius: '10px', overflow: 'hidden', marginBottom: '10px', background: '#fff' }}>
                                 {editandoTransp === dt.id ? (
                                   <div style={{ padding: '14px' }}>
                                     {dt.tipo === 'logistica_propia_chofer' ? (
@@ -2123,7 +2123,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 ) : (
                                   <>
                                     <div onClick={() => setTransportistasColapsados(prev => ({ ...prev, [dt.id]: !prev[dt.id] }))}
-                                      style={{ padding: '12px 16px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', cursor: 'pointer' }}>
+                                      style={{ padding: '12px 16px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', cursor: 'pointer', background: '#fff' }}>
                                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                                         <span style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>{colapsado ? '▶' : '▼'}</span>
                                         <div>
@@ -2169,7 +2169,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                             { l: 'Sal (kg)', v: dt.sal_entregada },
                                           ].filter(x => x.v > 0)
                                           return items.length > 0 && (
-                                            <div style={{ padding: '10px 16px', borderTop: '0.5px solid #e5e7eb', fontSize: '11px', color: '#6b7280' }}>
+                                            <div style={{ padding: '10px 16px', borderTop: '0.5px solid #e5e7eb', fontSize: '11px', color: '#6b7280', background: '#fff' }}>
                                               {items.map(x => `${x.l} ${x.v}`).join(' · ')}
                                             </div>
                                           )
