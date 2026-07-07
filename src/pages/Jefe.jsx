@@ -1098,6 +1098,21 @@ export default function Jefe({ soloLectura = false }) {
                 </button>
               )}
             </div>
+            {liqViendo && liqData && liqData.tarifa_t === 0 && (
+              <div style={{ background: '#fef2f2', border: '0.5px solid #fca5a5', borderRadius: '10px', padding: '14px 18px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span style={{ fontSize: '18px' }}>⚠️</span>
+                  <div>
+                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#991b1b' }}>Tarifa no cargada</div>
+                    <div style={{ fontSize: '12px', color: '#7f1d1d' }}>{liqData.cliente?.nombre} tiene tarifa terrestre en $0.00 — el total de esta liquidación no será correcto.</div>
+                  </div>
+                </div>
+                <button onClick={() => setVista('tarifas')}
+                  style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '7px 16px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                  Ir a Tarifas
+                </button>
+              </div>
+            )}
             {liqViendo && liqData && (
               <div id="doc-liquidacion" style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '32px 36px', fontFamily: 'Arial, Helvetica, sans-serif' }}>
                 <div className="liq-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
@@ -1358,6 +1373,21 @@ export default function Jefe({ soloLectura = false }) {
                 ⚙ Precios unitarios
               </button>}
             </div>
+            {dcViendo && dcData && dcData.tarifa_t === 0 && (
+              <div style={{ background: '#fef2f2', border: '0.5px solid #fca5a5', borderRadius: '10px', padding: '14px 18px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span style={{ fontSize: '18px' }}>⚠️</span>
+                  <div>
+                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#991b1b' }}>Tarifa no cargada</div>
+                    <div style={{ fontSize: '12px', color: '#7f1d1d' }}>{dcData.cliente?.nombre} tiene tarifa terrestre en $0.00 — el ingreso bruto y la utilidad no serán correctos.</div>
+                  </div>
+                </div>
+                <button onClick={() => setVista('tarifas')}
+                  style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '7px 16px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                  Ir a Tarifas
+                </button>
+              </div>
+            )}
             {editandoPrecios && (
               <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '20px', marginBottom: '16px' }}>
                 <div style={{ fontSize: '13px', fontWeight: '600', color: '#022847', marginBottom: '14px' }}>Precios unitarios de materiales</div>
