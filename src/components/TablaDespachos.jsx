@@ -640,8 +640,6 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           : (despacho.fincas?.nombre && <> · Finca: <strong>{despacho.fincas.nombre}{despacho.piscinas?.numero ? ` P.${despacho.piscinas.numero}` : ''}</strong></>)
         }
         · Lbs prog.: <strong>{despacho.lbs_programadas?.toLocaleString()}</strong>
-        {lbsRecibidasTotal > 0 && <> · Lbs recibidas: <strong style={{ color: lbsRecibidasTotal >= despacho.lbs_programadas ? '#15803d' : '#dc2626' }}>{lbsRecibidasTotal.toLocaleString()}</strong></>}
-        {binsTotal > 0 && <> · Bins total: <strong>{binsTotal}</strong></>}
       </div>
 
       {transportistaExistente ? (
