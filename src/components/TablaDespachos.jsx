@@ -1030,7 +1030,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroFinca, setFiltroFinca] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('')
-  const [editFincasList, setEditFincasList] = useState([])
+  const [editFincasList, setEditFincasList] = useState([])   
+  const editFincasListRef = useRef([])
   const [editAgregandoFinca, setEditAgregandoFinca] = useState(false)
   const [editFincaForm, setEditFincaForm] = useState({ finca_id: '', piscinas: [], lbs_programadas: '' })
 
@@ -1142,6 +1143,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     }))
     const todasFincas = [...fincasPrincipal, ...fincasAd]
     setEditFincasList(todasFincas)
+    editFincasListRef.current = todasFincas
     todasFincas.forEach(f => { if (f.finca_id) cargarPiscinasFincaEdit(f.finca_id) })
     setEditValues({
       fecha: d.fecha || '',
@@ -1153,8 +1155,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     })
   }
 
-  async function guardarEdicionDespacho(d, fincasListSnapshot) {
-    const listaFincas = fincasListSnapshot || editFincasList
+  async function guardarEdicionDespacho(d) {
+    const listaFincas = editFincasListRef.current
     const finca_id = listaFincas[0]?.finca_id || null
     const piscina_id = listaFincas[0]?.piscinas?.[0]?.id || null
     const fincasAdicionales = listaFincas.slice(1).map(f => ({
@@ -1912,7 +1914,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                             <input type="number" style={{ ...inp, width: '100px', textAlign: 'right' }} value={f.lbs_programadas} onChange={e => setEditFincasList(prev => prev.map((x, xi) => xi !== i ? x : { ...x, lbs_programadas: e.target.value }))} placeholder="—" />
                                           </td>
                                           <td style={{ padding: '8px 10px', textAlign: 'right' }}>
-                                            <button onClick={() => setEditFincasList(prev => prev.filter((_, xi) => xi !== i))} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                                            <button onClick={() => { const next = editFincasList.filter((_, xi) => xi !== i); setEditFincasList(next); editFincasListRef.current = next }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
                                           </td>
                                         </tr>
                                       ))}
@@ -1972,7 +1974,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       <button onClick={() => {
                                         if (!editFincaForm.finca_id) { alert('Selecciona una finca'); return }
                                         const f = fincas.find(x => x.id === editFincaForm.finca_id)
-                                        setEditFincasList(prev => [...prev, { finca_id: editFincaForm.finca_id, finca_nombre: f?.nombre || '', piscinas: editFincaForm.piscinas, lbs_programadas: editFincaForm.lbs_programadas }])
+                                        const next = [...editFincasList, { finca_id: editFincaForm.finca_id, finca_nombre: f?.nombre || '', piscinas: editFincaForm.piscinas, lbs_programadas: editFincaForm.lbs_programadas }]; setEditFincasList(next); editFincasListRef.current = next
                                         setEditFincaForm({ finca_id: '', piscinas: [], lbs_programadas: '' })
                                         setEditAgregandoFinca(false)
                                       }} style={{ background: '#022847', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Agregar finca</button>
@@ -2008,7 +2010,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 )}
                               </div>
                               <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                                <button onClick={() => guardarEdicionDespacho(d, editFincasList)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>Guardar cambios</button>
+                                <button onClick={() => guardarEdicionDespacho(d)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>Guardar cambios</button>
                                 <button onClick={() => setEditandoDespacho(null)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '9px 14px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>Cancelar</button>
                               </div>
                             </div>
