@@ -408,6 +408,10 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const [loading, setLoading] = useState(false)
   const [mostrandoNuevaPlaca, setMostrandoNuevaPlaca] = useState(false)
   const binsTotal = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+  const fincasDelDespacho = [
+    despacho.finca_id ? { id: despacho.finca_id, nombre: despacho.fincas?.nombre || despacho.finca_id, piscinas: despacho.piscina_id ? [{ id: despacho.piscina_id, numero: despacho.piscinas?.numero }] : [] } : null,
+    ...((despacho.fincas_adicionales || []).map(f => ({ id: f.finca_id, nombre: f.finca_nombre, piscinas: f.piscinas || (f.piscina_id ? [{ id: f.piscina_id, numero: f.piscina_numero }] : []) })))
+  ].filter(Boolean)
 
   useEffect(() => {
     const fincasACargar = [...new Set(guias.map(g => g.finca_id).filter(Boolean))]
@@ -426,15 +430,14 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
   function setGuia(i, f, v) { setGuias(prev => prev.map((g, idx) => idx === i ? { ...g, [f]: v } : g)) }
   function agregarGuia() {
-    const sinFincasAdicionales = !despacho.fincas_adicionales?.length
-    const soloFinca = sinFincasAdicionales && despacho.finca_id ? despacho.finca_id : ''
-    const soloFincaPiscinas = soloFinca ? (piscinasPorFinca[soloFinca] || []) : []
-    const soloPiscina = soloFinca
-      ? (soloFincaPiscinas.length === 1 ? soloFincaPiscinas[0].id : (despacho.piscina_id || despacho.piscinas?.id || ''))
-      : ''
     setGuias(prev => {
+      const ultima = prev[prev.length - 1]
+      const sinFincasAdicionales = !despacho.fincas_adicionales?.length
+      const fincaDefault = ultima?.finca_id || (sinFincasAdicionales && despacho.finca_id ? despacho.finca_id : '')
+      const piscinasFincaDefault = fincasDelDespacho.find(f => f.id === fincaDefault)?.piscinas || []
+      const piscinaDefault = ultima?.piscina_id || (piscinasFincaDefault.length === 1 ? piscinasFincaDefault[0].id : (fincaDefault === despacho.finca_id ? (despacho.piscina_id || despacho.piscinas?.id || '') : ''))
       const hayLbsIngresadas = prev.some(g => parseFloat(g.lbs_programadas) > 0)
-      const nuevasGuias = [...prev, { numero_guia: '', finca_id: soloFinca, piscina_id: soloPiscina, lbs_programadas: '', lbs_recibidas: '', bins: '' }]
+      const nuevasGuias = [...prev, { numero_guia: '', finca_id: fincaDefault, piscina_id: piscinaDefault, lbs_programadas: '', lbs_recibidas: '', bins: '' }]
       const lbsTotal = parseFloat(despacho.lbs_programadas) || 0
       if (lbsTotal > 0 && !hayLbsIngresadas) {
         const lbsPorGuia = Math.round(lbsTotal / nuevasGuias.length)
@@ -607,13 +610,13 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
               <div><label style={lbl}>Finca origen</label>
                 {despacho.tipo_despacho === 'externo'
                   ? <input style={inp} value={g.finca_id || ''} onChange={e => setGuia(i, 'finca_id', e.target.value)} placeholder="ej. Finca Las Palmas..." />
-                  : <SearchSelect options={fincas} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                  : <SearchSelect options={fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
                 }
               </div>
               <div><label style={lbl}>Piscina</label>
                 {despacho.tipo_despacho === 'externo'
                   ? <input style={inp} value={g.piscina_id || ''} onChange={e => setGuia(i, 'piscina_id', e.target.value)} placeholder="ej. P.1, P.2..." />
-                  : <SearchSelect options={piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+                  : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
                 }
               </div>
             </div>
