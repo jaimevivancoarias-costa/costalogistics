@@ -1440,6 +1440,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     const fmt = n => `$${(n || 0).toFixed(2)}`
     const liqAprobada = liqs.filter(l => l.aprobada)
     const hayLiqAprobada = liqAprobada.length > 0
+    const lbsRecibidasTotalGeneral = dts.filter(dt => dt.tipo === 'terrestre').flatMap(dt => dt.guias || []).reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
 
     const matText = (obj) => {
       const items = [
@@ -1458,7 +1459,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
         <div style="border:1px solid #e5e7eb;border-radius:8px;margin-bottom:12px;overflow:hidden;page-break-inside:avoid">
           <div style="padding:12px 16px;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between">
             <div>
-              <span style="font-size:13px;font-weight:700;color:#0B1E33;text-transform:uppercase">${dt.transportistas?.chofer_nombre || '—'}</span>
+              <span style="font-size:13px;font-weight:700;color:#0C447C;text-transform:uppercase">${dt.transportistas?.chofer_nombre || '—'}</span>
               <span style="margin-left:10px;font-size:12px;color:#9ca3af;font-family:monospace;text-transform:uppercase">${dt.transportistas?.placa || '—'}</span>
               <div style="font-size:10px;color:#9ca3af;margin-top:3px">${[dt.transportistas?.chofer_cedula ? `CI ${dt.transportistas.chofer_cedula}` : null, dt.transportistas?.chofer_celular || null].filter(Boolean).join(' · ')}</div>
             </div>
@@ -1470,6 +1471,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                 <th style="padding:7px 16px;text-align:left;font-size:9px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em">No. Guía</th>
                 <th style="padding:7px 16px;text-align:left;font-size:9px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em">Finca</th>
                 <th style="padding:7px 16px;text-align:right;font-size:9px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em">Bins</th>
+                <th style="padding:7px 16px;text-align:right;font-size:9px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em">Lbs programadas</th>
                 <th style="padding:7px 16px;text-align:right;font-size:9px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em">Lbs recibidas</th>
               </tr>
             </thead>
@@ -1479,6 +1481,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                   <td style="padding:6px 16px;font-weight:600;color:#0C447C">#${g.numero_guia}</td>
                   <td style="padding:6px 16px;color:#374151">${g.fincas?.nombre || g.finca_id || '—'}${g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</td>
                   <td style="padding:6px 16px;text-align:right;color:#6b7280">${g.bins || 0}</td>
+                  <td style="padding:6px 16px;text-align:right;color:#9ca3af">${(g.lbs_programadas || 0).toLocaleString()}</td>
                   <td style="padding:6px 16px;text-align:right;font-weight:500;color:${g.lbs_recibidas ? '#15803d' : '#dc2626'}">${g.lbs_recibidas ? g.lbs_recibidas.toLocaleString() : '—'}</td>
                 </tr>
               `).join('')}
@@ -1561,7 +1564,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:18px">
       <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Cliente</div><div style="font-size:13px;font-weight:600;color:#111827;text-transform:uppercase">${d.clientes?.nombre || '—'}</div></div>
       <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Fecha</div><div style="font-size:13px;font-weight:600;color:#111827">${d.fecha}</div></div>
-      <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Lbs programadas</div><div style="font-size:13px;font-weight:600;color:#111827">${(d.lbs_programadas || 0).toLocaleString()}</div></div>
+      <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Lbs programadas</div><div style="font-size:13px;font-weight:600;color:#111827">${(d.lbs_programadas || 0).toLocaleString()}</div><div style="font-size:10px;color:#15803d;margin-top:2px">${lbsRecibidasTotalGeneral.toLocaleString()} recibidas</div></div>
       <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Transportistas</div><div style="font-size:13px;font-weight:600;color:#111827">${dts.filter(dt => dt.tipo === 'terrestre').length}</div></div>
     </div>
   </div>
