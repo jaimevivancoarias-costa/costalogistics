@@ -2123,7 +2123,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 ) : (
                                   <>
                                     <div onClick={() => setTransportistasColapsados(prev => ({ ...prev, [dt.id]: !prev[dt.id] }))}
-                                      style={{ background: '#0B1E33', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
+                                      style={{ background: '#0C447C', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
                                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                                         <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)' }}>{colapsado ? '▶' : '▼'}</span>
                                         <span style={{ fontWeight: '600', fontSize: '14px', color: '#fff', textTransform: 'uppercase' }}>{dt.transportistas?.chofer_nombre}</span>
