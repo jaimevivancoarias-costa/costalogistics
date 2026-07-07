@@ -1156,21 +1156,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   }
 
   async function guardarEdicionDespacho(d) {
-    const listaFincas = editFincasListRef.current
-    console.log('GUARDANDO fincas:', JSON.stringify(listaFincas))
-    console.log('GUARDANDO editValues:', JSON.stringify(editValues))
-    const finca_id = listaFincas[0]?.finca_id || null
-    const piscina_id = listaFincas[0]?.piscinas?.[0]?.id || null
-    const fincasAdicionales = listaFincas.slice(1).map(f => ({
-      finca_id: f.finca_id,
-      finca_nombre: f.finca_nombre,
-      piscinas: f.piscinas,
-      piscina_id: f.piscinas?.[0]?.id || null,
-      piscina_numero: f.piscinas?.[0]?.numero || null,
-      lbs_programadas: parseFloat(f.lbs_programadas) || 0,
-    }))
-    console.log('FINCAS ADICIONALES A GUARDAR:', JSON.stringify(fincasAdicionales))
-    console.log('FINCA PRINCIPAL:', finca_id, piscina_id)
+    const listaFincas = editFincasList
     const finca_id = listaFincas[0]?.finca_id || null
     const piscina_id = listaFincas[0]?.piscinas?.[0]?.id || null
     const fincasAdicionales = listaFincas.slice(1).map(f => ({
