@@ -1695,15 +1695,14 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                           {!enEdicion ? (
                             <>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '12px', marginBottom: '16px' }}>
-                                <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
-                                  <div style={{ fontSize: '10px', fontWeight: '600', color: '#0D6CB0', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>Planificacion</div>
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                                <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '16px 18px' }}>
+                                  <div style={{ fontSize: '11px', fontWeight: '600', color: '#0C447C', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '14px' }}>Planificacion</div>
+                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
                                     {[
                                       { label: 'Cliente', value: d.clientes?.nombre || '—' },
                                       { label: 'Fecha', value: d.fecha || '—' },
                                       { label: 'Lbs programadas', value: d.lbs_programadas?.toLocaleString() || '—' },
                                       { label: 'Bins', value: d.bins_programados || '—' },
-                                      { label: 'Finca', value: null, esFincas: true },
                                       ...(d.tipo_despacho === 'externo' ? [
                                         { label: 'Origen', value: d.destino_externo || '—' },
                                         { label: 'Piscinas', value: d.piscinas_externo || '—' },
@@ -1711,26 +1710,28 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       ] : []),
                                     ].map((item, i) => (
                                       <div key={i}>
-                                        <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
-                                        {item.esFincas ? (
-                                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '2px' }}>
-                                            {[
-                                              d.finca_id ? { nombre: d.fincas?.nombre || d.finca_id, piscinas: d.piscinas?.numero ? `P.${d.piscinas.numero}` : '', lbs: d.finca_principal_lbs || null } : null,
-                                              ...((d.fincas_adicionales || []).map(f => ({ nombre: f.finca_nombre || f.finca_id, piscinas: formatPiscinas(f), lbs: f.lbs_programadas || null })))
-                                            ].filter(Boolean).map((f, fi) => (
-                                              <div key={fi} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-                                                <span style={{ fontWeight: '500', color: '#111827' }}>{f.nombre}</span>
-                                                {f.piscinas && <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '10px', padding: '1px 6px', borderRadius: '20px' }}>{f.piscinas}</span>}
-                                                {f.lbs && <span style={{ color: '#6b7280', fontSize: '11px' }}>{parseFloat(f.lbs).toLocaleString()} lbs</span>}
-                                              </div>
-                                            ))}
-                                          </div>
-                                        ) : (
-                                          <div style={{ fontSize: '12px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
-                                        )}
+                                        <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '3px' }}>{item.label}</div>
+                                        <div style={{ fontSize: '13px', color: '#111827', fontWeight: '500', textTransform: item.label === 'Cliente' ? 'uppercase' : 'none' }}>{item.value}</div>
                                       </div>
                                     ))}
                                   </div>
+                                  {d.tipo_despacho !== 'externo' && (
+                                    <div style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '12px' }}>
+                                      <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '8px' }}>Finca</div>
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        {[
+                                          d.finca_id ? { nombre: d.fincas?.nombre || d.finca_id, piscinas: d.piscinas?.numero ? `P.${d.piscinas.numero}` : '', lbs: d.finca_principal_lbs || null } : null,
+                                          ...((d.fincas_adicionales || []).map(f => ({ nombre: f.finca_nombre || f.finca_id, piscinas: formatPiscinas(f), lbs: f.lbs_programadas || null })))
+                                        ].filter(Boolean).map((f, fi) => (
+                                          <div key={fi} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap' }}>
+                                            <span style={{ fontSize: '13px', fontWeight: '500', color: '#0C447C', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{f.nombre}</span>
+                                            {f.piscinas && <span style={{ fontSize: '10px', color: '#9ca3af', whiteSpace: 'nowrap' }}>{f.piscinas}</span>}
+                                            {f.lbs && <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 9px', borderRadius: '20px', whiteSpace: 'nowrap' }}>{parseFloat(f.lbs).toLocaleString()} lbs</span>}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                                 <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px' }}>
                                   <div style={{ fontSize: '10px', fontWeight: '600', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
