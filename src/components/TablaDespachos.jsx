@@ -2123,22 +2123,22 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 ) : (
                                   <>
                                     <div onClick={() => setTransportistasColapsados(prev => ({ ...prev, [dt.id]: !prev[dt.id] }))}
-                                      style={{ background: '#0C447C', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
+                                      style={{ background: '#fff', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
                                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                                        <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)' }}>{colapsado ? '▶' : '▼'}</span>
-                                        <span style={{ fontWeight: '600', fontSize: '14px', color: '#fff', textTransform: 'uppercase' }}>{dt.transportistas?.chofer_nombre}</span>
-                                        <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.55)', fontFamily: 'monospace', textTransform: 'uppercase' }}>{dt.transportistas?.placa}</span>
-                                        <span style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
+                                        <span style={{ fontSize: '10px', color: '#9ca3af' }}>{colapsado ? '▶' : '▼'}</span>
+                                        <span style={{ fontWeight: '600', fontSize: '14px', color: '#0B1E33', textTransform: 'uppercase' }}>{dt.transportistas?.chofer_nombre}</span>
+                                        <span style={{ fontSize: '12px', color: '#9ca3af', fontFamily: 'monospace', textTransform: 'uppercase' }}>{dt.transportistas?.placa}</span>
+                                        <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
                                         {(() => {
                                           const lbsRecibidasDt = (dt.guias || []).reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
-                                          return lbsRecibidasDt > 0 && <span style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{lbsRecibidasDt.toLocaleString()} lbs</span>
+                                          return lbsRecibidasDt > 0 && <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{lbsRecibidasDt.toLocaleString()} lbs</span>
                                         })()}
-                                        {dt.tipo === 'logistica_propia_chofer' && <span style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
+                                        {dt.tipo === 'logistica_propia_chofer' && <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
                                       </div>
                                       {!soloLectura && (
                                         <div style={{ display: 'flex', gap: '6px' }} onClick={e => e.stopPropagation()}>
-                                          <button onClick={() => setEditandoTransp(dt.id)} style={{ background: 'none', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
-                                          <button onClick={async () => { if (!window.confirm(`Eliminar a ${dt.transportistas?.chofer_nombre}? Se borrarán sus guias.`)) return; await supabaseCL.from('guias').delete().eq('despacho_transportista_id', dt.id); await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', d.id).eq('transportista_id', dt.transportista_id); await supabaseCL.from('despacho_transportistas').delete().eq('id', dt.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid rgba(255,255,255,0.3)', color: '#fca5a5', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                                          <button onClick={() => setEditandoTransp(dt.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
+                                          <button onClick={async () => { if (!window.confirm(`Eliminar a ${dt.transportistas?.chofer_nombre}? Se borrarán sus guias.`)) return; await supabaseCL.from('guias').delete().eq('despacho_transportista_id', dt.id); await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', d.id).eq('transportista_id', dt.transportista_id); await supabaseCL.from('despacho_transportistas').delete().eq('id', dt.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
                                         </div>
                                       )}
                                     </div>
