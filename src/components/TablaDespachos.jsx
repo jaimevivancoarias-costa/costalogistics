@@ -661,16 +661,16 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
               <div style={{ fontSize: '10px', color: '#9ca3af' }}>Tab o Enter para moverte entre celdas, como en una hoja de calculo</div>
             </div>
             {(() => {
-              const cols = '90px 100px 70px 100px minmax(150px, 1.3fr) 110px 26px'
+              const cols = '80px 90px 60px 90px 150px 80px 26px'
               return (
                 <div style={{ border: '0.5px solid #bae6fd', borderRadius: '8px', overflow: 'hidden' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '7px 10px', background: '#f0f9ff', alignItems: 'center' }}>
-                    <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>No. Guia</span>
-                    <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>Lbs prog.</span>
-                    <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>Bins</span>
-                    <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>Lbs recibidas</span>
-                    <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>Finca</span>
-                    <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>Piscina</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '7px 10px', background: '#f9fafb', alignItems: 'center' }}>
+                    <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>No. Guia</span>
+                    <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Lbs prog.</span>
+                    <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Bins</span>
+                    <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Lbs recibidas</span>
+                    <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Finca</span>
+                    <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Piscina</span>
                     <span></span>
                   </div>
                   {guias.map((g, i) => (
@@ -800,16 +800,16 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                     <div style={{ fontSize: '10px', color: '#9ca3af' }}>Tab o Enter para moverte rapido</div>
                   </div>
                   {(() => {
-                    const cols = '90px 100px 70px 100px minmax(150px, 1.3fr) 110px 26px'
+                    const cols = '80px 90px 60px 90px 150px 80px 26px'
                     return (
                       <div style={{ border: '0.5px solid #bae6fd', borderRadius: '8px', overflow: 'hidden' }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '7px 10px', background: '#f0f9ff', alignItems: 'center' }}>
-                          <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>No. Guia</span>
-                          <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>Lbs prog.</span>
-                          <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>Bins</span>
-                          <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>Lbs recibidas</span>
-                          <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>Finca</span>
-                          <span style={{ fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '600' }}>Piscina</span>
+                        <div style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '7px 10px', background: '#f9fafb', alignItems: 'center' }}>
+                          <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>No. Guia</span>
+                          <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Lbs prog.</span>
+                          <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Bins</span>
+                          <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Lbs recibidas</span>
+                          <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Finca</span>
+                          <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Piscina</span>
                           <span></span>
                         </div>
                         {b.guias.map((g, gi) => (
@@ -995,10 +995,10 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
       <div style={{ fontSize: '12px', fontWeight: '600', color: '#15803d', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
         {datosExistentes ? 'Editar logística cliente' : 'Logística cliente'}
       </div>
-      <div style={{ background: '#e0f2fe', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', fontSize: '12px', color: '#0369a1' }}>
-        Cliente: <strong>{despacho.clientes?.nombre}</strong> · Lbs prog.: <strong>{despacho.lbs_programadas?.toLocaleString()}</strong>
-        {lbsRecibidasTotal > 0 && <> · Lbs recibidas: <strong style={{ color: lbsRecibidasTotal >= despacho.lbs_programadas ? '#15803d' : '#dc2626' }}>{lbsRecibidasTotal.toLocaleString()}</strong></>}
-        {binsTotal > 0 && <> · Bins total: <strong>{binsTotal}</strong></>}
+      <div style={{ border: '0.5px solid #e5e7eb', borderRadius: '8px', padding: '10px 14px', marginBottom: '14px', fontSize: '12px', color: '#6b7280' }}>
+        Cliente: <strong style={{ color: '#111827' }}>{despacho.clientes?.nombre}</strong>
+        {despacho.fincas?.nombre && <> · Finca: <strong style={{ color: '#111827' }}>{despacho.fincas.nombre}{despacho.piscinas?.numero ? ` P.${despacho.piscinas.numero}` : ''}</strong></>}
+        · Lbs prog.: <strong style={{ color: '#111827' }}>{despacho.lbs_programadas?.toLocaleString()}</strong>
       </div>
       <div style={{ marginBottom: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
