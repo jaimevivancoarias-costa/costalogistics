@@ -1317,9 +1317,9 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
 
       return `
         <div style="border:1px solid #e5e7eb;border-radius:8px;margin-bottom:20px;overflow:hidden;page-break-inside:avoid">
-          <div style="padding:14px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e5e7eb">
-            <span style="font-size:14px;font-weight:700;color:#0B1E33;letter-spacing:0.02em">${tm.gabarras?.nombre || '—'}</span>
-            <span style="font-size:11px;color:#9ca3af">${carros.length} carro${carros.length !== 1 ? 's' : ''} · ${totalLbs.toLocaleString()} lbs · ${totalBins} bins</span>
+          <div style="background:#0B1E33;padding:14px 18px;display:flex;align-items:center;justify-content:space-between">
+            <span style="color:#fff;font-size:14px;font-weight:700;letter-spacing:0.03em">${tm.gabarras?.nombre || '—'}</span>
+            <span style="color:rgba(255,255,255,0.6);font-size:11px">${carros.length} carro${carros.length !== 1 ? 's' : ''} · ${totalLbs.toLocaleString()} lbs · ${totalBins} bins</span>
           </div>
           ${tm.observacion ? `<div style="padding:10px 18px 0 18px;font-size:11px;color:#b45309">${tm.observacion}</div>` : ''}
           <table style="width:100%;border-collapse:collapse">
@@ -1355,17 +1355,17 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   </style>
 </head>
 <body>
-  <div style="display:flex;align-items:flex-end;justify-content:space-between;border-bottom:2px solid #0B1E33;padding-bottom:16px;margin-bottom:26px">
+  <div style="background:#0B1E33;border-radius:8px;padding:16px 22px;margin-bottom:26px;display:flex;align-items:center;justify-content:space-between">
     <div style="display:flex;align-items:center;gap:14px">
-      <img src="https://costalogistics.vercel.app/logo-costalogistics.png" style="height:30px;object-fit:contain" />
+      <img src="https://costalogistics.vercel.app/logo-costalogistics.png" style="height:32px;background:#fff;border-radius:5px;padding:3px 9px;object-fit:contain" />
       <div>
-        <div style="font-size:18px;font-weight:700;color:#0B1E33;letter-spacing:0.03em">PLANIFICACIÓN MARÍTIMA</div>
-        <div style="font-size:11px;color:#9ca3af;margin-top:2px">Aguaje #${aguaje?.numero || ''} / ${aguaje?.anio || new Date().getFullYear()}</div>
+        <div style="color:#fff;font-size:17px;font-weight:700;letter-spacing:0.03em">PLANIFICACIÓN MARÍTIMA</div>
+        <div style="color:rgba(255,255,255,0.55);font-size:11px;margin-top:2px">Aguaje #${aguaje?.numero || ''} / ${aguaje?.anio || new Date().getFullYear()}</div>
       </div>
     </div>
     <div style="text-align:right">
-      <div style="font-size:13px;font-weight:600;color:#111827">${d.fecha}</div>
-      ${d.tipo_despacho === 'externo' ? '<div style="margin-top:5px;font-size:9px;color:#0B1E33;border:1px solid #0B1E33;padding:2px 9px;border-radius:3px;display:inline-block;letter-spacing:0.06em">SERVICIO EXTERNO</div>' : ''}
+      <div style="color:#fff;font-size:13px;font-weight:600">${d.fecha}</div>
+      ${d.tipo_despacho === 'externo' ? '<div style="margin-top:5px;font-size:9px;color:#0B1E33;background:#fff;padding:2px 9px;border-radius:3px;display:inline-block;letter-spacing:0.06em;font-weight:600">SERVICIO EXTERNO</div>' : ''}
     </div>
   </div>
 
