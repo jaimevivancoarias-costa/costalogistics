@@ -2128,7 +2128,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                         <span style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>{colapsado ? '▶' : '▼'}</span>
                                         <div>
                                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                                            <span style={{ fontWeight: '500', fontSize: '13px', color: '#111827', textTransform: 'uppercase' }}>{dt.transportistas?.chofer_nombre}</span>
+                                            <span style={{ fontWeight: '600', fontSize: '14px', color: '#0B1E33', textTransform: 'uppercase' }}>{dt.transportistas?.chofer_nombre}</span>
                                             <span style={{ fontSize: '12px', color: '#9ca3af', fontFamily: 'monospace', textTransform: 'uppercase' }}>{dt.transportistas?.placa}</span>
                                             <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
                                             {dt.tipo === 'logistica_propia_chofer' && <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
@@ -2148,7 +2148,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                     {!colapsado && (
                                       <>
                                         {dt.guias?.length > 0 && (
-                                          <div style={{ borderTop: '0.5px solid #e5e7eb', background: '#f9fafb' }}>
+                                          <div style={{ borderTop: '0.5px solid #e5e7eb', background: '#fff' }}>
                                             {dt.guias.map((g, gi) => (
                                               <div key={gi} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '8px 16px', fontSize: '12px', borderTop: gi > 0 ? '0.5px solid #e5e7eb' : 'none' }}>
                                                 <span style={{ fontWeight: '500', color: '#0C447C' }}>#{g.numero_guia}</span>
