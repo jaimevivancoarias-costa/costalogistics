@@ -1169,6 +1169,18 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       piscina_numero: f.piscinas?.[0]?.numero || null,
       lbs_programadas: parseFloat(f.lbs_programadas) || 0,
     }))
+    console.log('FINCAS ADICIONALES A GUARDAR:', JSON.stringify(fincasAdicionales))
+    console.log('FINCA PRINCIPAL:', finca_id, piscina_id)
+    const finca_id = listaFincas[0]?.finca_id || null
+    const piscina_id = listaFincas[0]?.piscinas?.[0]?.id || null
+    const fincasAdicionales = listaFincas.slice(1).map(f => ({
+      finca_id: f.finca_id,
+      finca_nombre: f.finca_nombre,
+      piscinas: f.piscinas,
+      piscina_id: f.piscinas?.[0]?.id || null,
+      piscina_numero: f.piscinas?.[0]?.numero || null,
+      lbs_programadas: parseFloat(f.lbs_programadas) || 0,
+    }))
     const lbsAutoCalculado = listaFincas.reduce((s, f) => s + (parseFloat(f.lbs_programadas) || 0), 0)
     const lbsFinal = parseFloat(editValues.lbs_programadas) || lbsAutoCalculado || 0
     const binsFinal = parseInt(editValues.bins_programados) || Math.ceil(lbsFinal / 1000) || 0
