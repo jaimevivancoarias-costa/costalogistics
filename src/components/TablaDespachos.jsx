@@ -2123,17 +2123,22 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 ) : (
                                   <>
                                     <div onClick={() => setTransportistasColapsados(prev => ({ ...prev, [dt.id]: !prev[dt.id] }))}
-                                      style={{ background: '#fff', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
-                                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                                        <span style={{ fontSize: '10px', color: '#9ca3af' }}>{colapsado ? '▶' : '▼'}</span>
-                                        <span style={{ fontWeight: '600', fontSize: '14px', color: '#0B1E33', textTransform: 'uppercase' }}>{dt.transportistas?.chofer_nombre}</span>
-                                        <span style={{ fontSize: '12px', color: '#9ca3af', fontFamily: 'monospace', textTransform: 'uppercase' }}>{dt.transportistas?.placa}</span>
-                                        <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
-                                        {(() => {
-                                          const lbsRecibidasDt = (dt.guias || []).reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
-                                          return lbsRecibidasDt > 0 && <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{lbsRecibidasDt.toLocaleString()} lbs</span>
-                                        })()}
-                                        {dt.tipo === 'logistica_propia_chofer' && <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
+                                      style={{ background: '#fff', padding: '12px 16px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', cursor: 'pointer', borderBottom: '0.5px solid #e5e7eb' }}>
+                                      <div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                          <span style={{ fontSize: '10px', color: '#9ca3af' }}>{colapsado ? '▶' : '▼'}</span>
+                                          <span style={{ fontWeight: '600', fontSize: '14px', color: '#0B1E33', textTransform: 'uppercase' }}>{dt.transportistas?.chofer_nombre}</span>
+                                          <span style={{ fontSize: '12px', color: '#9ca3af', fontFamily: 'monospace', textTransform: 'uppercase' }}>{dt.transportistas?.placa}</span>
+                                          <span style={{ fontSize: '11px', color: '#9ca3af' }}>{[dt.transportistas?.chofer_cedula ? `CI ${dt.transportistas.chofer_cedula}` : null, dt.transportistas?.chofer_celular || null].filter(Boolean).join(' · ')}</span>
+                                        </div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', marginLeft: '18px' }}>
+                                          <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
+                                          {(() => {
+                                            const lbsRecibidasDt = (dt.guias || []).reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
+                                            return lbsRecibidasDt > 0 && <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{lbsRecibidasDt.toLocaleString()} lbs</span>
+                                          })()}
+                                          {dt.tipo === 'logistica_propia_chofer' && <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
+                                        </div>
                                       </div>
                                       {!soloLectura && (
                                         <div style={{ display: 'flex', gap: '6px' }} onClick={e => e.stopPropagation()}>
@@ -2141,9 +2146,6 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                           <button onClick={async () => { if (!window.confirm(`Eliminar a ${dt.transportistas?.chofer_nombre}? Se borrarán sus guias.`)) return; await supabaseCL.from('guias').delete().eq('despacho_transportista_id', dt.id); await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', d.id).eq('transportista_id', dt.transportista_id); await supabaseCL.from('despacho_transportistas').delete().eq('id', dt.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
                                         </div>
                                       )}
-                                    </div>
-                                    <div style={{ padding: '7px 16px', fontSize: '11px', color: '#9ca3af', background: '#fff', borderBottom: '0.5px solid #e5e7eb' }}>
-                                      {[dt.transportistas?.chofer_cedula ? `CI ${dt.transportistas.chofer_cedula}` : null, dt.transportistas?.chofer_celular || null].filter(Boolean).join(' · ')}
                                     </div>
                                     {!colapsado && (
                                       <>
