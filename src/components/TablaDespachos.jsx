@@ -2123,21 +2123,21 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 ) : (
                                   <>
                                     <div onClick={() => setTransportistasColapsados(prev => ({ ...prev, [dt.id]: !prev[dt.id] }))}
-                                      style={{ background: '#fff', padding: '12px 16px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', cursor: 'pointer', borderBottom: '0.5px solid #e5e7eb' }}>
+                                      style={{ background: '#fff', padding: '12px 16px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', cursor: 'pointer' }}>
                                       <div>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                                           <span style={{ fontSize: '10px', color: '#9ca3af' }}>{colapsado ? '▶' : '▼'}</span>
                                           <span style={{ fontWeight: '600', fontSize: '14px', color: '#0B1E33', textTransform: 'uppercase' }}>{dt.transportistas?.chofer_nombre}</span>
                                           <span style={{ fontSize: '12px', color: '#9ca3af', fontFamily: 'monospace', textTransform: 'uppercase' }}>{dt.transportistas?.placa}</span>
-                                          <span style={{ fontSize: '11px', color: '#9ca3af' }}>{[dt.transportistas?.chofer_cedula ? `CI ${dt.transportistas.chofer_cedula}` : null, dt.transportistas?.chofer_celular || null].filter(Boolean).join(' · ')}</span>
-                                        </div>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', marginLeft: '18px' }}>
                                           <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
                                           {(() => {
                                             const lbsRecibidasDt = (dt.guias || []).reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
                                             return lbsRecibidasDt > 0 && <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{lbsRecibidasDt.toLocaleString()} lbs</span>
                                           })()}
                                           {dt.tipo === 'logistica_propia_chofer' && <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
+                                        </div>
+                                        <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px', marginLeft: '18px' }}>
+                                          {[dt.transportistas?.chofer_cedula ? `CI ${dt.transportistas.chofer_cedula}` : null, dt.transportistas?.chofer_celular || null].filter(Boolean).join(' · ')}
                                         </div>
                                       </div>
                                       {!soloLectura && (
@@ -2151,23 +2151,14 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       <>
                                         {dt.guias?.length > 0 && (
                                           <>
-                                            <table style={{ width: '100%', borderCollapse: 'collapse', borderTop: '0.5px solid #e5e7eb' }}>
-                                              <thead>
-                                                <tr>
-                                                  <th style={{ textAlign: 'left', padding: '6px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Guia</th>
-                                                  <th style={{ textAlign: 'left', padding: '6px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Finca</th>
-                                                  <th style={{ textAlign: 'right', padding: '6px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Bins</th>
-                                                  <th style={{ textAlign: 'right', padding: '6px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Lbs prog.</th>
-                                                  <th style={{ textAlign: 'right', padding: '6px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Lbs recibidas</th>
-                                                </tr>
-                                              </thead>
+                                            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                               <tbody>
                                                 {dt.guias.map((g, gi) => {
                                                   const progNum = parseFloat(g.lbs_programadas) || 0
                                                   const recNum = g.lbs_recibidas
                                                   const difiere = recNum !== null && progNum > 0 && recNum !== progNum
                                                   return (
-                                                    <tr key={gi} style={{ borderTop: '0.5px solid #e5e7eb' }}>
+                                                    <tr key={gi} style={{ borderTop: gi > 0 ? '0.5px solid #e5e7eb' : 'none' }}>
                                                       <td style={{ padding: '8px 16px', fontSize: '13px', fontWeight: '600', color: '#0C447C' }}>#{g.numero_guia}</td>
                                                       <td style={{ padding: '8px 16px', fontSize: '13px', color: '#374151', textTransform: 'uppercase' }}>{g.fincas?.nombre}{g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</td>
                                                       <td style={{ padding: '8px 16px', fontSize: '13px', textAlign: 'right', color: '#9ca3af' }}>{g.bins}</td>
