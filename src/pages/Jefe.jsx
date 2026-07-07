@@ -392,6 +392,7 @@ export default function Jefe({ soloLectura = false }) {
       despIds.includes(dt.despacho_id) &&
       (dt.tipo === 'terrestre' || dt.tipo === 'logistica_propia_chofer')
     )
+    const dtsTodosTipos = dashDTs.filter(dt => despIds.includes(dt.despacho_id))
     const guiasCliente = dashGuias.filter(g => despIds.includes(g.despacho_id))
     const lbs_recibidas = guiasCliente.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
     const bins_total = dts.reduce((s, dt) => s + (dt.bins_total || 0), 0)
@@ -404,7 +405,7 @@ export default function Jefe({ soloLectura = false }) {
       sellos_plastico: dts.reduce((s, dt) => s + (dt.sellos_plastico || 0), 0),
       sellos_botella:  dts.reduce((s, dt) => s + (dt.sello_botella || 0), 0),
       fajas:           dts.reduce((s, dt) => s + (dt.fajas || 0), 0),
-      metabisulfito:   dts.reduce((s, dt) => s + (dt.meta_entregado || 0), 0),
+      metabisulfito:   dtsTodosTipos.reduce((s, dt) => s + (dt.meta_entregado || 0), 0),
     }
     const preciosMap = Object.fromEntries(precios.map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
     const pctAdmin = preciosMap.gastos_admin / 100
@@ -888,7 +889,7 @@ export default function Jefe({ soloLectura = false }) {
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right">${fL(g.lbs_prog)}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right">${fL(g.lbs_recib)}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.dif < 0 ? '#dc2626' : '#15803d'};font-weight:500">${fL(g.dif)}</td>
-                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.meta > 0 ? '#dc2626' : '#9ca3af'}">${g.meta > 0 ? g.meta : '—'}</td>
+                    <td style=\"padding:4px 8px;border:1px solid #dde1e6;text-align:right\">${g.meta > 0 ? `<span style=\"background:#fef2f2;color:#991b1b;font-weight:700;padding:2px 8px;border-radius:20px;font-size:9px\">${g.meta} kg</span>` : '<span style=\"color:#9ca3af\">—</span>'}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.sal > 0 ? '#dc2626' : '#9ca3af'}">${g.sal > 0 ? g.sal : '—'}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap">$ ${f.tarifa_t.toFixed(4)}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(g.total)}</td>
@@ -1278,7 +1279,12 @@ export default function Jefe({ soloLectura = false }) {
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(g.lbs_prog)}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(g.lbs_recib)}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: g.dif < 0 ? '#dc2626' : '#15803d', fontWeight: '500' }}>{fmtLbs(g.dif)}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: g.meta > 0 ? '#dc2626' : '#9ca3af' }}>{g.meta > 0 ? g.meta : '—'}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>
+                              {g.meta > 0
+                                ? <span style={{ background: '#fef2f2', color: '#991b1b', fontWeight: '700', padding: '2px 8px', borderRadius: '20px', fontSize: '10px' }}>{g.meta} kg</span>
+                                : <span style={{ color: '#9ca3af' }}>—</span>
+                              }
+                            </td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: g.sal > 0 ? '#dc2626' : '#9ca3af' }}>{g.sal > 0 ? g.sal : '—'}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {f.tarifa_t.toFixed(4)}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(g.total)}</td>
