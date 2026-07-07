@@ -661,7 +661,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
               <div style={{ fontSize: '10px', color: '#9ca3af' }}>Tab o Enter para moverte entre celdas, como en una hoja de calculo</div>
             </div>
             {(() => {
-              const cols = '80px 90px 60px 90px 150px 80px 26px'
+              const cols = '1fr 1fr 0.8fr 1fr 1.5fr 1fr 26px'
               return (
                 <div style={{ border: '0.5px solid #bae6fd', borderRadius: '8px', overflow: 'hidden' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '7px 10px', background: '#f9fafb', alignItems: 'center' }}>
@@ -800,7 +800,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                     <div style={{ fontSize: '10px', color: '#9ca3af' }}>Tab o Enter para moverte rapido</div>
                   </div>
                   {(() => {
-                    const cols = '80px 90px 60px 90px 150px 80px 26px'
+                    const cols = '1fr 1fr 0.8fr 1fr 1.5fr 1fr 26px'
                     return (
                       <div style={{ border: '0.5px solid #bae6fd', borderRadius: '8px', overflow: 'hidden' }}>
                         <div style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '7px 10px', background: '#f9fafb', alignItems: 'center' }}>
