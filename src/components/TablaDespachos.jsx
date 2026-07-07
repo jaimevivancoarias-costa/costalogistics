@@ -1034,6 +1034,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   const editFincasListRef = useRef([])
   const [editAgregandoFinca, setEditAgregandoFinca] = useState(false)
   const [editFincaForm, setEditFincaForm] = useState({ finca_id: '', piscinas: [], lbs_programadas: '' })
+  const [lbsEditadoManualmente, setLbsEditadoManualmente] = useState(false)
+  const [binsEditadoManualmente, setBinsEditadoManualmente] = useState(false)
 
   useEffect(() => { if (aguajeId) { cargarDespachos(); cargarCatalogos() } }, [aguajeId])
   useEffect(() => {
@@ -1128,6 +1130,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     setEditandoDespacho(d.id)
     setEditAgregandoFinca(false)
     setEditFincaForm({ finca_id: '', piscinas: [], lbs_programadas: '' })
+    setLbsEditadoManualmente(false)
+    setBinsEditadoManualmente(false)
     // Construir lista unificada de fincas
     const fincasPrincipal = d.finca_id ? [{
       finca_id: d.finca_id,
@@ -1168,8 +1172,12 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       lbs_programadas: parseFloat(f.lbs_programadas) || 0,
     }))
     const lbsAutoCalculado = listaFincas.reduce((s, f) => s + (parseFloat(f.lbs_programadas) || 0), 0)
-    const lbsFinal = parseFloat(editValues.lbs_programadas) || lbsAutoCalculado || 0
-    const binsFinal = parseInt(editValues.bins_programados) || Math.ceil(lbsFinal / 1000) || 0
+    const lbsFinal = lbsEditadoManualmente
+      ? (parseFloat(editValues.lbs_programadas) || 0)
+      : (lbsAutoCalculado || parseFloat(editValues.lbs_programadas) || 0)
+    const binsFinal = binsEditadoManualmente
+      ? (parseInt(editValues.bins_programados) || 0)
+      : (parseInt(editValues.bins_programados) || Math.ceil(lbsFinal / 1000) || 0)
     await supabaseCL.from('despachos').update({
       fecha: editValues.fecha || null,
       aguaje_id: editValues.aguaje_id || null,
@@ -1988,11 +1996,11 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px', paddingTop: '12px', borderTop: '0.5px solid #e5e7eb' }}>
                                     <div>
                                       <label style={lbl}>Lbs totales (editable)</label>
-                                      <input type="number" style={inp} value={editValues.lbs_programadas} onChange={e => setEditValues(v => ({ ...v, lbs_programadas: e.target.value }))} placeholder={editFincasList.reduce((s, f) => s + (parseFloat(f.lbs_programadas) || 0), 0) || ''} />
+                                      <input type="number" style={inp} value={editValues.lbs_programadas} onChange={e => { setEditValues(v => ({ ...v, lbs_programadas: e.target.value })); setLbsEditadoManualmente(true) }} placeholder={editFincasList.reduce((s, f) => s + (parseFloat(f.lbs_programadas) || 0), 0) || ''} />
                                     </div>
                                     <div>
                                       <label style={lbl}>Bins (auto, corregible)</label>
-                                      <input type="number" style={inp} value={editValues.bins_programados} onChange={e => setEditValues(v => ({ ...v, bins_programados: e.target.value }))} placeholder="calculado" />
+                                      <input type="number" style={inp} value={editValues.bins_programados} onChange={e => { setEditValues(v => ({ ...v, bins_programados: e.target.value })); setBinsEditadoManualmente(true) }} placeholder="calculado" />
                                     </div>
                                   </div>
                                 )}
