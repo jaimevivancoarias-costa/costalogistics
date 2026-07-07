@@ -1153,10 +1153,11 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     })
   }
 
-  async function guardarEdicionDespacho(d) {
-    const finca_id = editFincasList[0]?.finca_id || null
-    const piscina_id = editFincasList[0]?.piscinas?.[0]?.id || null
-    const fincasAdicionales = editFincasList.slice(1).map(f => ({
+  async function guardarEdicionDespacho(d, fincasListSnapshot) {
+    const listaFincas = fincasListSnapshot || editFincasList
+    const finca_id = listaFincas[0]?.finca_id || null
+    const piscina_id = listaFincas[0]?.piscinas?.[0]?.id || null
+    const fincasAdicionales = listaFincas.slice(1).map(f => ({
       finca_id: f.finca_id,
       finca_nombre: f.finca_nombre,
       piscinas: f.piscinas,
@@ -1164,7 +1165,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       piscina_numero: f.piscinas?.[0]?.numero || null,
       lbs_programadas: parseFloat(f.lbs_programadas) || 0,
     }))
-    const lbsAutoCalculado = editFincasList.reduce((s, f) => s + (parseFloat(f.lbs_programadas) || 0), 0)
+    const lbsAutoCalculado = listaFincas.reduce((s, f) => s + (parseFloat(f.lbs_programadas) || 0), 0)
     const lbsFinal = parseFloat(editValues.lbs_programadas) || lbsAutoCalculado || 0
     const binsFinal = parseInt(editValues.bins_programados) || Math.ceil(lbsFinal / 1000) || 0
     await supabaseCL.from('despachos').update({
@@ -1639,7 +1640,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       { label: 'Fecha', value: d.fecha || '—' },
                                       { label: 'Lbs programadas', value: d.lbs_programadas?.toLocaleString() || '—' },
                                       { label: 'Bins', value: d.bins_programados || '—' },
-                                      { label: 'Finca', value: [d.fincas?.nombre ? `${d.fincas.nombre}${d.piscinas?.numero ? ` P.${d.piscinas.numero}` : ''}` : null, ...((d.fincas_adicionales || []).map(f => `${f.finca_nombre}${formatPiscinas(f) ? ` ${formatPiscinas(f)}` : ''}`))].filter(Boolean).join(' / ') || '—' },
+                                      { label: 'Finca', value: null, esFincas: true },
                                       ...(d.tipo_despacho === 'externo' ? [
                                         { label: 'Origen', value: d.destino_externo || '—' },
                                         { label: 'Piscinas', value: d.piscinas_externo || '—' },
@@ -1648,7 +1649,22 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                     ].map((item, i) => (
                                       <div key={i}>
                                         <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '2px' }}>{item.label}</div>
-                                        <div style={{ fontSize: '12px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
+                                        {item.esFincas ? (
+                                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '2px' }}>
+                                            {[
+                                              d.finca_id ? { nombre: d.fincas?.nombre || d.finca_id, piscinas: d.piscinas?.numero ? `P.${d.piscinas.numero}` : '', lbs: null } : null,
+                                              ...((d.fincas_adicionales || []).map(f => ({ nombre: f.finca_nombre || f.finca_id, piscinas: formatPiscinas(f), lbs: f.lbs_programadas || null })))
+                                            ].filter(Boolean).map((f, fi) => (
+                                              <div key={fi} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+                                                <span style={{ fontWeight: '500', color: '#111827' }}>{f.nombre}</span>
+                                                {f.piscinas && <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '10px', padding: '1px 6px', borderRadius: '20px' }}>{f.piscinas}</span>}
+                                                {f.lbs && <span style={{ color: '#6b7280', fontSize: '11px' }}>{parseFloat(f.lbs).toLocaleString()} lbs</span>}
+                                              </div>
+                                            ))}
+                                          </div>
+                                        ) : (
+                                          <div style={{ fontSize: '12px', color: '#111827', fontWeight: '500' }}>{item.value}</div>
+                                        )}
                                       </div>
                                     ))}
                                   </div>
@@ -1992,7 +2008,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 )}
                               </div>
                               <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                                <button onClick={() => guardarEdicionDespacho(d)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>Guardar cambios</button>
+                                <button onClick={() => guardarEdicionDespacho(d, editFincasList)} style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>Guardar cambios</button>
                                 <button onClick={() => setEditandoDespacho(null)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '9px 14px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>Cancelar</button>
                               </div>
                             </div>
