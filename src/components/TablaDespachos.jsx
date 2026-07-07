@@ -2152,6 +2152,15 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                         {dt.guias?.length > 0 && (
                                           <>
                                             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                              <thead>
+                                                <tr>
+                                                  <th style={{ textAlign: 'left', padding: '4px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Guia</th>
+                                                  <th style={{ textAlign: 'left', padding: '4px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Finca</th>
+                                                  <th style={{ textAlign: 'right', padding: '4px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Bins</th>
+                                                  <th style={{ textAlign: 'right', padding: '4px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Lbs prog.</th>
+                                                  <th style={{ textAlign: 'right', padding: '4px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Lbs recibidas</th>
+                                                </tr>
+                                              </thead>
                                               <tbody>
                                                 {dt.guias.map((g, gi) => {
                                                   const progNum = parseFloat(g.lbs_programadas) || 0
