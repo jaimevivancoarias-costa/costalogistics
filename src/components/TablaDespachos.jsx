@@ -1137,7 +1137,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       finca_id: d.finca_id,
       finca_nombre: d.fincas?.nombre || d.finca_id,
       piscinas: d.piscina_id ? [{ id: d.piscina_id, numero: d.piscinas?.numero || '?' }] : [],
-      lbs_programadas: '',
+      lbs_programadas: d.finca_principal_lbs ?? '',
     }] : []
     const fincasAd = (d.fincas_adicionales || []).map(fa => ({
       finca_id: fa.finca_id,
@@ -1163,6 +1163,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     const listaFincas = editFincasList
     const finca_id = listaFincas[0]?.finca_id || null
     const piscina_id = listaFincas[0]?.piscinas?.[0]?.id || null
+    const finca_principal_lbs = parseFloat(listaFincas[0]?.lbs_programadas) || null
     const fincasAdicionales = listaFincas.slice(1).map(f => ({
       finca_id: f.finca_id,
       finca_nombre: f.finca_nombre,
@@ -1184,6 +1185,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       cliente_id: editValues.cliente_id || null,
       finca_id,
       piscina_id,
+      finca_principal_lbs,
       fincas_adicionales: fincasAdicionales,
       lbs_programadas: lbsFinal,
       bins_programados: binsFinal,
