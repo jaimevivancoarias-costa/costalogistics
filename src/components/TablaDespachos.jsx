@@ -424,6 +424,24 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   )
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
   const binsTotal = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+  const guiaInputId = (i, col) => `guia-${i}-${col}`
+  const focoPendienteRef = useRef(null)
+  function manejarTeclaGuia(e, i, col, alFinal) {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    const siguiente = document.getElementById(guiaInputId(i + 1, col))
+    if (siguiente) { siguiente.focus(); siguiente.select?.() }
+    else { alFinal() }
+  }
+  useEffect(() => {
+    if (focoPendienteRef.current) {
+      const { col } = focoPendienteRef.current
+      const rowIndex = guias.length - 1
+      const el = document.getElementById(guiaInputId(rowIndex, col))
+      if (el) { el.focus(); el.select?.() }
+      focoPendienteRef.current = null
+    }
+  }, [guias.length])
 
   useEffect(() => {
     if (!transportistaExistente) return
@@ -471,6 +489,27 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           .then(({ data }) => setPiscinasPorFincaBloques(p => ({ ...p, [fincaId]: (data || []).sort((a, b) => parseInt(a.numero) - parseInt(b.numero)) })))
       }
     })
+  }, [bloques])
+  const guiaInputIdBloque = (bIdx, i, col) => `guiab-${bIdx}-${i}-${col}`
+  const focoPendienteBloqueRef = useRef(null)
+  function manejarTeclaGuiaBloque(e, bIdx, i, col, alFinal) {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    const siguiente = document.getElementById(guiaInputIdBloque(bIdx, i + 1, col))
+    if (siguiente) { siguiente.focus(); siguiente.select?.() }
+    else { alFinal() }
+  }
+  useEffect(() => {
+    if (focoPendienteBloqueRef.current) {
+      const { bIdx, col } = focoPendienteBloqueRef.current
+      const bloque = bloques[bIdx]
+      if (bloque) {
+        const rowIndex = bloque.guias.length - 1
+        const el = document.getElementById(guiaInputIdBloque(bIdx, rowIndex, col))
+        if (el) { el.focus(); el.select?.() }
+      }
+      focoPendienteBloqueRef.current = null
+    }
   }, [bloques])
 
   function agregarBloque() { setBloques(prev => [...prev, crearBloqueVacio()]) }
@@ -617,44 +656,77 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           </div>
 
           <div style={{ marginBottom: '14px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
               <div style={{ fontSize: '11px', fontWeight: '600', color: '#0369a1', textTransform: 'uppercase' }}>Guias ({guias.length}) — Bins total: {binsTotal}</div>
-              <button onClick={agregarGuia} style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '4px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Agregar guia</button>
+              <div style={{ fontSize: '10px', color: '#9ca3af' }}>Tab o Enter para moverte entre celdas, como en una hoja de calculo</div>
             </div>
-            {guias.map((g, i) => (
-              <div key={i} style={{ background: '#fff', border: '0.5px solid #bae6fd', borderRadius: '8px', padding: '12px', marginBottom: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: '500', color: '#0369a1' }}>Guia {i + 1}</span>
-                  {guias.length > 1 && <button onClick={() => quitarGuia(i)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 8px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr 1fr', gap: '10px' }}>
-                  <div><label style={lblV}>No. Guia *</label><input style={inpG} value={g.numero_guia} onChange={e => setGuia(i, 'numero_guia', e.target.value)} placeholder="ej. 3022" /></div>
-                  <div><label style={lblV}>Lbs recibidas</label><input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => { setGuia(i, 'lbs_recibidas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setGuia(i, 'bins', Math.ceil(lbs / 1000)) }} placeholder="0" /></div>
-                  <div><label style={lblV}>Bins</label><input type="number" inputMode="numeric" style={inpG} value={g.bins} onChange={e => setGuia(i, 'bins', e.target.value)} placeholder="0" /></div>
-                  <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setGuia(i, 'lbs_programadas', e.target.value)} placeholder="0" /></div>
-                  <div><label style={lbl}>Finca origen</label>
-                    {despacho.tipo_despacho === 'externo'
-                      ? <input style={inp} value={g.finca_id || ''} onChange={e => setGuia(i, 'finca_id', e.target.value)} placeholder="ej. Finca Las Palmas..." />
-                      : <>
-                          <SearchSelect options={g.otraFinca ? fincas : (fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas)} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
-                          {fincasDelDespacho.length > 0 && (
-                            <button onClick={() => { setGuia(i, 'otraFinca', !g.otraFinca); setGuia(i, 'finca_id', ''); setGuia(i, 'piscina_id', '') }}
-                              style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '10px', cursor: 'pointer', padding: '3px 0', textDecoration: 'underline' }}>
-                              {g.otraFinca ? 'Volver a fincas planificadas' : '+ Otra finca (no planificada)'}
-                            </button>
-                          )}
-                        </>
-                    }
-                  </div>
-                  <div><label style={lbl}>Piscina</label>
-                    {despacho.tipo_despacho === 'externo'
-                      ? <input style={inp} value={g.piscina_id || ''} onChange={e => setGuia(i, 'piscina_id', e.target.value)} placeholder="ej. P.1, P.2..." />
-                      : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
-                    }
-                  </div>
-                </div>
-              </div>
-            ))}
+            <div style={{ border: '0.5px solid #bae6fd', borderRadius: '8px', overflow: 'hidden' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ background: '#f0f9ff' }}>
+                    <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'left', fontWeight: '600' }}>No. Guia</th>
+                    <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'right', fontWeight: '600' }}>Lbs prog.</th>
+                    <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'right', fontWeight: '600' }}>Bins</th>
+                    <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'right', fontWeight: '600' }}>Lbs recibidas</th>
+                    <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'left', fontWeight: '600' }}>Finca</th>
+                    <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'left', fontWeight: '600' }}>Piscina</th>
+                    <th style={{ width: '28px' }}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {guias.map((g, i) => (
+                    <tr key={i} style={{ borderTop: '0.5px solid #e5e7eb' }}>
+                      <td style={{ padding: '4px 8px' }}>
+                        <input id={guiaInputId(i, 'numero')} value={g.numero_guia} onChange={e => setGuia(i, 'numero_guia', e.target.value)}
+                          onKeyDown={e => manejarTeclaGuia(e, i, 'numero', () => { focoPendienteRef.current = { col: 'numero' }; agregarGuia() })}
+                          placeholder="ej. 3022" style={{ width: '90px', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                      </td>
+                      <td style={{ padding: '4px 8px' }}>
+                        <input id={guiaInputId(i, 'lbsprog')} type="number" inputMode="numeric" value={g.lbs_programadas}
+                          onChange={e => { setGuia(i, 'lbs_programadas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setGuia(i, 'bins', Math.ceil(lbs / 1000)) }}
+                          onKeyDown={e => manejarTeclaGuia(e, i, 'lbsprog', () => { focoPendienteRef.current = { col: 'lbsprog' }; agregarGuia() })}
+                          placeholder="0" style={{ width: '90px', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'right' }} />
+                      </td>
+                      <td style={{ padding: '4px 8px' }}>
+                        <input id={guiaInputId(i, 'bins')} type="number" inputMode="numeric" value={g.bins} onChange={e => setGuia(i, 'bins', e.target.value)}
+                          onKeyDown={e => manejarTeclaGuia(e, i, 'bins', () => { focoPendienteRef.current = { col: 'bins' }; agregarGuia() })}
+                          placeholder="0" style={{ width: '60px', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'right' }} />
+                      </td>
+                      <td style={{ padding: '4px 8px' }}>
+                        <input id={guiaInputId(i, 'lbsrec')} type="number" inputMode="numeric" value={g.lbs_recibidas}
+                          onChange={e => { setGuia(i, 'lbs_recibidas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setGuia(i, 'bins', Math.ceil(lbs / 1000)) }}
+                          onKeyDown={e => manejarTeclaGuia(e, i, 'lbsrec', () => { focoPendienteRef.current = { col: 'lbsrec' }; agregarGuia() })}
+                          placeholder="0" style={{ width: '90px', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'right' }} />
+                      </td>
+                      <td style={{ padding: '4px 8px', minWidth: '140px' }}>
+                        {despacho.tipo_despacho === 'externo'
+                          ? <input value={g.finca_id || ''} onChange={e => setGuia(i, 'finca_id', e.target.value)} placeholder="Finca..." style={{ width: '100%', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                          : <>
+                              <SearchSelect options={g.otraFinca ? fincas : (fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas)} value={g.finca_id} onChange={v => { setGuia(i, 'finca_id', v); if (!g.otraFinca) { const pis = fincasDelDespacho.find(f => f.id === v)?.piscinas || []; setGuia(i, 'piscina_id', pis.length === 1 ? pis[0].id : '') } }} placeholder="Finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                              {fincasDelDespacho.length > 0 && (
+                                <button onClick={() => { setGuia(i, 'otraFinca', !g.otraFinca); setGuia(i, 'finca_id', ''); setGuia(i, 'piscina_id', '') }}
+                                  style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '9px', cursor: 'pointer', padding: '2px 0', textDecoration: 'underline' }}>
+                                  {g.otraFinca ? 'Fincas planificadas' : '+ Otra finca'}
+                                </button>
+                              )}
+                            </>
+                        }
+                      </td>
+                      <td style={{ padding: '4px 8px', minWidth: '90px' }}>
+                        {despacho.tipo_despacho === 'externo'
+                          ? <input value={g.piscina_id || ''} onChange={e => setGuia(i, 'piscina_id', e.target.value)} placeholder="P.1..." style={{ width: '100%', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                          : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+                        }
+                      </td>
+                      <td style={{ padding: '4px 8px', textAlign: 'center' }}>
+                        {guias.length > 1 && <button onClick={() => quitarGuia(i)} style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: '13px', cursor: 'pointer' }}>✕</button>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <button onClick={agregarGuia} style={{ marginTop: '8px', background: 'none', border: '1px dashed #0369a1', color: '#0369a1', padding: '5px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Agregar guia</button>
           </div>
 
           {renderMateriales(materiales, setMat, multiplicador, setMultiplicador)}
@@ -734,42 +806,75 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                 <div style={{ marginTop: '10px', marginBottom: '10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                     <div style={{ fontSize: '11px', fontWeight: '600', color: '#0369a1', textTransform: 'uppercase' }}>Guias ({b.guias.length}) — Bins total: {binsTotalBloque}</div>
-                    <button onClick={() => agregarGuiaBloque(idx)} style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '4px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Agregar guia</button>
+                    <div style={{ fontSize: '10px', color: '#9ca3af' }}>Tab o Enter para moverte rapido</div>
                   </div>
-                  {b.guias.map((g, gi) => (
-                    <div key={gi} style={{ background: '#f8faff', border: '0.5px solid #bae6fd', borderRadius: '8px', padding: '10px', marginBottom: '8px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                        <span style={{ fontSize: '12px', fontWeight: '500', color: '#0369a1' }}>Guia {gi + 1}</span>
-                        {b.guias.length > 1 && <button onClick={() => quitarGuiaBloque(idx, gi)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '2px 7px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>}
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr 1fr', gap: '10px' }}>
-                        <div><label style={lblV}>No. Guia *</label><input style={inpG} value={g.numero_guia} onChange={e => setBloqueGuia(idx, gi, 'numero_guia', e.target.value)} placeholder="ej. 3022" /></div>
-                        <div><label style={lblV}>Lbs recibidas</label><input type="number" inputMode="numeric" style={inpG} value={g.lbs_recibidas} onChange={e => { setBloqueGuia(idx, gi, 'lbs_recibidas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setBloqueGuia(idx, gi, 'bins', Math.ceil(lbs / 1000)) }} placeholder="0" /></div>
-                        <div><label style={lblV}>Bins</label><input type="number" inputMode="numeric" style={inpG} value={g.bins} onChange={e => setBloqueGuia(idx, gi, 'bins', e.target.value)} placeholder="0" /></div>
-                        <div><label style={lbl}>Lbs programadas</label><input type="number" inputMode="numeric" style={inp} value={g.lbs_programadas} onChange={e => setBloqueGuia(idx, gi, 'lbs_programadas', e.target.value)} placeholder="0" /></div>
-                        <div><label style={lbl}>Finca origen</label>
-                          {despacho.tipo_despacho === 'externo'
-                            ? <input style={inp} value={g.finca_id || ''} onChange={e => setBloqueGuia(idx, gi, 'finca_id', e.target.value)} placeholder="ej. Finca Las Palmas..." />
-                            : <>
-                                <SearchSelect options={g.otraFinca ? fincas : (fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas)} value={g.finca_id} onChange={v => setBloqueGuia(idx, gi, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
-                                {fincasDelDespacho.length > 0 && (
-                                  <button onClick={() => { setBloqueGuia(idx, gi, 'otraFinca', !g.otraFinca); setBloqueGuia(idx, gi, 'finca_id', ''); setBloqueGuia(idx, gi, 'piscina_id', '') }}
-                                    style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '10px', cursor: 'pointer', padding: '3px 0', textDecoration: 'underline' }}>
-                                    {g.otraFinca ? 'Volver a fincas planificadas' : '+ Otra finca (no planificada)'}
-                                  </button>
-                                )}
-                              </>
-                          }
-                        </div>
-                        <div><label style={lbl}>Piscina</label>
-                          {despacho.tipo_despacho === 'externo'
-                            ? <input style={inp} value={g.piscina_id || ''} onChange={e => setBloqueGuia(idx, gi, 'piscina_id', e.target.value)} placeholder="ej. P.1, P.2..." />
-                            : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFincaBloques[g.finca_id] || []} value={g.piscina_id} onChange={v => setBloqueGuia(idx, gi, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
-                          }
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                  <div style={{ border: '0.5px solid #bae6fd', borderRadius: '8px', overflow: 'hidden' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                      <thead>
+                        <tr style={{ background: '#f0f9ff' }}>
+                          <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'left', fontWeight: '600' }}>No. Guia</th>
+                          <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'right', fontWeight: '600' }}>Lbs prog.</th>
+                          <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'right', fontWeight: '600' }}>Bins</th>
+                          <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'right', fontWeight: '600' }}>Lbs recibidas</th>
+                          <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'left', fontWeight: '600' }}>Finca</th>
+                          <th style={{ padding: '6px 8px', fontSize: '9px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'left', fontWeight: '600' }}>Piscina</th>
+                          <th style={{ width: '28px' }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {b.guias.map((g, gi) => (
+                          <tr key={gi} style={{ borderTop: '0.5px solid #e5e7eb' }}>
+                            <td style={{ padding: '4px 8px' }}>
+                              <input id={guiaInputIdBloque(idx, gi, 'numero')} value={g.numero_guia} onChange={e => setBloqueGuia(idx, gi, 'numero_guia', e.target.value)}
+                                onKeyDown={e => manejarTeclaGuiaBloque(e, idx, gi, 'numero', () => { focoPendienteBloqueRef.current = { bIdx: idx, col: 'numero' }; agregarGuiaBloque(idx) })}
+                                placeholder="ej. 3022" style={{ width: '90px', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                            </td>
+                            <td style={{ padding: '4px 8px' }}>
+                              <input id={guiaInputIdBloque(idx, gi, 'lbsprog')} type="number" inputMode="numeric" value={g.lbs_programadas}
+                                onChange={e => { setBloqueGuia(idx, gi, 'lbs_programadas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setBloqueGuia(idx, gi, 'bins', Math.ceil(lbs / 1000)) }}
+                                onKeyDown={e => manejarTeclaGuiaBloque(e, idx, gi, 'lbsprog', () => { focoPendienteBloqueRef.current = { bIdx: idx, col: 'lbsprog' }; agregarGuiaBloque(idx) })}
+                                placeholder="0" style={{ width: '90px', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'right' }} />
+                            </td>
+                            <td style={{ padding: '4px 8px' }}>
+                              <input id={guiaInputIdBloque(idx, gi, 'bins')} type="number" inputMode="numeric" value={g.bins} onChange={e => setBloqueGuia(idx, gi, 'bins', e.target.value)}
+                                onKeyDown={e => manejarTeclaGuiaBloque(e, idx, gi, 'bins', () => { focoPendienteBloqueRef.current = { bIdx: idx, col: 'bins' }; agregarGuiaBloque(idx) })}
+                                placeholder="0" style={{ width: '60px', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'right' }} />
+                            </td>
+                            <td style={{ padding: '4px 8px' }}>
+                              <input id={guiaInputIdBloque(idx, gi, 'lbsrec')} type="number" inputMode="numeric" value={g.lbs_recibidas}
+                                onChange={e => { setBloqueGuia(idx, gi, 'lbs_recibidas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setBloqueGuia(idx, gi, 'bins', Math.ceil(lbs / 1000)) }}
+                                onKeyDown={e => manejarTeclaGuiaBloque(e, idx, gi, 'lbsrec', () => { focoPendienteBloqueRef.current = { bIdx: idx, col: 'lbsrec' }; agregarGuiaBloque(idx) })}
+                                placeholder="0" style={{ width: '90px', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'right' }} />
+                            </td>
+                            <td style={{ padding: '4px 8px', minWidth: '140px' }}>
+                              {despacho.tipo_despacho === 'externo'
+                                ? <input value={g.finca_id || ''} onChange={e => setBloqueGuia(idx, gi, 'finca_id', e.target.value)} placeholder="Finca..." style={{ width: '100%', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                                : <>
+                                    <SearchSelect options={g.otraFinca ? fincas : (fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas)} value={g.finca_id} onChange={v => { setBloqueGuia(idx, gi, 'finca_id', v); if (!g.otraFinca) { const pis = fincasDelDespacho.find(f => f.id === v)?.piscinas || []; setBloqueGuia(idx, gi, 'piscina_id', pis.length === 1 ? pis[0].id : '') } }} placeholder="Finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                                    {fincasDelDespacho.length > 0 && (
+                                      <button onClick={() => { setBloqueGuia(idx, gi, 'otraFinca', !g.otraFinca); setBloqueGuia(idx, gi, 'finca_id', ''); setBloqueGuia(idx, gi, 'piscina_id', '') }}
+                                        style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '9px', cursor: 'pointer', padding: '2px 0', textDecoration: 'underline' }}>
+                                        {g.otraFinca ? 'Fincas planificadas' : '+ Otra finca'}
+                                      </button>
+                                    )}
+                                  </>
+                              }
+                            </td>
+                            <td style={{ padding: '4px 8px', minWidth: '90px' }}>
+                              {despacho.tipo_despacho === 'externo'
+                                ? <input value={g.piscina_id || ''} onChange={e => setBloqueGuia(idx, gi, 'piscina_id', e.target.value)} placeholder="P.1..." style={{ width: '100%', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                                : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFincaBloques[g.finca_id] || []} value={g.piscina_id} onChange={v => setBloqueGuia(idx, gi, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
+                              }
+                            </td>
+                            <td style={{ padding: '4px 8px', textAlign: 'center' }}>
+                              {b.guias.length > 1 && <button onClick={() => quitarGuiaBloque(idx, gi)} style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: '13px', cursor: 'pointer' }}>✕</button>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <button onClick={() => agregarGuiaBloque(idx)} style={{ marginTop: '8px', background: 'none', border: '1px dashed #0369a1', color: '#0369a1', padding: '5px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Agregar guia</button>
                 </div>
 
                 {renderMateriales(b.materiales, (f, v) => setBloqueMat(idx, f, v), multiplicador, (m) => setBloqueMultiplicador(idx, m))}
