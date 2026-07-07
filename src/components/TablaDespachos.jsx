@@ -143,6 +143,8 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
         chofer_nombre_despacho: c.chofer_nombre_despacho || null,
         finca_id: c.finca_id || null,
         piscina_id: c.piscina_id || null,
+        origen_externo: c.origen_externo || null,
+        piscinas_externo: c.piscinas_externo || null,
         bins_total: parseInt(c.bins) || 0,
         lbs_programadas: parseFloat(c.lbs_programadas) || 0,
         sacos_hielo: parseInt(c.sacos_hielo) || 0,
@@ -633,8 +635,13 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       </div>
       <div style={{ background: '#e0f2fe', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', fontSize: '12px', color: '#0369a1' }}>
         Cliente: <strong>{despacho.clientes?.nombre}</strong>
-        {despacho.fincas?.nombre && <> · Finca: <strong>{despacho.fincas.nombre}{despacho.piscinas?.numero ? ` P.${despacho.piscinas.numero}` : ''}</strong></>}
+        {despacho.tipo_despacho === 'externo'
+          ? <> · Origen: <strong>{despacho.destino_externo || '—'}</strong>{despacho.piscinas_externo && <> · Piscinas: <strong>{despacho.piscinas_externo}</strong></>}{despacho.muelle && <> · Muelle: <strong>{despacho.muelle}</strong></>}</>
+          : (despacho.fincas?.nombre && <> · Finca: <strong>{despacho.fincas.nombre}{despacho.piscinas?.numero ? ` P.${despacho.piscinas.numero}` : ''}</strong></>)
+        }
         · Lbs prog.: <strong>{despacho.lbs_programadas?.toLocaleString()}</strong>
+        {lbsRecibidasTotal > 0 && <> · Lbs recibidas: <strong style={{ color: lbsRecibidasTotal >= despacho.lbs_programadas ? '#15803d' : '#dc2626' }}>{lbsRecibidasTotal.toLocaleString()}</strong></>}
+        {binsTotal > 0 && <> · Bins total: <strong>{binsTotal}</strong></>}
       </div>
 
       {transportistaExistente ? (
@@ -1010,10 +1017,13 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
       <div style={{ fontSize: '12px', fontWeight: '600', color: '#15803d', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
         {datosExistentes ? 'Editar logística cliente' : 'Logística cliente'}
       </div>
-      <div style={{ border: '0.5px solid #e5e7eb', borderRadius: '8px', padding: '10px 14px', marginBottom: '14px', fontSize: '12px', color: '#6b7280' }}>
-        Cliente: <strong style={{ color: '#111827' }}>{despacho.clientes?.nombre}</strong>
-        {despacho.fincas?.nombre && <> · Finca: <strong style={{ color: '#111827' }}>{despacho.fincas.nombre}{despacho.piscinas?.numero ? ` P.${despacho.piscinas.numero}` : ''}</strong></>}
-        · Lbs prog.: <strong style={{ color: '#111827' }}>{despacho.lbs_programadas?.toLocaleString()}</strong>
+      <div style={{ background: '#e0f2fe', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', fontSize: '12px', color: '#0369a1' }}>
+        Cliente: <strong>{despacho.clientes?.nombre}</strong>
+        {despacho.tipo_despacho === 'externo'
+          ? <> · Origen: <strong>{despacho.destino_externo || '—'}</strong>{despacho.piscinas_externo && <> · Piscinas: <strong>{despacho.piscinas_externo}</strong></>}{despacho.muelle && <> · Muelle: <strong>{despacho.muelle}</strong></>}</>
+          : (despacho.fincas?.nombre && <> · Finca: <strong>{despacho.fincas.nombre}{despacho.piscinas?.numero ? ` P.${despacho.piscinas.numero}` : ''}</strong></>)
+        }
+        · Lbs prog.: <strong>{despacho.lbs_programadas?.toLocaleString()}</strong>
       </div>
       <div style={{ marginBottom: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
@@ -1516,7 +1526,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
         const key = c.finca_id || c.origen_externo || '__sin_finca__'
         let grupo = gruposFinca.find(g => g.key === key)
         if (!grupo) {
-          grupo = { key, nombre: c.fincas?.nombre || c.origen_externo || 'Sin finca', piscina: c.piscinas?.numero, carros: [] }
+          grupo = { key, nombre: c.fincas?.nombre || c.origen_externo || 'Sin finca', piscina: c.piscinas?.numero || c.piscinas_externo, carros: [] }
           gruposFinca.push(grupo)
         }
         grupo.carros.push(c)
@@ -2071,7 +2081,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                             const key = c.finca_id || c.origen_externo || '__sin_finca__'
                                             let grupo = gruposPorFinca.find(g => g.key === key)
                                             if (!grupo) {
-                                              grupo = { key, nombre: c.fincas?.nombre || c.origen_externo || 'Sin finca', piscina: c.piscinas?.numero, carros: [] }
+                                              grupo = { key, nombre: c.fincas?.nombre || c.origen_externo || 'Sin finca', piscina: c.piscinas?.numero || c.piscinas_externo, carros: [] }
                                               gruposPorFinca.push(grupo)
                                             }
                                             grupo.carros.push(c)
