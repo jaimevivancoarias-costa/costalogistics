@@ -1006,6 +1006,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   const [agregandoChofer, setAgregandoChofer] = useState(null)
   const [editandoGabarra, setEditandoGabarra] = useState(null)
   const [gabarrasColapsadas, setGabarrasColapsadas] = useState({})
+  const [transportistasColapsados, setTransportistasColapsados] = useState({})
   const [liqPorDespacho, setLiqPorDespacho] = useState({})
   const [agregandoChoferData, setAgregandoChoferData] = useState(null)
   const [mostrandoNuevaPlacaMaritimo, setMostrandoNuevaPlacaMaritimo] = useState(false)
@@ -2103,61 +2104,96 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                             </div>
                             {mostrandoFormTransp === d.id && !editandoTransp && (<FormTransportista despacho={d} transportistas={transportistas} fincas={fincas} onGuardado={() => { setMostrandoFormTransp(null); cargarDespachos() }} onCancelar={() => setMostrandoFormTransp(null)} />)}
                             {dts.length === 0 && mostrandoFormTransp !== d.id && (<div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic', marginBottom: '12px' }}>Sin transportistas terrestres registrados</div>)}
-                            {dts.map(dt => (
-                              <div key={dt.id} style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '14px', marginBottom: '10px' }}>
+                            {dts.map(dt => {
+                              const colapsado = transportistasColapsados[dt.id]
+                              return (
+                              <div key={dt.id} style={{ border: '0.5px solid #e5e7eb', borderRadius: '10px', overflow: 'hidden', marginBottom: '10px' }}>
                                 {editandoTransp === dt.id ? (
-                                  dt.tipo === 'logistica_propia_chofer' ? (
-                                    <FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas} datosExistentes={logisticaPropiaData[d.id] || null} choferesExistentes={dts.filter(x => x.tipo === 'logistica_propia_chofer')} onGuardado={() => { setEditandoTransp(null); cargarDespachos() }} onCancelar={() => setEditandoTransp(null)} />
-                                  ) : (
-                                    <FormTransportista despacho={d} transportistaExistente={dt} transportistas={transportistas} fincas={fincas} onGuardado={() => { setEditandoTransp(null); cargarDespachos() }} onCancelar={() => setEditandoTransp(null)} />
-                                  )
+                                  <div style={{ padding: '14px' }}>
+                                    {dt.tipo === 'logistica_propia_chofer' ? (
+                                      <FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas} datosExistentes={logisticaPropiaData[d.id] || null} choferesExistentes={dts.filter(x => x.tipo === 'logistica_propia_chofer')} onGuardado={() => { setEditandoTransp(null); cargarDespachos() }} onCancelar={() => setEditandoTransp(null)} />
+                                    ) : (
+                                      <FormTransportista despacho={d} transportistaExistente={dt} transportistas={transportistas} fincas={fincas} onGuardado={() => { setEditandoTransp(null); cargarDespachos() }} onCancelar={() => setEditandoTransp(null)} />
+                                    )}
+                                  </div>
                                 ) : (
                                   <>
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                                      <div>
-                                        <span style={{ fontWeight: '600', fontSize: '14px', color: '#022847' }}>{dt.transportistas?.chofer_nombre}</span>
-                                        <span style={{ marginLeft: '8px', fontSize: '12px', color: '#6b7280', fontFamily: 'monospace' }}>{dt.transportistas?.placa}</span>
-                                        {dt.transportistas?.chofer_cedula && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#6b7280' }}>CI: {dt.transportistas.chofer_cedula}</span>}
-                                        {dt.transportistas?.chofer_celular && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#6b7280' }}>📞 {dt.transportistas.chofer_celular}</span>}
-                                        <span style={{ marginLeft: '8px', background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
-                                        {dt.tipo === 'logistica_propia_chofer' && <span style={{ marginLeft: '6px', background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
+                                    <div onClick={() => setTransportistasColapsados(prev => ({ ...prev, [dt.id]: !prev[dt.id] }))}
+                                      style={{ padding: '12px 16px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', cursor: 'pointer' }}>
+                                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                                        <span style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>{colapsado ? '▶' : '▼'}</span>
+                                        <div>
+                                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                            <span style={{ fontWeight: '500', fontSize: '13px', color: '#111827', textTransform: 'uppercase' }}>{dt.transportistas?.chofer_nombre}</span>
+                                            <span style={{ fontSize: '12px', color: '#9ca3af', fontFamily: 'monospace', textTransform: 'uppercase' }}>{dt.transportistas?.placa}</span>
+                                            <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
+                                            {dt.tipo === 'logistica_propia_chofer' && <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
+                                          </div>
+                                          <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>
+                                            {[dt.transportistas?.chofer_cedula ? `CI ${dt.transportistas.chofer_cedula}` : null, dt.transportistas?.chofer_celular || null].filter(Boolean).join(' · ')}
+                                          </div>
+                                        </div>
                                       </div>
                                       {!soloLectura && (
-                                        <div style={{ display: 'flex', gap: '6px' }}>
+                                        <div style={{ display: 'flex', gap: '6px' }} onClick={e => e.stopPropagation()}>
                                           <button onClick={() => setEditandoTransp(dt.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
                                           <button onClick={async () => { if (!window.confirm(`Eliminar a ${dt.transportistas?.chofer_nombre}? Se borrarán sus guias.`)) return; await supabaseCL.from('guias').delete().eq('despacho_transportista_id', dt.id); await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', d.id).eq('transportista_id', dt.transportista_id); await supabaseCL.from('despacho_transportistas').delete().eq('id', dt.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
                                         </div>
                                       )}
                                     </div>
-                                    <div style={{ marginBottom: '10px' }}>
-                                      {dt.guias?.map((g, gi) => (
-                                        <div key={gi} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 10px', background: '#f8faff', borderRadius: '6px', marginBottom: '4px', fontSize: '12px' }}>
-                                          <span style={{ fontWeight: '600', color: '#0369a1' }}>#{g.numero_guia}</span>
-                                          <span style={{ color: '#374151' }}>{g.fincas?.nombre}{g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</span>
-                                          <span style={{ color: '#6b7280' }}>{g.bins} bins</span>
-                                          <span style={{ color: g.lbs_recibidas !== null ? '#15803d' : '#dc2626', fontWeight: '500' }}>{g.lbs_recibidas !== null ? `${g.lbs_recibidas.toLocaleString()} lbs` : 'Sin lbs'}</span>
-                                          {g.observacion && <span style={{ color: '#d97706', fontSize: '11px' }}>⚠ {g.observacion}</span>}
-                                        </div>
-                                      ))}
-                                    </div>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px' }}>
-                                      {[{ label: 'Sacos hielo', value: dt.sacos_hielo }, { label: 'Sellos cable', value: dt.sellos_cable }, { label: 'Sellos plastico', value: dt.sellos_plastico }, { label: 'Sellos botella', value: dt.sello_botella }, { label: 'Fajas', value: dt.fajas }, { label: 'Kavetas cal.', value: dt.kavetas_caladas }, { label: 'Kavetas con.', value: dt.kavetas_conicas }, { label: 'Metabisulfito', value: dt.meta_entregado }, { label: 'Sal (kg)', value: dt.sal_entregada }].filter(item => item.value > 0).map((item, i) => (
-                                        <div key={i} style={{ background: '#f0f4f8', padding: '3px 8px', borderRadius: '20px' }}><span style={{ color: '#6b7280' }}>{item.label}: </span><span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span></div>
-                                      ))}
-                                    </div>
-                                    {dt.tipo === 'logistica_propia_chofer' && logisticaPropiaData[d.id] && (
-                                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px', marginTop: '6px' }}>
-                                        {[{ label: 'Sacos hielo', value: logisticaPropiaData[d.id]?.sacos_hielo }, { label: 'Sellos cable', value: logisticaPropiaData[d.id]?.sellos_cable }, { label: 'Sellos plastico', value: logisticaPropiaData[d.id]?.sellos_plastico }, { label: 'Sellos botella', value: logisticaPropiaData[d.id]?.sello_botella }, { label: 'Fajas', value: logisticaPropiaData[d.id]?.fajas }, { label: 'Kavetas cal.', value: logisticaPropiaData[d.id]?.kavetas_caladas }, { label: 'Kavetas con.', value: logisticaPropiaData[d.id]?.kavetas_conicas }, { label: 'Metabisulfito', value: logisticaPropiaData[d.id]?.meta_entregado }, { label: 'Sal (kg)', value: logisticaPropiaData[d.id]?.sal_entregada }].filter(item => item.value > 0).map((item, i) => (
-                                          <div key={i} style={{ background: '#EAF3DE', padding: '3px 8px', borderRadius: '20px' }}><span style={{ color: '#3B6D11' }}>{item.label}: </span><span style={{ fontWeight: '500', color: '#111827' }}>{item.value}</span></div>
-                                        ))}
-                                        {logisticaPropiaData[d.id]?.observacion && (<div style={{ width: '100%', marginTop: '4px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>⚠ {logisticaPropiaData[d.id].observacion}</div>)}
-                                      </div>
+                                    {!colapsado && (
+                                      <>
+                                        {dt.guias?.length > 0 && (
+                                          <div style={{ borderTop: '0.5px solid #e5e7eb', background: '#f9fafb' }}>
+                                            {dt.guias.map((g, gi) => (
+                                              <div key={gi} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '8px 16px', fontSize: '12px', borderTop: gi > 0 ? '0.5px solid #e5e7eb' : 'none' }}>
+                                                <span style={{ fontWeight: '500', color: '#0C447C' }}>#{g.numero_guia}</span>
+                                                <span style={{ color: '#6b7280' }}>{g.fincas?.nombre}{g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</span>
+                                                <span style={{ color: '#9ca3af' }}>{g.bins} bins</span>
+                                                <span style={{ color: g.lbs_recibidas !== null ? '#15803d' : '#dc2626', fontWeight: '500' }}>{g.lbs_recibidas !== null ? `${g.lbs_recibidas.toLocaleString()} lbs` : 'Sin lbs'}</span>
+                                                {g.observacion && <span style={{ color: '#d97706', fontSize: '11px' }}>⚠ {g.observacion}</span>}
+                                              </div>
+                                            ))}
+                                          </div>
+                                        )}
+                                        {(() => {
+                                          const items = [
+                                            { l: 'Sacos hielo', v: dt.sacos_hielo }, { l: 'Sellos cable', v: dt.sellos_cable },
+                                            { l: 'Sellos plastico', v: dt.sellos_plastico }, { l: 'Sellos botella', v: dt.sello_botella },
+                                            { l: 'Fajas', v: dt.fajas }, { l: 'Kavetas cal.', v: dt.kavetas_caladas },
+                                            { l: 'Kavetas con.', v: dt.kavetas_conicas }, { l: 'Metabisulfito', v: dt.meta_entregado },
+                                            { l: 'Sal (kg)', v: dt.sal_entregada },
+                                          ].filter(x => x.v > 0)
+                                          return items.length > 0 && (
+                                            <div style={{ padding: '10px 16px', borderTop: '0.5px solid #e5e7eb', fontSize: '11px', color: '#6b7280' }}>
+                                              {items.map(x => `${x.l} ${x.v}`).join(' · ')}
+                                            </div>
+                                          )
+                                        })()}
+                                        {dt.tipo === 'logistica_propia_chofer' && logisticaPropiaData[d.id] && (() => {
+                                          const lp = logisticaPropiaData[d.id]
+                                          const items = [
+                                            { l: 'Sacos hielo', v: lp?.sacos_hielo }, { l: 'Sellos cable', v: lp?.sellos_cable },
+                                            { l: 'Sellos plastico', v: lp?.sellos_plastico }, { l: 'Sellos botella', v: lp?.sello_botella },
+                                            { l: 'Fajas', v: lp?.fajas }, { l: 'Kavetas cal.', v: lp?.kavetas_caladas },
+                                            { l: 'Kavetas con.', v: lp?.kavetas_conicas }, { l: 'Metabisulfito', v: lp?.meta_entregado },
+                                            { l: 'Sal (kg)', v: lp?.sal_entregada },
+                                          ].filter(x => x.v > 0)
+                                          return (
+                                            <div style={{ padding: '10px 16px', borderTop: '0.5px solid #e5e7eb' }}>
+                                              {items.length > 0 && <div style={{ fontSize: '11px', color: '#27500A' }}>{items.map(x => `${x.l} ${x.v}`).join(' · ')}</div>}
+                                              {lp?.observacion && (<div style={{ marginTop: '4px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>⚠ {lp.observacion}</div>)}
+                                            </div>
+                                          )
+                                        })()}
+                                        {dt.observacion && <div style={{ padding: '10px 16px', borderTop: '0.5px solid #e5e7eb', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>⚠ {dt.observacion}</div>}
+                                      </>
                                     )}
-                                    {dt.observacion && <div style={{ marginTop: '8px', fontSize: '12px', color: '#d97706', fontStyle: 'italic' }}>⚠ {dt.observacion}</div>}
                                   </>
                                 )}
                               </div>
-                            ))}
+                              )
+                            })}
                           </div>
 
                           {(() => {
