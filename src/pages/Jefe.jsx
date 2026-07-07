@@ -404,7 +404,7 @@ export default function Jefe({ soloLectura = false }) {
       sellos_plastico: dts.reduce((s, dt) => s + (dt.sellos_plastico || 0), 0),
       sellos_botella:  dts.reduce((s, dt) => s + (dt.sello_botella || 0), 0),
       fajas:           dts.reduce((s, dt) => s + (dt.fajas || 0), 0),
-      metabisulfito:   0,
+      metabisulfito:   dts.reduce((s, dt) => s + (dt.meta_entregado || 0), 0),
     }
     const preciosMap = Object.fromEntries(precios.map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
     const pctAdmin = preciosMap.gastos_admin / 100
@@ -418,7 +418,7 @@ export default function Jefe({ soloLectura = false }) {
       sellos_plastico: cant.sellos_plastico * preciosMap.sellos_plastico,
       sellos_botella:  cant.sellos_botella  * preciosMap.sellos_botella,
       fajas:           cant.fajas           * preciosMap.fajas,
-      metabisulfito:   0,
+      metabisulfito:   cant.metabisulfito    * preciosMap.metabisulfito,
     }
     const sellos_total = costos.sellos_cable + costos.sellos_plastico + costos.sellos_botella + costos.fajas
     const cant_sellos = cant.sellos_cable + cant.sellos_plastico + cant.sellos_botella + cant.fajas
@@ -457,7 +457,7 @@ export default function Jefe({ soloLectura = false }) {
       { concepto: 'ALQUILER DE KAVETAS CÓNICAS', cantidad: cant.kavetas_conicas, pct_cm: 100, monto_cm: costos.kavetas_conicas, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
       { concepto: 'SELLOS DE SEGURIDAD', cantidad: cant_sellos, pct_cm: 100, monto_cm: sellos_total, pct_av: 0, monto_av: 0, nota: 'TRANSPORTE' },
       { concepto: 'IZAJE BINS', cantidad: izaje_cant, pct_cm: 100, monto_cm: izaje_total, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
-      { concepto: 'METABISULFITO', cantidad: 0, pct_cm: 100, monto_cm: 0, pct_av: 0, monto_av: 0, nota: 'INCLUYE IVA' },
+      { concepto: 'METABISULFITO', cantidad: cant.metabisulfito, pct_cm: 100, monto_cm: costos.metabisulfito, pct_av: 0, monto_av: 0, nota: 'INCLUYE IVA' },
       { concepto: 'SERVICIO DE TRANSPORTE', cantidad: '', pct_cm: 0, monto_cm: 0, pct_av: 100, monto_av: total_transporte, nota: 'NO INCLUYE IVA' },
     ]
     const total_cm = detalle.reduce((s, r) => s + r.monto_cm, 0)
@@ -506,7 +506,7 @@ export default function Jefe({ soloLectura = false }) {
       { label: 'Sellos de Botella', tarifa: dcData.precios.sellos_botella, cant: dcData.cant.sellos_botella, total: dcData.costos.sellos_botella },
       { label: 'Sellos de Faja', tarifa: dcData.precios.fajas, cant: dcData.cant.fajas, total: dcData.costos.fajas },
       { label: 'Izaje Bins', tarifa: 6.00, cant: parseFloat(izajeCantidad[dcClienteId] || 0), total: 6.00 * parseFloat(izajeCantidad[dcClienteId] || 0) },
-      { label: 'Metabisulfito', tarifa: dcData.precios.metabisulfito, cant: 0, total: 0 },
+      { label: 'Metabisulfito', tarifa: dcData.precios.metabisulfito, cant: dcData.cant.metabisulfito, total: dcData.costos.metabisulfito },
     ]
   
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
