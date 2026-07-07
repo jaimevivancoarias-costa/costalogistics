@@ -635,7 +635,15 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                   <div><label style={lbl}>Finca origen</label>
                     {despacho.tipo_despacho === 'externo'
                       ? <input style={inp} value={g.finca_id || ''} onChange={e => setGuia(i, 'finca_id', e.target.value)} placeholder="ej. Finca Las Palmas..." />
-                      : <SearchSelect options={fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                      : <>
+                          <SearchSelect options={g.otraFinca ? fincas : (fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas)} value={g.finca_id} onChange={v => setGuia(i, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                          {fincasDelDespacho.length > 0 && (
+                            <button onClick={() => { setGuia(i, 'otraFinca', !g.otraFinca); setGuia(i, 'finca_id', ''); setGuia(i, 'piscina_id', '') }}
+                              style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '10px', cursor: 'pointer', padding: '3px 0', textDecoration: 'underline' }}>
+                              {g.otraFinca ? 'Volver a fincas planificadas' : '+ Otra finca (no planificada)'}
+                            </button>
+                          )}
+                        </>
                     }
                   </div>
                   <div><label style={lbl}>Piscina</label>
@@ -742,7 +750,15 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                         <div><label style={lbl}>Finca origen</label>
                           {despacho.tipo_despacho === 'externo'
                             ? <input style={inp} value={g.finca_id || ''} onChange={e => setBloqueGuia(idx, gi, 'finca_id', e.target.value)} placeholder="ej. Finca Las Palmas..." />
-                            : <SearchSelect options={fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas} value={g.finca_id} onChange={v => setBloqueGuia(idx, gi, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                            : <>
+                                <SearchSelect options={g.otraFinca ? fincas : (fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas)} value={g.finca_id} onChange={v => setBloqueGuia(idx, gi, 'finca_id', v)} placeholder="Buscar finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
+                                {fincasDelDespacho.length > 0 && (
+                                  <button onClick={() => { setBloqueGuia(idx, gi, 'otraFinca', !g.otraFinca); setBloqueGuia(idx, gi, 'finca_id', ''); setBloqueGuia(idx, gi, 'piscina_id', '') }}
+                                    style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '10px', cursor: 'pointer', padding: '3px 0', textDecoration: 'underline' }}>
+                                    {g.otraFinca ? 'Volver a fincas planificadas' : '+ Otra finca (no planificada)'}
+                                  </button>
+                                )}
+                              </>
                           }
                         </div>
                         <div><label style={lbl}>Piscina</label>
