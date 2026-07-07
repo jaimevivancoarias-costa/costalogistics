@@ -2148,28 +2148,38 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                     {!colapsado && (
                                       <>
                                         {dt.guias?.length > 0 && (
-                                          <div style={{ padding: '8px 14px', borderTop: '0.5px solid #e5e7eb', background: '#fff', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
-                                            {dt.guias.map((g, gi) => {
-                                              const progNum = parseFloat(g.lbs_programadas) || 0
-                                              const recNum = g.lbs_recibidas
-                                              const difiere = recNum !== null && progNum > 0 && recNum !== progNum
-                                              return (
-                                                <div key={gi} style={{ border: `0.5px solid ${g.observacion ? '#EF9F27' : '#e5e7eb'}`, borderRadius: '8px', padding: '7px 10px' }}>
-                                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#0C447C' }}>#{g.numero_guia}</span>
-                                                    <span style={{ fontSize: '10px', fontWeight: '600', color: '#374151', textTransform: 'uppercase' }}>{g.fincas?.nombre}{g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</span>
-                                                  </div>
-                                                  <div style={{ fontSize: '11px', fontWeight: '600', color: recNum !== null ? '#15803d' : '#dc2626', marginTop: '3px' }}>
-                                                    {g.bins} bins{recNum !== null ? ` · ${recNum.toLocaleString()} lbs` : ' · Sin lbs'}
-                                                  </div>
-                                                  {progNum > 0 && (
-                                                    <div style={{ fontSize: '10px', color: difiere ? '#dc2626' : '#9ca3af', marginTop: '1px' }}>Prog. {progNum.toLocaleString()}</div>
-                                                  )}
-                                                  {g.observacion && <div style={{ fontSize: '10px', color: '#b45309', marginTop: '3px' }}>⚠ {g.observacion}</div>}
-                                                </div>
-                                              )
-                                            })}
-                                          </div>
+                                          <>
+                                            <table style={{ width: '100%', borderCollapse: 'collapse', borderTop: '0.5px solid #e5e7eb' }}>
+                                              <thead>
+                                                <tr>
+                                                  <th style={{ textAlign: 'left', padding: '6px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Guia</th>
+                                                  <th style={{ textAlign: 'left', padding: '6px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Finca</th>
+                                                  <th style={{ textAlign: 'right', padding: '6px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Bins</th>
+                                                  <th style={{ textAlign: 'right', padding: '6px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Lbs prog.</th>
+                                                  <th style={{ textAlign: 'right', padding: '6px 16px', fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '500' }}>Lbs recibidas</th>
+                                                </tr>
+                                              </thead>
+                                              <tbody>
+                                                {dt.guias.map((g, gi) => {
+                                                  const progNum = parseFloat(g.lbs_programadas) || 0
+                                                  const recNum = g.lbs_recibidas
+                                                  const difiere = recNum !== null && progNum > 0 && recNum !== progNum
+                                                  return (
+                                                    <tr key={gi} style={{ borderTop: '0.5px solid #e5e7eb' }}>
+                                                      <td style={{ padding: '8px 16px', fontSize: '13px', fontWeight: '600', color: '#0C447C' }}>#{g.numero_guia}</td>
+                                                      <td style={{ padding: '8px 16px', fontSize: '13px', color: '#374151', textTransform: 'uppercase' }}>{g.fincas?.nombre}{g.piscinas?.numero ? ` P.${g.piscinas.numero}` : ''}</td>
+                                                      <td style={{ padding: '8px 16px', fontSize: '13px', textAlign: 'right', color: '#9ca3af' }}>{g.bins}</td>
+                                                      <td style={{ padding: '8px 16px', fontSize: '13px', textAlign: 'right', color: difiere ? '#dc2626' : '#9ca3af' }}>{progNum > 0 ? progNum.toLocaleString() : '—'}</td>
+                                                      <td style={{ padding: '8px 16px', fontSize: '13px', textAlign: 'right', fontWeight: '600', color: recNum !== null ? '#15803d' : '#dc2626' }}>{recNum !== null ? recNum.toLocaleString() : 'Sin lbs'}</td>
+                                                    </tr>
+                                                  )
+                                                })}
+                                              </tbody>
+                                            </table>
+                                            {dt.guias.filter(g => g.observacion).map((g, gi) => (
+                                              <div key={gi} style={{ padding: '8px 16px', borderTop: '0.5px solid #e5e7eb', fontSize: '11px', color: '#b45309' }}>⚠ Guia #{g.numero_guia}: {g.observacion}</div>
+                                            ))}
+                                          </>
                                         )}
                                         {(() => {
                                           const items = [
