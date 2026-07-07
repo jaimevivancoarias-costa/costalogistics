@@ -90,7 +90,7 @@ export default function Jefe({ soloLectura = false }) {
     if (desps?.length) {
       const ids = desps.map(d => d.id)
       const [{ data: guias }, { data: dts }, { data: liqs }, { data: tars }] = await Promise.all([
-        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada)').in('despacho_id', ids),
+        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada, meta_devuelto, sal_devuelta)').in('despacho_id', ids),
         supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids),
         supabaseCL.from('liquidacion_despacho').select('despacho_id, total_pagar, aprobada').in('despacho_id', ids),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
@@ -322,8 +322,8 @@ export default function Jefe({ soloLectura = false }) {
       const dtsD = dashDTs.filter(dt => dt.despacho_id === d.id)
       const lbs_recib = guiasD.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
       const lbs_prog = d.lbs_programadas || 0
-      const meta = dtsD.reduce((s, dt) => s + (dt.meta_entregado || 0), 0)
-      const sal = dtsD.reduce((s, dt) => s + (dt.sal_entregada || 0), 0)
+      const meta = dtsD.reduce((s, dt) => s + (dt.meta_entregado || 0) - (dt.meta_devuelto || 0), 0)
+      const sal = dtsD.reduce((s, dt) => s + (dt.sal_entregada || 0) - (dt.sal_devuelta || 0), 0)
       const total_t = lbs_recib * tarifa_t
       const total_m = lbs_recib * tarifa_m
       const guiasPorDT = {}
@@ -335,8 +335,8 @@ export default function Jefe({ soloLectura = false }) {
       const guias = guiasD.map(g => {
         const dtId = g.despacho_transportista_id
         const esPrimera = guiasPorDT[dtId]?.[0] === g.id
-        const metaDT = g.despacho_transportistas?.meta_entregado || 0
-        const salDT = g.despacho_transportistas?.sal_entregada || 0
+        const metaDT = (g.despacho_transportistas?.meta_entregado || 0) - (g.despacho_transportistas?.meta_devuelto || 0)
+        const salDT = (g.despacho_transportistas?.sal_entregada || 0) - (g.despacho_transportistas?.sal_devuelta || 0)
         return {
           numero_guia: g.numero_guia,
           placa: g.despacho_transportistas?.transportistas?.placa || '',
@@ -388,24 +388,21 @@ export default function Jefe({ soloLectura = false }) {
     const desps = dashDespachos.filter(d => d.cliente_id === clienteId && d.aguaje_id === aguajeId).sort((a, b) => a.fecha.localeCompare(b.fecha))
     const despIds = desps.map(d => d.id)
     const lbs_programadas = desps.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
-    const dts = dashDTs.filter(dt =>
-      despIds.includes(dt.despacho_id) &&
-      (dt.tipo === 'terrestre' || dt.tipo === 'logistica_propia_chofer')
-    )
+    const dts = dashDTs.filter(dt => despIds.includes(dt.despacho_id))
     const dtsTodosTipos = dashDTs.filter(dt => despIds.includes(dt.despacho_id))
     const guiasCliente = dashGuias.filter(g => despIds.includes(g.despacho_id))
     const lbs_recibidas = guiasCliente.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
     const bins_total = dts.reduce((s, dt) => s + (dt.bins_total || 0), 0)
     const cant = {
-      sacos_hielo:     dts.reduce((s, dt) => s + (dt.sacos_hielo || 0), 0),
+      sacos_hielo:     dts.reduce((s, dt) => s + (dt.sacos_hielo || 0) - (dt.sacos_hielo_devueltos || 0), 0),
       bins:            bins_total,
-      kavetas_caladas: dts.reduce((s, dt) => s + (dt.kavetas_caladas || 0), 0),
-      kavetas_conicas: dts.reduce((s, dt) => s + (dt.kavetas_conicas || 0), 0),
-      sellos_cable:    dts.reduce((s, dt) => s + (dt.sellos_cable || 0), 0),
-      sellos_plastico: dts.reduce((s, dt) => s + (dt.sellos_plastico || 0), 0),
-      sellos_botella:  dts.reduce((s, dt) => s + (dt.sello_botella || 0), 0),
-      fajas:           dts.reduce((s, dt) => s + (dt.fajas || 0), 0),
-      metabisulfito:   dtsTodosTipos.reduce((s, dt) => s + (dt.meta_entregado || 0), 0),
+      kavetas_caladas: dts.reduce((s, dt) => s + (dt.kavetas_caladas || 0) - (dt.kavetas_caladas_devueltas || 0), 0),
+      kavetas_conicas: dts.reduce((s, dt) => s + (dt.kavetas_conicas || 0) - (dt.kavetas_conicas_devueltas || 0), 0),
+      sellos_cable:    dts.reduce((s, dt) => s + (dt.sellos_cable || 0) - (dt.sellos_cable_devueltos || 0), 0),
+      sellos_plastico: dts.reduce((s, dt) => s + (dt.sellos_plastico || 0) - (dt.sellos_plastico_devueltos || 0), 0),
+      sellos_botella:  dts.reduce((s, dt) => s + (dt.sello_botella || 0) - (dt.sellos_botella_devueltos || 0), 0),
+      fajas:           dts.reduce((s, dt) => s + (dt.fajas || 0) - (dt.fajas_devueltas || 0), 0),
+      metabisulfito:   dts.reduce((s, dt) => s + (dt.meta_entregado || 0) - (dt.meta_devuelto || 0), 0),
     }
     const preciosMap = Object.fromEntries(precios.map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
     const pctAdmin = preciosMap.gastos_admin / 100
