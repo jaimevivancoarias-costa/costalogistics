@@ -663,8 +663,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
             {(() => {
               const cols = '1fr 1fr 0.8fr 1fr 1.5fr 1fr 26px'
               return (
-                <div style={{ border: '0.5px solid #bae6fd', borderRadius: '8px', overflow: 'hidden' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '7px 10px', background: '#f9fafb', alignItems: 'center' }}>
+                <div style={{ border: '0.5px solid #bae6fd', borderRadius: '8px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '7px 10px', background: '#f9fafb', alignItems: 'center', borderRadius: '8px 8px 0 0' }}>
                     <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>No. Guia</span>
                     <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Lbs prog.</span>
                     <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Bins</span>
@@ -802,8 +802,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                   {(() => {
                     const cols = '1fr 1fr 0.8fr 1fr 1.5fr 1fr 26px'
                     return (
-                      <div style={{ border: '0.5px solid #bae6fd', borderRadius: '8px', overflow: 'hidden' }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '7px 10px', background: '#f9fafb', alignItems: 'center' }}>
+                      <div style={{ border: '0.5px solid #bae6fd', borderRadius: '8px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '7px 10px', background: '#f9fafb', alignItems: 'center', borderRadius: '8px 8px 0 0' }}>
                           <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>No. Guia</span>
                           <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Lbs prog.</span>
                           <span style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: '500' }}>Bins</span>
@@ -860,6 +860,21 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                 </div>
 
                 {renderMateriales(b.materiales, (f, v) => setBloqueMat(idx, f, v), multiplicador, (m) => setBloqueMultiplicador(idx, m))}
+
+                <EditSeccion titulo="Devoluciones" color="#dc2626">
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+                    <div><label style={lblR}>Bins devueltos</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.bins_devueltos} onChange={e => setBloqueMat(idx, 'bins_devueltos', e.target.value)} /></div>
+                    <div><label style={lblR}>Kavetas caladas dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.kavetas_caladas_devueltas} onChange={e => setBloqueMat(idx, 'kavetas_caladas_devueltas', e.target.value)} /></div>
+                    <div><label style={lblR}>Kavetas conicas dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.kavetas_conicas_devueltas} onChange={e => setBloqueMat(idx, 'kavetas_conicas_devueltas', e.target.value)} /></div>
+                    <div><label style={lblR}>Sellos cable dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_cable_devueltos} onChange={e => setBloqueMat(idx, 'sellos_cable_devueltos', e.target.value)} /></div>
+                    <div><label style={lblR}>Sellos plástico dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_plastico_devueltos} onChange={e => setBloqueMat(idx, 'sellos_plastico_devueltos', e.target.value)} /></div>
+                    <div><label style={lblR}>Sellos botella dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_botella_devueltos} onChange={e => setBloqueMat(idx, 'sellos_botella_devueltos', e.target.value)} /></div>
+                    <div><label style={lblR}>Fajas devueltas</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.fajas_devueltas} onChange={e => setBloqueMat(idx, 'fajas_devueltas', e.target.value)} /></div>
+                    <div><label style={lblR}>Sacos hielo dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sacos_hielo_devueltos} onChange={e => setBloqueMat(idx, 'sacos_hielo_devueltos', e.target.value)} /></div>
+                    <div><label style={lblR}>Metabisulfito dev. (kg)</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.meta_devuelto} onChange={e => setBloqueMat(idx, 'meta_devuelto', e.target.value)} /></div>
+                    <div><label style={lblR}>Sal devuelta (kg)</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sal_devuelta} onChange={e => setBloqueMat(idx, 'sal_devuelta', e.target.value)} /></div>
+                  </div>
+                </EditSeccion>
 
                 <div>
                   <label style={lbl}>Observacion</label>
