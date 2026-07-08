@@ -452,7 +452,13 @@ export default function Jefe({ soloLectura = false }) {
       })
       return result.sort((a, b) => a.fecha.localeCompare(b.fecha))
     })()
-    const ingreso_bruto = lbs_recibidas * tarifa_t
+    const ingreso_bruto = desps.reduce((s, d) => {
+      const guiasD = dashGuias.filter(g => g.despacho_id === d.id)
+      const lbsD = guiasD.reduce((s2, g) => s2 + (g.lbs_recibidas || 0), 0)
+      const tieneOverrideT = d.tarifa_terrestre_override !== null && d.tarifa_terrestre_override !== undefined
+      const tarifaEfectiva = tieneOverrideT ? parseFloat(d.tarifa_terrestre_override) : tarifa_t
+      return s + lbsD * tarifaEfectiva
+    }, 0)
     const gastos_admin = ingreso_bruto * pctAdmin
     const utilidad_operativa = ingreso_bruto - total_materiales_con_izaje - total_transporte
     const utilidad = utilidad_operativa + reverso_izaje_val
