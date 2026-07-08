@@ -1164,7 +1164,7 @@ export default function Jefe({ soloLectura = false }) {
                           <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{f.sal || '—'}</td>
                           <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', background: f.tarifaOverride ? '#fef9c3' : 'transparent' }}>
                             {!soloLectura ? (
-                              <input type="number" step="0.0001" defaultValue={f.tarifa_t} placeholder={tarifa_t.toFixed(4)}
+                              <input type="number" step="0.0001" defaultValue={f.tarifa_t} placeholder={liqData.tarifa_t.toFixed(4)}
                                 onBlur={e => actualizarTarifaOverride(f.despachoId, 'tarifa_terrestre_override', e.target.value)}
                                 style={{ width: '70px', textAlign: 'right', border: f.tarifaOverride ? '1px solid #ca8a04' : '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
                             ) : `$ ${f.tarifa_t.toFixed(4)}`}
@@ -1173,7 +1173,7 @@ export default function Jefe({ soloLectura = false }) {
                           {liqData.tarifa_m > 0 && <>
                             <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', background: f.tarifaMOverride ? '#fef9c3' : 'transparent' }}>
                               {!soloLectura ? (
-                                <input type="number" step="0.0001" defaultValue={f.tarifa_m} placeholder={tarifa_m.toFixed(4)}
+                                <input type="number" step="0.0001" defaultValue={f.tarifa_m} placeholder={liqData.tarifa_m.toFixed(4)}
                                   onBlur={e => actualizarTarifaOverride(f.despachoId, 'tarifa_maritima_override', e.target.value)}
                                   style={{ width: '70px', textAlign: 'right', border: f.tarifaMOverride ? '1px solid #ca8a04' : '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
                               ) : `$ ${f.tarifa_m.toFixed(4)}`}
