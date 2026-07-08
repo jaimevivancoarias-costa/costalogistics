@@ -324,8 +324,12 @@ export default function Jefe({ soloLectura = false }) {
       const lbs_prog = d.lbs_programadas || 0
       const meta = dtsD.reduce((s, dt) => s + (dt.meta_entregado || 0) - (dt.meta_devuelto || 0), 0)
       const sal = dtsD.reduce((s, dt) => s + (dt.sal_entregada || 0) - (dt.sal_devuelta || 0), 0)
-      const total_t = lbs_recib * tarifa_t
-      const total_m = lbs_recib * tarifa_m
+      const tieneOverrideT = d.tarifa_terrestre_override !== null && d.tarifa_terrestre_override !== undefined
+      const tieneOverrideM = d.tarifa_maritima_override !== null && d.tarifa_maritima_override !== undefined
+      const tarifa_t_fila = tieneOverrideT ? parseFloat(d.tarifa_terrestre_override) : tarifa_t
+      const tarifa_m_fila = tieneOverrideM ? parseFloat(d.tarifa_maritima_override) : tarifa_m
+      const total_t = lbs_recib * tarifa_t_fila
+      const total_m = lbs_recib * tarifa_m_fila
       const guiasPorDT = {}
       guiasD.forEach(g => {
         const dtId = g.despacho_transportista_id
@@ -347,10 +351,10 @@ export default function Jefe({ soloLectura = false }) {
           dif: (g.lbs_recibidas || 0) - (g.lbs_programadas || 0),
           meta: esPrimera ? metaDT : 0,
           sal: esPrimera ? salDT : 0,
-          total: (g.lbs_recibidas || 0) * tarifa_t,
+          total: (g.lbs_recibidas || 0) * tarifa_t_fila,
         }
       })
-      return { fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, tarifa_t, total_t, tarifa_m, total_m, guias }
+      return { despachoId: d.id, fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, tarifa_t: tarifa_t_fila, total_t, tarifa_m: tarifa_m_fila, total_m, tarifaOverride: tieneOverrideT, tarifaMOverride: tieneOverrideM, guias }
     })
       const totales = {
       lbs_prog: filas.reduce((s, f) => s + f.lbs_prog, 0),
@@ -376,6 +380,12 @@ export default function Jefe({ soloLectura = false }) {
     })
     maritimoDetalle.sort((a, b) => a.zona.localeCompare(b.zona) || a.finca.localeCompare(b.finca))
     return { cliente, tarifa_t, tarifa_m, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false, maritimoDetalle }
+  }
+  
+  async function actualizarTarifaOverride(despachoId, campo, valor) {
+    const valorNum = valor === '' ? null : parseFloat(valor)
+    await supabaseCL.from('despachos').update({ [campo]: valorNum }).eq('id', despachoId)
+    setDashDespachos(prev => prev.map(d => d.id === despachoId ? { ...d, [campo]: valorNum } : d))
   }
 
   // ─── COMPUTAR DETALLE DE COSTOS ──────────────────────────────────────────────
@@ -1152,10 +1162,22 @@ export default function Jefe({ soloLectura = false }) {
                           <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: f.dif < 0 ? '#dc2626' : '#15803d', fontWeight: '500' }}>{fmtLbs(f.dif)}</td>
                           <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626' }}>{f.meta || '—'}</td>
                           <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{f.sal || '—'}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {f.tarifa_t.toFixed(4)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', background: f.tarifaOverride ? '#fef9c3' : 'transparent' }}>
+                            {!soloLectura ? (
+                              <input type="number" step="0.0001" defaultValue={f.tarifa_t} placeholder={tarifa_t.toFixed(4)}
+                                onBlur={e => actualizarTarifaOverride(f.despachoId, 'tarifa_terrestre_override', e.target.value)}
+                                style={{ width: '70px', textAlign: 'right', border: f.tarifaOverride ? '1px solid #ca8a04' : '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
+                            ) : `$ ${f.tarifa_t.toFixed(4)}`}
+                          </td>
                           <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(f.total_t)}</td>
                           {liqData.tarifa_m > 0 && <>
-                            <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {f.tarifa_m.toFixed(4)}</td>
+                            <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', background: f.tarifaMOverride ? '#fef9c3' : 'transparent' }}>
+                              {!soloLectura ? (
+                                <input type="number" step="0.0001" defaultValue={f.tarifa_m} placeholder={tarifa_m.toFixed(4)}
+                                  onBlur={e => actualizarTarifaOverride(f.despachoId, 'tarifa_maritima_override', e.target.value)}
+                                  style={{ width: '70px', textAlign: 'right', border: f.tarifaMOverride ? '1px solid #ca8a04' : '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
+                              ) : `$ ${f.tarifa_m.toFixed(4)}`}
+                            </td>
                             <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(f.total_m)}</td>
                           </>}
                         </tr>
