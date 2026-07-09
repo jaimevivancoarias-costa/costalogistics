@@ -354,7 +354,9 @@ export default function Jefe({ soloLectura = false }) {
           total: (g.lbs_recibidas || 0) * tarifa_t_fila,
         }
       })
-      return { despachoId: d.id, fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, tarifa_t: tarifa_t_fila, total_t, tarifa_m: tarifa_m_fila, total_m, tarifaOverride: tieneOverrideT, tarifaMOverride: tieneOverrideM, guias }
+      const metaEnGuias = guias.reduce((s, g) => s + (g.meta || 0), 0)
+      const salEnGuias = guias.reduce((s, g) => s + (g.sal || 0), 0)
+      return { despachoId: d.id, fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, metaSinGuia: meta - metaEnGuias, salSinGuia: sal - salEnGuias, tarifa_t: tarifa_t_fila, total_t, tarifa_m: tarifa_m_fila, total_m, tarifaOverride: tieneOverrideT, tarifaMOverride: tieneOverrideM, guias }
     })
       const totales = {
       lbs_prog: filas.reduce((s, f) => s + f.lbs_prog, 0),
@@ -907,7 +909,7 @@ export default function Jefe({ soloLectura = false }) {
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right">${fL(g.lbs_prog)}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right">${fL(g.lbs_recib)}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.dif < 0 ? '#dc2626' : '#15803d'};font-weight:500">${fL(g.dif)}</td>
-                    <td style=\"padding:4px 8px;border:1px solid #dde1e6;text-align:right\">${g.meta > 0 ? `<span style=\"background:#fef2f2;color:#991b1b;font-weight:700;padding:2px 8px;border-radius:20px;font-size:9px\">${g.meta} kg</span>` : '<span style=\"color:#9ca3af\">—</span>'}</td>
+                    <td style=\"padding:4px 8px;border:1px solid #dde1e6;text-align:right\">${g.meta > 0 ? `<span style=\"background:#fef2f2;color:#991b1b;font-weight:700;padding:2px 8px;border-radius:20px;font-size:9px\">${g.meta}</span>` : '<span style=\"color:#9ca3af\">—</span>'}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.sal > 0 ? '#dc2626' : '#9ca3af'}">${g.sal > 0 ? g.sal : '—'}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap">$ ${f.tarifa_t.toFixed(4)}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(g.total)}</td>
@@ -1311,7 +1313,7 @@ export default function Jefe({ soloLectura = false }) {
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: g.dif < 0 ? '#dc2626' : '#15803d', fontWeight: '500' }}>{fmtLbs(g.dif)}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>
                               {g.meta > 0
-                                ? <span style={{ background: '#fef2f2', color: '#991b1b', fontWeight: '700', padding: '2px 8px', borderRadius: '20px', fontSize: '10px' }}>{g.meta} kg</span>
+                                ? <span style={{ background: '#fef2f2', color: '#991b1b', fontWeight: '700', padding: '2px 8px', borderRadius: '20px', fontSize: '10px' }}>{g.meta}</span>
                                 : <span style={{ color: '#9ca3af' }}>—</span>
                               }
                             </td>
