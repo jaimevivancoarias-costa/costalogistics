@@ -1332,6 +1332,13 @@ export default function Jefe({ soloLectura = false }) {
                           <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {f.tarifa_t.toFixed(4)}</td>
                           <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(f.total_t)}</td>
                         </tr>
+                        {(f.metaSinGuia > 0 || f.salSinGuia > 0) && (
+                          <tr>
+                            <td colSpan={11} style={{ padding: '5px 8px', border: '1px solid #dde1e6', fontSize: '11px', color: '#991b1b', fontStyle: 'italic' }}>
+                              ⚠ Metabisulfito/sal adicional sin guía asociada (probablemente cargado en transporte marítimo): {f.metaSinGuia > 0 ? `Metabisulfito ${f.metaSinGuia}` : ''}{f.metaSinGuia > 0 && f.salSinGuia > 0 ? ' · ' : ''}{f.salSinGuia > 0 ? `Sal ${f.salSinGuia}` : ''}
+                            </td>
+                          </tr>
+                        )}
                       </tbody>
                     </table>
                   </div>
