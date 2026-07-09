@@ -1334,7 +1334,15 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     setLoading(false)
     if (data?.length) {
       const ids = data.map(d => d.id)
-      const { data: dts } = await supabaseCL.from('despacho_transportistas').select(`*, transportistas(placa, chofer_nombre, chofer_cedula, chofer_celular), gabarras(nombre), clientes(nombre), fincas(nombre), piscinas(numero)`).in('despacho_id', ids).order('created_at')
+      const { data: dtsRaw } = await supabaseCL.from('despacho_transportistas').select(`*, gabarras(nombre), clientes(nombre), fincas(nombre), piscinas(numero)`).in('despacho_id', ids).order('created_at')
+      const transMap = {}
+      ;(t.data || transportistas || []).forEach(tr => { transMap[tr.id] = tr })
+      const dts = (dtsRaw || []).map(dt => ({
+        ...dt,
+        transportistas: dt.transportista_id && transMap[dt.transportista_id]
+          ? { placa: transMap[dt.transportista_id].placa, chofer_nombre: transMap[dt.transportista_id].chofer_nombre, chofer_cedula: transMap[dt.transportista_id].chofer_cedula, chofer_celular: transMap[dt.transportista_id].chofer_celular }
+          : null
+      }))
       const dtIds = (dts || []).filter(dt => dt.tipo === 'logistica_propia_chofer' || dt.tipo === 'terrestre').map(dt => dt.id)
       const { data: todasGuias } = dtIds.length > 0
         ? await supabaseCL.from('guias').select(`*, fincas(nombre), piscinas(numero)`).in('despacho_transportista_id', dtIds).order('created_at')
@@ -1356,7 +1364,13 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       setChoferesMaritimosPorDespacho(choferesMap)
       setLogisticaPropiaData(logisticaMap)
       setCarrosMaritimosPorDespacho(carrosMap)
-      const { data: liqs } = await supabaseCL.from('liquidacion_despacho').select(`*, transportistas(placa, chofer_nombre)`).in('despacho_id', ids)
+      const { data: liqsRaw } = await supabaseCL.from('liquidacion_despacho').select(`*`).in('despacho_id', ids)
+      const liqs = (liqsRaw || []).map(l => ({
+        ...l,
+        transportistas: l.transportista_id && transMap[l.transportista_id]
+          ? { placa: transMap[l.transportista_id].placa, chofer_nombre: transMap[l.transportista_id].chofer_nombre }
+          : null
+      }))
       const liqMap = {}
       liqs?.forEach(l => { if (!liqMap[l.despacho_id]) liqMap[l.despacho_id] = []; liqMap[l.despacho_id].push(l) })
       setLiqPorDespacho(liqMap)
