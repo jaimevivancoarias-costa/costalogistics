@@ -1335,7 +1335,7 @@ export default function Jefe({ soloLectura = false }) {
                         {(f.metaSinGuia > 0 || f.salSinGuia > 0) && (
                           <tr>
                             <td colSpan={11} style={{ padding: '5px 8px', border: '1px solid #dde1e6', fontSize: '11px', color: '#991b1b', fontStyle: 'italic' }}>
-                              ⚠ Metabisulfito/sal adicional sin guía asociada (probablemente cargado en transporte marítimo): {f.metaSinGuia > 0 ? `Metabisulfito ${f.metaSinGuia}` : ''}{f.metaSinGuia > 0 && f.salSinGuia > 0 ? ' · ' : ''}{f.salSinGuia > 0 ? `Sal ${f.salSinGuia}` : ''}
+                              ⚠ Metabisulfito/sal adicional sin guía asociada (cargado en transporte marítimo como planificación, pero no como despacho): {f.metaSinGuia > 0 ? `Metabisulfito ${f.metaSinGuia}` : ''}{f.metaSinGuia > 0 && f.salSinGuia > 0 ? ' · ' : ''}{f.salSinGuia > 0 ? `Sal ${f.salSinGuia}` : ''}
                             </td>
                           </tr>
                         )}
