@@ -1335,8 +1335,9 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     if (data?.length) {
       const ids = data.map(d => d.id)
       const { data: dtsRaw } = await supabaseCL.from('despacho_transportistas').select(`*, gabarras(nombre), clientes(nombre), fincas(nombre), piscinas(numero)`).in('despacho_id', ids).order('created_at')
+      const { data: todosTransportistas } = await supabaseCL.from('transportistas').select('id, placa, chofer_nombre, chofer_cedula, chofer_celular')
       const transMap = {}
-      ;(t.data || transportistas || []).forEach(tr => { transMap[tr.id] = tr })
+      ;(todosTransportistas || []).forEach(tr => { transMap[tr.id] = tr })
       const dts = (dtsRaw || []).map(dt => ({
         ...dt,
         transportistas: dt.transportista_id && transMap[dt.transportista_id]
