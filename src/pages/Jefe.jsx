@@ -400,7 +400,7 @@ export default function Jefe({ soloLectura = false }) {
     const desps = dashDespachos.filter(d => d.cliente_id === clienteId && d.aguaje_id === aguajeId).sort((a, b) => a.fecha.localeCompare(b.fecha))
     const despIds = desps.map(d => d.id)
     const lbs_programadas = desps.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
-    const dts = dashDTs.filter(dt => despIds.includes(dt.despacho_id))
+    const dts = dashDTs.filter(dt => despIds.includes(dt.despacho_id) && dt.tipo === 'terrestre')
     const dtsTodosTipos = dashDTs.filter(dt => despIds.includes(dt.despacho_id))
     const guiasCliente = dashGuias.filter(g => despIds.includes(g.despacho_id))
     const lbs_recibidas = guiasCliente.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
