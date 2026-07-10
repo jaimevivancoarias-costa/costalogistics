@@ -93,6 +93,7 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
           bins: c.bins_total || '',
           lbs_programadas: c.lbs_programadas || '',
           sacos_hielo: c.sacos_hielo || '',
+          sacos_hielo_manual: true,
           sellos_cable: c.sellos_cable || '',
           sellos_plastico: c.sellos_plastico || '',
           sello_botella: c.sello_botella || '',
@@ -200,8 +201,8 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#0C447C', textTransform: 'uppercase' }}>Carros ({carros.length})</div>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           <span style={{ fontSize: '11px', color: '#6b7280' }}>Temporada:</span>
-          <button onClick={() => { setMultiplicador(22); setCarros(prev => prev.map(c => ({ ...c, sacos_hielo: (parseInt(c.bins) || 0) * 22 }))) }} style={{ padding: '3px 10px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', background: multiplicador === 22 ? '#022847' : '#e5e7eb', color: multiplicador === 22 ? '#fff' : '#374151' }}>Fria (x22)</button>
-          <button onClick={() => { setMultiplicador(23); setCarros(prev => prev.map(c => ({ ...c, sacos_hielo: (parseInt(c.bins) || 0) * 23 }))) }} style={{ padding: '3px 10px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', background: multiplicador === 23 ? '#022847' : '#e5e7eb', color: multiplicador === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
+          <button onClick={() => { setMultiplicador(22); setCarros(prev => prev.map(c => ({ ...c, sacos_hielo: c.sacos_hielo_manual ? c.sacos_hielo : (parseInt(c.bins) || 0) * 22 }))) }} style={{ padding: '3px 10px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', background: multiplicador === 22 ? '#022847' : '#e5e7eb', color: multiplicador === 22 ? '#fff' : '#374151' }}>Fria (x22)</button>
+          <button onClick={() => { setMultiplicador(23); setCarros(prev => prev.map(c => ({ ...c, sacos_hielo: c.sacos_hielo_manual ? c.sacos_hielo : (parseInt(c.bins) || 0) * 23 }))) }} style={{ padding: '3px 10px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', background: multiplicador === 23 ? '#022847' : '#e5e7eb', color: multiplicador === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
         </div>
       </div>
 
@@ -240,8 +241,8 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
                 : <SearchSelect options={piscinasPorFinca[carro.finca_id] || []} value={carro.piscina_id || ''} onChange={v => setCarro(ci, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
               }
             </div>
-            <div><label style={lbl}>Lbs programadas</label><input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setCarro(ci, 'lbs_programadas', e.target.value); setCarro(ci, 'bins', b); setCarro(ci, 'sacos_hielo', b * multiplicador); setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
-            <div><label style={lbl}>Bins (auto)</label><input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setCarro(ci, 'bins', e.target.value); setCarro(ci, 'sacos_hielo', b * multiplicador); setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
+            <div><label style={lbl}>Lbs programadas</label><input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setCarro(ci, 'lbs_programadas', e.target.value); setCarro(ci, 'bins', b); if (!carro.sacos_hielo_manual) setCarro(ci, 'sacos_hielo', b * multiplicador); setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
+            <div><label style={lbl}>Bins (auto)</label><input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setCarro(ci, 'bins', e.target.value); if (!carro.sacos_hielo_manual) setCarro(ci, 'sacos_hielo', b * multiplicador); setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
           </div>
           <div style={{ background: '#EAF3DE', borderRadius: '6px', padding: '10px' }}>
             <div style={{ fontSize: '10px', fontWeight: '600', color: '#27500A', textTransform: 'uppercase', marginBottom: '8px' }}>Materiales</div>
@@ -259,7 +260,7 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
               ].map(({ label, field }) => (
                 <div key={field}>
                   <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>{label}</label>
-                  <input type="number" style={inp} value={carro[field] || ''} onChange={e => setCarro(ci, field, e.target.value)} placeholder="0" />
+                  <input type="number" style={inp} value={carro[field] || ''} onChange={e => { setCarro(ci, field, e.target.value); if (field === 'sacos_hielo') setCarro(ci, 'sacos_hielo_manual', true) }} placeholder="0" />
                 </div>
               ))}
               <div style={{ gridColumn: 'span 4' }}>
@@ -389,7 +390,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   ].filter(Boolean)
 
   function recomputeMateriales(materiales, binsTotal, mult) {
-    return { ...materiales, sacos_hielo: binsTotal * mult, sellos_cable: materiales.sellos_plastico > 0 ? 0 : binsTotal * 4 }
+    return { ...materiales, sacos_hielo: materiales.sacos_hielo_manual ? materiales.sacos_hielo : binsTotal * mult, sellos_cable: materiales.sellos_plastico > 0 ? 0 : binsTotal * 4 }
   }
 
   function fincaPiscinaDefault(ultimaGuia, guiasPrevias) {
@@ -405,6 +406,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const [choferCedula, setChoferCedula] = useState(transportistaExistente?.transportistas?.chofer_cedula || '')
   const [choferCelular, setChoferCelular] = useState(transportistaExistente?.transportistas?.chofer_celular || '')
   const [materiales, setMateriales] = useState({
+    sacos_hielo_manual: !!transportistaExistente,
     sacos_hielo: transportistaExistente?.sacos_hielo || 0, sellos_cable: transportistaExistente?.sellos_cable || 0,
     sellos_plastico: transportistaExistente?.sellos_plastico || 0, sello_botella: transportistaExistente?.sello_botella || 0,
     fajas: transportistaExistente?.fajas || 0, kavetas_caladas: transportistaExistente?.kavetas_caladas || 0,
@@ -626,7 +628,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           <button onClick={() => onMult(23)} style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: mult === 23 ? '#022847' : '#e5e7eb', color: mult === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-          <div><label style={lblG}>Sacos hielo</label><input type="number" inputMode="numeric" style={inp} value={mat.sacos_hielo} onChange={e => onSet('sacos_hielo', e.target.value)} /></div>
+          <div><label style={lblG}>Sacos hielo</label><input type="number" inputMode="numeric" style={inp} value={mat.sacos_hielo} onChange={e => { onSet('sacos_hielo', e.target.value); onSet('sacos_hielo_manual', true) }} /></div>
           <div><label style={lblG}>Sellos cable</label><input type="number" inputMode="numeric" style={inp} value={mat.sellos_cable} onChange={e => { onSet('sellos_cable', e.target.value); if (parseInt(e.target.value) > 0) onSet('sellos_plastico', 0) }} /></div>
           <div><label style={lblG}>Sellos plastico</label><input type="number" inputMode="numeric" style={inp} value={mat.sellos_plastico} onChange={e => { onSet('sellos_plastico', e.target.value); if (parseInt(e.target.value) > 0) onSet('sellos_cable', 0) }} /></div>
           <div><label style={lblG}>Sellos botella</label><input type="number" inputMode="numeric" style={inp} value={mat.sello_botella} onChange={e => onSet('sello_botella', e.target.value)} /></div>
