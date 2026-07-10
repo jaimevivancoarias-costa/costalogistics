@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabaseCL } from '../lib/supabase'
+import { supabase, supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
@@ -46,6 +46,10 @@ export default function Jefe({ soloLectura = false }) {
   const [editandoIzaje, setEditandoIzaje] = useState(null)
   const [notifDespachoId, setNotifDespachoId] = useState(null)
   const [notifLiqDespachoId, setNotifLiqDespachoId] = useState(null)
+  const [mostrandoHistorial, setMostrandoHistorial] = useState(false)
+  const [historial, setHistorial] = useState([])
+  const [historialUsuarios, setHistorialUsuarios] = useState({})
+  const [historialAguajeId, setHistorialAguajeId] = useState(null)
 
   useEffect(() => {
     cargarDatos()
@@ -411,6 +415,23 @@ export default function Jefe({ soloLectura = false }) {
     setDashGuias(prev => prev.map(g => g.despacho_transportista_id === dtId
       ? { ...g, despacho_transportistas: { ...g.despacho_transportistas, tarifa_externa: valorNum } }
       : g))
+  }
+
+  async function cargarHistorial(aguajeId) {
+    setHistorialAguajeId(aguajeId || null)
+    let q = supabaseCL.from('historial_cambios').select('*').order('modificado_at', { ascending: false }).limit(1000)
+    if (aguajeId) q = q.eq('aguaje_id', aguajeId)
+    const { data: h } = await q
+    setHistorial(h || [])
+    const ids = [...new Set((h || []).map(x => x.modificado_por).filter(Boolean))]
+    if (ids.length) {
+      const { data: us } = await supabase.from('usuarios').select('id, nombre').in('id', ids)
+      const map = {}
+      ;(us || []).forEach(u => { map[u.id] = u.nombre })
+      setHistorialUsuarios(map)
+    } else {
+      setHistorialUsuarios({})
+    }
   }
 
   // ─── COMPUTAR DETALLE DE COSTOS ──────────────────────────────────────────────
@@ -998,6 +1019,12 @@ export default function Jefe({ soloLectura = false }) {
                   style={{ background: '#dc2626', color: '#fff', fontSize: '11px', padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer' }}>
                   + Nuevo aguaje
                 </button> 
+          )}
+          {perfil?.super_admin && (
+            <button onClick={() => { setMostrandoHistorial(true); cargarHistorial(aguajeMostrado?.id) }} title="Historial de cambios"
+              style={{ background: '#064979', border: 'none', color: '#fff', padding: '5px 10px', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>
+              🕐
+            </button>
           )}
           <div style={{ position: 'relative' }}>
             {perfil?.super_admin && (
@@ -1819,6 +1846,47 @@ export default function Jefe({ soloLectura = false }) {
         {/* ── CATALOGOS ─────────────────────────────────────────────────────────── */}
         {vista === 'cata' && <CatalogosInline soloLectura={soloLectura} />}
 
+        {mostrandoHistorial && (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 200, display: 'flex', justifyContent: 'flex-end' }}
+            onClick={e => { if (e.target === e.currentTarget) setMostrandoHistorial(false) }}>
+            <div style={{ background: '#fff', width: '520px', maxWidth: '92vw', height: '100vh', overflowY: 'auto', boxShadow: '-4px 0 24px rgba(0,0,0,0.15)' }}>
+              <div style={{ background: '#022847', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0 }}>
+                <div style={{ color: '#fff', fontSize: '14px', fontWeight: '600' }}>🕐 Historial de cambios</div>
+                <button onClick={() => setMostrandoHistorial(false)} style={{ background: 'none', border: 'none', color: '#B5D4F4', fontSize: '20px', cursor: 'pointer' }}>✕</button>
+              </div>
+              <div style={{ padding: '16px 20px' }}>
+                <label style={lbl}>Aguaje</label>
+                <select style={inp} value={historialAguajeId || ''} onChange={e => cargarHistorial(e.target.value || null)}>
+                  <option value="">Todos los aguajes</option>
+                  {todosAguajesAnio.map(a => <option key={a.id} value={a.id}>Aguaje #{a.numero}</option>)}
+                </select>
+                <div style={{ marginTop: '16px' }}>
+                  {historial.length === 0
+                    ? <div style={{ color: '#9ca3af', fontSize: '13px', textAlign: 'center', padding: '30px' }}>Sin cambios registrados</div>
+                    : Object.entries(historial.reduce((acc, h) => { const k = h.modificado_por || 'sistema'; (acc[k] = acc[k] || []).push(h); return acc }, {})).map(([uid, items]) => (
+                      <div key={uid} style={{ marginBottom: '18px' }}>
+                        <div style={{ fontSize: '13px', fontWeight: '700', color: '#022847', marginBottom: '6px', borderBottom: '1px solid #e5e7eb', paddingBottom: '4px' }}>
+                          {historialUsuarios[uid] || 'Sistema'} <span style={{ color: '#9ca3af', fontWeight: '400' }}>· {items.length} cambio{items.length !== 1 ? 's' : ''}</span>
+                        </div>
+                        {items.map((h, i) => {
+                          const corta = v => v === null || v === undefined ? '—' : (String(v).length > 26 ? String(v).slice(0, 26) + '…' : String(v))
+                          return (
+                            <div key={i} style={{ fontSize: '11px', color: '#374151', padding: '5px 0', borderBottom: '0.5px solid #f3f4f6' }}>
+                              <span style={{ fontWeight: '600', color: '#0369a1' }}>{h.tabla}</span> <span style={{ color: '#6b7280' }}>{h.campo}</span>
+                              {(h.valor_anterior !== null || h.valor_nuevo !== null) && (
+                                <span style={{ color: '#6b7280' }}>: {corta(h.valor_anterior)} → <span style={{ color: '#15803d', fontWeight: '500' }}>{corta(h.valor_nuevo)}</span></span>
+                              )}
+                              <div style={{ fontSize: '10px', color: '#9ca3af', marginTop: '1px' }}>{new Date(h.modificado_at).toLocaleString('es-EC')}</div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
         {mostrandoGestor && (
   <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 200, display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end' }}
     onClick={e => { if (e.target === e.currentTarget) { setMostrandoGestor(false); setPasoGestor('lista') } }}>
