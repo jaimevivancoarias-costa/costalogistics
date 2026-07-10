@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
@@ -9,12 +10,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   }
 })
 
-export const supabaseCL = createClient(supabaseUrl, supabaseAnonKey, {
-  db: { schema: 'costalogistics' },
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false,
-    detectSessionInUrl: false,
-    storageKey: 'sb-bzknjbxkjqmfebwfjpnk-auth-token',
-  }
-})
+// Mismo cliente autenticado, solo apuntando al schema costalogistics.
+// Así las lecturas/escrituras llevan el token de la persona logueada (authenticated), no anon.
+export const supabaseCL = supabase.schema('costalogistics')
