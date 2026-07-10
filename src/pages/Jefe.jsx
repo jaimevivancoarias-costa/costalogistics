@@ -351,6 +351,7 @@ export default function Jefe({ soloLectura = false }) {
           dtId,
           externo: esExterno,
           tarifa_linea: tarifaLinea,
+          tarifaExternaRaw: g.despacho_transportistas?.tarifa_externa ?? '',
           finca: g.fincas?.nombre || '',
           piscina: g.piscinas?.numero || '',
           lbs_prog: g.lbs_programadas || 0,
@@ -401,6 +402,14 @@ export default function Jefe({ soloLectura = false }) {
     await supabaseCL.from('despacho_transportistas').update({ externo: valor }).eq('id', dtId)
     setDashGuias(prev => prev.map(g => g.despacho_transportista_id === dtId
       ? { ...g, despacho_transportistas: { ...g.despacho_transportistas, externo: valor } }
+      : g))
+  }
+
+  async function actualizarTarifaExterna(dtId, valor) {
+    const valorNum = valor === '' ? null : parseFloat(valor)
+    await supabaseCL.from('despacho_transportistas').update({ tarifa_externa: valorNum }).eq('id', dtId)
+    setDashGuias(prev => prev.map(g => g.despacho_transportista_id === dtId
+      ? { ...g, despacho_transportistas: { ...g.despacho_transportistas, tarifa_externa: valorNum } }
       : g))
   }
 
@@ -1338,7 +1347,13 @@ export default function Jefe({ soloLectura = false }) {
                               }
                             </td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: g.sal > 0 ? '#dc2626' : '#9ca3af' }}>{g.sal > 0 ? g.sal : '—'}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', color: g.externo ? '#b45309' : 'inherit' }}>$ {(g.tarifa_linea ?? f.tarifa_t).toFixed(4)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', background: g.externo ? '#fff7ed' : 'transparent' }}>
+                              {g.externo && !soloLectura
+                                ? <input type="number" step="0.0001" defaultValue={g.tarifaExternaRaw} placeholder="0.0000"
+                                    onBlur={e => actualizarTarifaExterna(g.dtId, e.target.value)}
+                                    style={{ width: '64px', textAlign: 'right', border: '1px solid #fdba74', borderRadius: '4px', padding: '2px 4px', fontSize: '11px', color: '#b45309' }} />
+                                : <span style={{ color: g.externo ? '#b45309' : 'inherit' }}>$ {(g.tarifa_linea ?? f.tarifa_t).toFixed(4)}</span>}
+                            </td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(g.total)}</td>
                           </tr>
                         ))}
