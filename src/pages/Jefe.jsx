@@ -90,7 +90,7 @@ export default function Jefe({ soloLectura = false }) {
     if (desps?.length) {
       const ids = desps.map(d => d.id)
       const [{ data: guias }, { data: dts }, { data: liqs }, { data: tars }] = await Promise.all([
-        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada, meta_devuelto, sal_devuelta)').in('despacho_id', ids),
+        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada, meta_devuelto, sal_devuelta, externo, tarifa_externa)').in('despacho_id', ids),
         supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids),
         supabaseCL.from('liquidacion_despacho').select('despacho_id, total_pagar, aprobada').in('despacho_id', ids),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
@@ -341,9 +341,16 @@ export default function Jefe({ soloLectura = false }) {
         const esPrimera = guiasPorDT[dtId]?.[0] === g.id
         const metaDT = (g.despacho_transportistas?.meta_entregado || 0) - (g.despacho_transportistas?.meta_devuelto || 0)
         const salDT = (g.despacho_transportistas?.sal_entregada || 0) - (g.despacho_transportistas?.sal_devuelta || 0)
+        const esExterno = !!g.despacho_transportistas?.externo
+        const tarifaLinea = esExterno
+          ? (g.despacho_transportistas?.tarifa_externa != null ? parseFloat(g.despacho_transportistas.tarifa_externa) : 0)
+          : tarifa_t_fila
         return {
           numero_guia: g.numero_guia,
           placa: g.despacho_transportistas?.transportistas?.placa || '',
+          dtId,
+          externo: esExterno,
+          tarifa_linea: tarifaLinea,
           finca: g.fincas?.nombre || '',
           piscina: g.piscinas?.numero || '',
           lbs_prog: g.lbs_programadas || 0,
@@ -351,12 +358,12 @@ export default function Jefe({ soloLectura = false }) {
           dif: (g.lbs_recibidas || 0) - (g.lbs_programadas || 0),
           meta: esPrimera ? metaDT : 0,
           sal: esPrimera ? salDT : 0,
-          total: (g.lbs_recibidas || 0) * tarifa_t_fila,
+          total: (g.lbs_recibidas || 0) * tarifaLinea,
         }
       })
       const metaEnGuias = guias.reduce((s, g) => s + (g.meta || 0), 0)
       const salEnGuias = guias.reduce((s, g) => s + (g.sal || 0), 0)
-      return { despachoId: d.id, fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, metaSinGuia: meta - metaEnGuias, salSinGuia: sal - salEnGuias, tarifa_t: tarifa_t_fila, total_t, tarifa_m: tarifa_m_fila, total_m, tarifaOverride: tieneOverrideT, tarifaMOverride: tieneOverrideM, guias }
+      return { despachoId: d.id, fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, metaSinGuia: meta - metaEnGuias, salSinGuia: sal - salEnGuias, tarifa_t: tarifa_t_fila, total_t: guias.reduce((s, g) => s + g.total, 0), tarifa_m: tarifa_m_fila, total_m, tarifaOverride: tieneOverrideT, tarifaMOverride: tieneOverrideM, guias }
     })
       const totales = {
       lbs_prog: filas.reduce((s, f) => s + f.lbs_prog, 0),
@@ -388,6 +395,13 @@ export default function Jefe({ soloLectura = false }) {
     const valorNum = valor === '' ? null : parseFloat(valor)
     await supabaseCL.from('despachos').update({ [campo]: valorNum }).eq('id', despachoId)
     setDashDespachos(prev => prev.map(d => d.id === despachoId ? { ...d, [campo]: valorNum } : d))
+  }
+
+  async function toggleExterno(dtId, valor) {
+    await supabaseCL.from('despacho_transportistas').update({ externo: valor }).eq('id', dtId)
+    setDashGuias(prev => prev.map(g => g.despacho_transportista_id === dtId
+      ? { ...g, despacho_transportistas: { ...g.despacho_transportistas, externo: valor } }
+      : g))
   }
 
   // ─── COMPUTAR DETALLE DE COSTOS ──────────────────────────────────────────────
@@ -911,7 +925,7 @@ export default function Jefe({ soloLectura = false }) {
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.dif < 0 ? '#dc2626' : '#15803d'};font-weight:500">${fL(g.dif)}</td>
                     <td style=\"padding:4px 8px;border:1px solid #dde1e6;text-align:right\">${g.meta > 0 ? `<span style=\"background:#fef2f2;color:#991b1b;font-weight:700;padding:2px 8px;border-radius:20px;font-size:9px\">${g.meta}</span>` : '<span style=\"color:#9ca3af\">—</span>'}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.sal > 0 ? '#dc2626' : '#9ca3af'}">${g.sal > 0 ? g.sal : '—'}</td>
-                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap">$ ${f.tarifa_t.toFixed(4)}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap;color:${g.externo ? '#b45309' : 'inherit'}">$ ${(g.tarifa_linea ?? f.tarifa_t).toFixed(4)}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(g.total)}</td>
                   </tr>
                 `).join('')}
@@ -1305,7 +1319,13 @@ export default function Jefe({ soloLectura = false }) {
                         {f.guias.map((g, gi) => (
                           <tr key={gi} style={{ background: gi % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'center', fontWeight: '600', color: '#0369a1' }}>{g.numero_guia}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'center' }}>{g.placa}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'center' }}>
+                              <div>{g.placa}</div>
+                              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', color: g.externo ? '#b45309' : '#9ca3af', cursor: 'pointer', marginTop: '2px' }}>
+                                <input type="checkbox" checked={!!g.externo} onChange={e => toggleExterno(g.dtId, e.target.checked)} style={{ margin: 0 }} />
+                                Externo
+                              </label>
+                            </td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'center' }}>{liqData.cliente?.nombre}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'left' }}>{g.finca}{g.piscina ? ` Pisc. ${g.piscina}` : ''}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtLbs(g.lbs_prog)}</td>
@@ -1318,7 +1338,7 @@ export default function Jefe({ soloLectura = false }) {
                               }
                             </td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: g.sal > 0 ? '#dc2626' : '#9ca3af' }}>{g.sal > 0 ? g.sal : '—'}</td>
-                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {f.tarifa_t.toFixed(4)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', color: g.externo ? '#b45309' : 'inherit' }}>$ {(g.tarifa_linea ?? f.tarifa_t).toFixed(4)}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(g.total)}</td>
                           </tr>
                         ))}
