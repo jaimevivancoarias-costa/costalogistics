@@ -50,6 +50,7 @@ export default function Jefe({ soloLectura = false }) {
   const [historial, setHistorial] = useState([])
   const [historialUsuarios, setHistorialUsuarios] = useState({})
   const [historialAguajeId, setHistorialAguajeId] = useState(null)
+  const [historialDias, setHistorialDias] = useState(null)
 
   useEffect(() => {
     cargarDatos()
@@ -417,10 +418,12 @@ export default function Jefe({ soloLectura = false }) {
       : g))
   }
 
-  async function cargarHistorial(aguajeId) {
+  async function cargarHistorial(aguajeId, dias = historialDias) {
     setHistorialAguajeId(aguajeId || null)
+    setHistorialDias(dias || null)
     let q = supabaseCL.from('historial_cambios').select('*').order('modificado_at', { ascending: false }).limit(1000)
     if (aguajeId) q = q.eq('aguaje_id', aguajeId)
+    if (dias) q = q.gte('modificado_at', new Date(Date.now() - dias * 86400000).toISOString())
     const { data: h } = await q
     setHistorial(h || [])
     const ids = [...new Set((h || []).map(x => x.modificado_por).filter(Boolean))]
@@ -1855,11 +1858,24 @@ export default function Jefe({ soloLectura = false }) {
                 <button onClick={() => setMostrandoHistorial(false)} style={{ background: 'none', border: 'none', color: '#B5D4F4', fontSize: '20px', cursor: 'pointer' }}>✕</button>
               </div>
               <div style={{ padding: '16px 20px' }}>
-                <label style={lbl}>Aguaje</label>
-                <select style={inp} value={historialAguajeId || ''} onChange={e => cargarHistorial(e.target.value || null)}>
-                  <option value="">Todos los aguajes</option>
-                  {todosAguajesAnio.map(a => <option key={a.id} value={a.id}>Aguaje #{a.numero}</option>)}
-                </select>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <div style={{ flex: 1 }}>
+                    <label style={lbl}>Aguaje</label>
+                    <select style={inp} value={historialAguajeId || ''} onChange={e => cargarHistorial(e.target.value || null, historialDias)}>
+                      <option value="">Todos los aguajes</option>
+                      {todosAguajesAnio.map(a => <option key={a.id} value={a.id}>Aguaje #{a.numero}</option>)}
+                    </select>
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <label style={lbl}>Período</label>
+                    <select style={inp} value={historialDias || ''} onChange={e => cargarHistorial(historialAguajeId, e.target.value ? parseInt(e.target.value) : null)}>
+                      <option value="">Todo</option>
+                      <option value="7">Últimos 7 días</option>
+                      <option value="15">Últimas 2 semanas</option>
+                      <option value="30">Últimos 30 días</option>
+                    </select>
+                  </div>
+                </div>
                 <div style={{ marginTop: '16px' }}>
                   {historial.length === 0
                     ? <div style={{ color: '#9ca3af', fontSize: '13px', textAlign: 'center', padding: '30px' }}>Sin cambios registrados</div>
