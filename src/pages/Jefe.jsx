@@ -649,6 +649,40 @@ export default function Jefe({ soloLectura = false }) {
     </tbody>
   </table>
   
+  <div class="sec">Detalle a facturar</div>
+  <table>
+    <thead>
+      <tr>
+        <th class="l" style="background:#022847;color:#fff" colspan="2">CONCEPTO</th>
+        <th class="c" style="background:#0D6CB0;color:#fff">CM %</th>
+        <th class="r" style="background:#0D6CB0;color:#fff">CM MONTO</th>
+        <th class="c" style="background:#064979;color:#fff">AV %</th>
+        <th class="r" style="background:#064979;color:#fff">AV MONTO</th>
+        <th class="c" style="background:#022847;color:#fff">NOTA</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${dcData.detalle.map((row, i) => `
+      <tr class="${i % 2 !== 0 ? 'alt' : ''}">
+        <td style="font-weight:${i === 0 ? '700' : '400'}">${row.concepto}</td>
+        <td class="c" style="font-weight:${i === 0 ? '700' : '400'}">${i === 0 ? `$${fP(row.cantidad)}` : (row.cantidad !== '' ? fN(row.cantidad) : '')}</td>
+        <td class="c" style="color:#dc2626;font-weight:600">${row.pct_cm}%</td>
+        <td class="r" style="font-weight:500">$ ${fP(row.monto_cm)}</td>
+        <td class="c" style="color:#dc2626;font-weight:600">${row.pct_av}%</td>
+        <td class="r" style="font-weight:500">$ ${fP(row.monto_av)}</td>
+        <td class="c" style="font-size:9px;color:#6b7280">${row.nota}</td>
+      </tr>`).join('')}
+      <tr class="navy">
+        <td colspan="2">TOTAL</td>
+        <td></td>
+        <td class="r y">$ ${fP(dcData.total_cm)}</td>
+        <td></td>
+        <td class="r y">$ ${fP(dcData.total_av)}</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  
   <div class="sec">Transporte terrestre por guía</div>
   <table>
     <thead>
@@ -695,40 +729,6 @@ export default function Jefe({ soloLectura = false }) {
         <td colspan="3">UTILIDAD</td>
         <td class="r y">$ ${fP(dcData.utilidad)}</td>
         <td class="r y">${dcData.ingreso_bruto > 0 ? ((dcData.utilidad / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
-      </tr>
-    </tbody>
-  </table>
-  
-  <div class="sec">Detalle a facturar</div>
-  <table>
-    <thead>
-      <tr>
-        <th class="l" style="background:#022847;color:#fff" colspan="2">CONCEPTO</th>
-        <th class="c" style="background:#0D6CB0;color:#fff">CM %</th>
-        <th class="r" style="background:#0D6CB0;color:#fff">CM MONTO</th>
-        <th class="c" style="background:#064979;color:#fff">AV %</th>
-        <th class="r" style="background:#064979;color:#fff">AV MONTO</th>
-        <th class="c" style="background:#022847;color:#fff">NOTA</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${dcData.detalle.map((row, i) => `
-      <tr class="${i % 2 !== 0 ? 'alt' : ''}">
-        <td style="font-weight:${i === 0 ? '700' : '400'}">${row.concepto}</td>
-        <td class="c" style="font-weight:${i === 0 ? '700' : '400'}">${i === 0 ? `$${fP(row.cantidad)}` : (row.cantidad !== '' ? fN(row.cantidad) : '')}</td>
-        <td class="c" style="color:#dc2626;font-weight:600">${row.pct_cm}%</td>
-        <td class="r" style="font-weight:500">$ ${fP(row.monto_cm)}</td>
-        <td class="c" style="color:#dc2626;font-weight:600">${row.pct_av}%</td>
-        <td class="r" style="font-weight:500">$ ${fP(row.monto_av)}</td>
-        <td class="c" style="font-size:9px;color:#6b7280">${row.nota}</td>
-      </tr>`).join('')}
-      <tr class="navy">
-        <td colspan="2">TOTAL</td>
-        <td></td>
-        <td class="r y">$ ${fP(dcData.total_cm)}</td>
-        <td></td>
-        <td class="r y">$ ${fP(dcData.total_av)}</td>
-        <td></td>
       </tr>
     </tbody>
   </table>
@@ -1636,6 +1636,50 @@ export default function Jefe({ soloLectura = false }) {
                       </tr>
                     </tbody>
                   </table>
+
+                </div>
+                <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                    <thead>
+                      <tr>
+                        <th style={{ background: '#022847', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'left' }}>DETALLE A FACTURAR</th>
+                        <th style={{ background: '#022847', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'center' }}>CANTIDAD</th>
+                        <th colSpan={2} style={{ background: '#0D6CB0', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'center' }}>COSTAMARKET</th>
+                        <th colSpan={2} style={{ background: '#064979', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'center' }}>AVALOIL</th>
+                        <th style={{ background: '#022847', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'center' }}></th>
+                      </tr>
+                      <tr style={{ background: '#e8edf2' }}>
+                        {['', '', '%', 'MONTO', '%', 'MONTO', 'NOTA'].map((h, i) => (
+                          <th key={i} style={{ padding: '5px 10px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: i >= 2 ? 'center' : 'left', background: '#e8edf2', color: '#111' }}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dcData.detalle.map((row, i) => (
+                        <tr key={i} style={{ background: i % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', fontWeight: i === 0 ? '700' : '400' }}>{row.concepto}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', fontWeight: i === 0 ? '700' : '400' }}>
+                            {i === 0 ? `$${fmt(row.cantidad)}` : (row.cantidad !== '' ? fmtN(row.cantidad) : '')}
+                          </td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', color: '#dc2626', fontWeight: '600' }}>{row.pct_cm}%</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(row.monto_cm)}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', color: '#dc2626', fontWeight: '600' }}>{row.pct_av}%</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(row.monto_av)}</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', fontSize: '10px', color: '#6b7280' }}>{row.nota}</td>
+                        </tr>
+                      ))}
+                      <tr style={{ background: '#022847' }}>
+                        <td colSpan={2} style={{ padding: '7px 10px', border: '1px solid #b0b8c4', fontWeight: '700', fontSize: '12px', color: '#fff' }}>TOTAL</td>
+                        <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
+                        <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', fontSize: '13px', color: '#fde047', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_cm)}</td>
+                        <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
+                        <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', fontSize: '13px', color: '#fde047', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_av)}</td>
+                        <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div style={{ marginBottom: '24px' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', marginTop: '8px' }}>
                     <thead>
                       <tr style={{ background: '#1e4d8c' }}>
@@ -1711,47 +1755,6 @@ export default function Jefe({ soloLectura = false }) {
                         <td style={{ padding: '8px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', color: '#fde047' }}>
                           {dcData.ingreso_bruto > 0 ? ((dcData.utilidad / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
                         </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
-                    <thead>
-                      <tr>
-                        <th style={{ background: '#022847', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'left' }}>DETALLE A FACTURAR</th>
-                        <th style={{ background: '#022847', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'center' }}>CANTIDAD</th>
-                        <th colSpan={2} style={{ background: '#0D6CB0', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'center' }}>COSTAMARKET</th>
-                        <th colSpan={2} style={{ background: '#064979', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'center' }}>AVALOIL</th>
-                        <th style={{ background: '#022847', color: '#fff', padding: '7px 10px', border: '1px solid #b0b8c4', fontSize: '10px', fontWeight: '700', textAlign: 'center' }}></th>
-                      </tr>
-                      <tr style={{ background: '#e8edf2' }}>
-                        {['', '', '%', 'MONTO', '%', 'MONTO', 'NOTA'].map((h, i) => (
-                          <th key={i} style={{ padding: '5px 10px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: i >= 2 ? 'center' : 'left', background: '#e8edf2', color: '#111' }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dcData.detalle.map((row, i) => (
-                        <tr key={i} style={{ background: i % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', fontWeight: i === 0 ? '700' : '400' }}>{row.concepto}</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', fontWeight: i === 0 ? '700' : '400' }}>
-                            {i === 0 ? `$${fmt(row.cantidad)}` : (row.cantidad !== '' ? fmtN(row.cantidad) : '')}
-                          </td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', color: '#dc2626', fontWeight: '600' }}>{row.pct_cm}%</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(row.monto_cm)}</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', color: '#dc2626', fontWeight: '600' }}>{row.pct_av}%</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(row.monto_av)}</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center', fontSize: '10px', color: '#6b7280' }}>{row.nota}</td>
-                        </tr>
-                      ))}
-                      <tr style={{ background: '#022847' }}>
-                        <td colSpan={2} style={{ padding: '7px 10px', border: '1px solid #b0b8c4', fontWeight: '700', fontSize: '12px', color: '#fff' }}>TOTAL</td>
-                        <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
-                        <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', fontSize: '13px', color: '#fde047', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_cm)}</td>
-                        <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
-                        <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', fontSize: '13px', color: '#fde047', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_av)}</td>
-                        <td style={{ padding: '7px 10px', border: '1px solid #b0b8c4' }} />
                       </tr>
                     </tbody>
                   </table>
