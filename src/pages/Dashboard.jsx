@@ -84,13 +84,13 @@ export default function Dashboard() {
         .from('despachos').select('*, clientes(id, nombre), fincas(id, nombre, zona)')
         .eq('aguaje_id', ag.id)
       if (!desps?.length) {
-        resultados.push({ aguaje: ag, lbs_prog: 0, lbs_recib: 0, bins: 0, total_liq: 0, ingreso_bruto: 0, utilidad: 0, total_cm: 0, total_av: 0, total_pacific: 0, num_despachos: 0, clientes_ids: [] })
+        resultados.push({ aguaje: ag, lbs_prog: 0, lbs_recib: 0, bins: 0, total_liq: 0, ingreso_bruto: 0, utilidad: 0, total_materiales: 0, total_cm: 0, total_av: 0, total_pacific: 0, maritimo_cm: 0, num_despachos: 0, clientes_ids: [] })
         continue
       }
       const ids = desps.map(d => d.id)
       const [{ data: g }, { data: dt }, { data: liq }, { data: tar }] = await Promise.all([
         supabaseCL.from('guias').select('lbs_recibidas, bins, fincas(zona), despacho_id').in('despacho_id', ids),
-        supabaseCL.from('despacho_transportistas').select('despacho_id, tipo, bins_total, sacos_hielo, kavetas_caladas, kavetas_conicas, sellos_cable, sellos_plastico, sello_botella, fajas').in('despacho_id', ids),
+        supabaseCL.from('despacho_transportistas').select('despacho_id, tipo, bins_total, sacos_hielo, sacos_hielo_devueltos, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, sellos_cable, sellos_cable_devueltos, sellos_plastico, sellos_plastico_devueltos, sello_botella, sellos_botella_devueltos, fajas, fajas_devueltas, meta_entregado, meta_devuelto').in('despacho_id', ids),
         supabaseCL.from('liquidacion_despacho').select('despacho_id, total_pagar').in('despacho_id', ids),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', ag.id),
       ])
@@ -102,7 +102,7 @@ export default function Dashboard() {
       const bins = (g || []).reduce((s, x) => s + (x.bins || 0), 0)
       const total_liq = (liq || []).reduce((s, x) => s + (x.total_pagar || 0), 0)
       const clientes_ids = [...new Set(desps.map(d => d.cliente_id).filter(Boolean))]
-      let ingreso_bruto = 0, utilidad = 0, total_cm = 0, total_av = 0, total_pacific = 0
+      let ingreso_bruto = 0, utilidad = 0, total_materiales = 0, total_cm = 0, total_av = 0, total_pacific = 0, maritimo_cm_total = 0
 
       clientes_ids.forEach(clienteId => {
         const despsC = desps.filter(d => d.cliente_id === clienteId)
@@ -112,38 +112,41 @@ export default function Dashboard() {
         const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
         const guiasC = (g || []).filter(x => despIdsC.includes(x.despacho_id))
         const lbsC = guiasC.reduce((s, x) => s + (x.lbs_recibidas || 0), 0)
-        const dtsC = (dt || []).filter(x => despIdsC.includes(x.despacho_id) && (x.tipo === 'terrestre' || x.tipo === 'logistica_propia_chofer'))
+        const dtsC = (dt || []).filter(x => despIdsC.includes(x.despacho_id) && x.tipo === 'terrestre')
         const liqC = (liq || []).filter(x => despIdsC.includes(x.despacho_id))
-        const ib = lbsC * tarifa_t
+        const ib = despsC.reduce((s, d) => {
+          const lbsD = guiasC.filter(x => x.despacho_id === d.id).reduce((s2, x) => s2 + (x.lbs_recibidas || 0), 0)
+          const tOv = d.tarifa_terrestre_override !== null && d.tarifa_terrestre_override !== undefined
+          return s + lbsD * (tOv ? parseFloat(d.tarifa_terrestre_override) : tarifa_t)
+        }, 0)
         const mat = dtsC.reduce((s, x) => s +
-          (x.sacos_hielo || 0) * preciosMap.sacos_hielo +
+          ((x.sacos_hielo || 0) - (x.sacos_hielo_devueltos || 0)) * preciosMap.sacos_hielo +
           (x.bins_total || 0) * (preciosMap.bins + preciosMap.bodega_bins) +
-          (x.kavetas_caladas || 0) * preciosMap.kavetas_caladas +
-          (x.kavetas_conicas || 0) * preciosMap.kavetas_conicas +
-          (x.sellos_cable || 0) * preciosMap.sellos_cable +
-          (x.sellos_plastico || 0) * preciosMap.sellos_plastico +
-          (x.sello_botella || 0) * preciosMap.sellos_botella +
-          (x.fajas || 0) * preciosMap.fajas, 0)
+          ((x.kavetas_caladas || 0) - (x.kavetas_caladas_devueltas || 0)) * preciosMap.kavetas_caladas +
+          ((x.kavetas_conicas || 0) - (x.kavetas_conicas_devueltas || 0)) * preciosMap.kavetas_conicas +
+          ((x.sellos_cable || 0) - (x.sellos_cable_devueltos || 0)) * preciosMap.sellos_cable +
+          ((x.sellos_plastico || 0) - (x.sellos_plastico_devueltos || 0)) * preciosMap.sellos_plastico +
+          ((x.sello_botella || 0) - (x.sellos_botella_devueltos || 0)) * preciosMap.sellos_botella +
+          ((x.fajas || 0) - (x.fajas_devueltas || 0)) * preciosMap.fajas +
+          ((x.meta_entregado || 0) - (x.meta_devuelto || 0)) * preciosMap.metabisulfito, 0)
         const transp = liqC.reduce((s, x) => s + (x.total_pagar || 0), 0)
-        const admin = ib * pctAdmin
-        const util = ib - mat - transp - admin
+        const izaje_t = 6.00 * parseFloat(tarifa?.izaje_cantidad || 0)
+        const reverso_t = parseFloat(tarifa?.reverso_izaje || 0)
+        const util = (ib - (mat + izaje_t) - transp) + reverso_t
         const lbs_jambeli = guiasC.filter(x => x.fincas?.zona !== 'Puna').reduce((s, x) => s + (x.lbs_recibidas || 0), 0)
         const lbs_puna = guiasC.filter(x => x.fincas?.zona === 'Puna').reduce((s, x) => s + (x.lbs_recibidas || 0), 0)
         const mar_cm = lbs_jambeli * tarifa_m
         const mar_pac = lbs_puna * tarifa_m
-        const sellos_total = dtsC.reduce((s, x) => s +
-          (x.sellos_cable || 0) * preciosMap.sellos_cable +
-          (x.sellos_plastico || 0) * preciosMap.sellos_plastico +
-          (x.sello_botella || 0) * preciosMap.sellos_botella +
-          (x.fajas || 0) * preciosMap.fajas, 0)
         ingreso_bruto += ib
         utilidad += util
-        total_cm += util * 0.5 + mat + sellos_total + mar_cm
+        total_materiales += mat
+        total_cm += util * 0.5 + mat + izaje_t
         total_av += util * 0.5 + transp
         total_pacific += mar_pac
+        maritimo_cm_total += mar_cm
       })
 
-      resultados.push({ aguaje: ag, lbs_prog, lbs_recib, bins, total_liq, ingreso_bruto, utilidad, total_cm, total_av, total_pacific, num_despachos: desps.length, clientes_ids })
+      resultados.push({ aguaje: ag, lbs_prog, lbs_recib, bins, total_liq, ingreso_bruto, utilidad, total_materiales, total_cm, total_av, total_pacific, maritimo_cm: maritimo_cm_total, num_despachos: desps.length, clientes_ids })
     }
     setYtdData(resultados)
     setLoadingYTD(false)
@@ -245,7 +248,7 @@ export default function Dashboard() {
       })
 
       return {
-        cliente, tarifa_t, tarifa_m,
+        cliente, tarifa_t, tarifa_m, cant,
         lbs_programadas, lbs_recibidas, bins_total,
         ingreso_bruto, total_materiales, total_transporte,
         gastos_admin, utilidad,
@@ -356,9 +359,8 @@ export default function Dashboard() {
         <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
           {[
             { id: 'ytd', label: '📈 YTD' },
-            { id: 'operacional', label: '📊 Operacional' },
-            { id: 'liquidaciones', label: '🚛 Liquidaciones Transportista' },
-            { id: 'costos', label: '💰 Costos' },
+            { id: 'operacional', label: '📊 Operacional + Liquidaciones' },
+            { id: 'costos', label: '💰 Materiales y costos' },
             { id: 'facturacion', label: '📄 Facturación' },
           ].map(p => (
             <button key={p.id} onClick={() => setPanel(p.id)}
@@ -453,11 +455,12 @@ export default function Dashboard() {
                 </div>
 
                 {/* Cards por entidad */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
                   {[
                     { label: 'CostaMarket YTD', value: `$ ${fmt(ytdCM)}`, bg: '#022847', textColor: '#fff', subC: '#B5D4F4', sub: 'Terrestre + marítimo Jambeli' },
                     { label: 'Avaloil YTD', value: `$ ${fmt(ytdAV)}`, bg: '#064979', textColor: '#fff', subC: '#B5D4F4', sub: 'Servicio de transporte' },
                     { label: 'Pacific YTD', value: `$ ${fmt(ytdPacific)}`, bg: '#EAF3DE', textColor: '#15803d', subC: '#6b7280', sub: 'Marítimo Puna' },
+                    { label: 'Total facturado YTD', value: `$ ${fmt(ytdCM + ytdAV + ytdPacific)}`, bg: 'linear-gradient(135deg, #0D6CB0 0%, #064979 100%)', textColor: '#fff', subC: '#B5D4F4', sub: 'CostaMarket + Avaloil + Pacific' },
                   ].map((m, i) => (
                     <div key={i} style={{ background: m.bg, borderRadius: '12px', padding: '16px 18px', border: '0.5px solid #e5e7eb' }}>
                       <div style={{ fontSize: '11px', color: m.subC, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>{m.label}</div>
@@ -727,7 +730,8 @@ export default function Dashboard() {
             )}
 
             {/* ── LIQUIDACIONES ─────────────────────────────────────────────── */}
-            {panel === 'liquidaciones' && (
+            {panel === 'operacional' && (
+              // ↓ Liquidaciones de transportistas (unificado, al final del operacional)
               <div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '20px' }}>
                   {[
@@ -875,6 +879,71 @@ export default function Dashboard() {
                           {rd.total_ingreso_bruto > 0 ? ((rd.total_utilidad / rd.total_ingreso_bruto) * 100).toFixed(1) : 0}%
                         </td>
                       </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Material gastado por aguaje (año) */}
+                <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden', marginTop: '16px' }}>
+                  <div style={{ padding: '14px 18px', borderBottom: '0.5px solid #e5e7eb', fontSize: '13px', fontWeight: '600', color: '#022847' }}>
+                    Material gastado por aguaje — {anioActual}
+                  </div>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                    <thead>
+                      <tr style={{ background: '#f9fafb' }}>
+                        {['Aguaje', 'Bins', 'Material gastado', '% del ingreso'].map((h, i) => (
+                          <th key={i} style={{ padding: '10px 14px', textAlign: i === 0 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ytdData.sort((a, b) => a.aguaje.numero - b.aguaje.numero).map((x, i) => (
+                        <tr key={i} onClick={() => setAguajeSeleccionado(x.aguaje.id)} style={{ borderBottom: '0.5px solid #f3f4f6', background: x.aguaje.id === aguajeSeleccionado ? '#f0f9ff' : i % 2 === 0 ? '#fff' : '#f9fafb', cursor: 'pointer' }}>
+                          <td style={{ padding: '10px 14px', fontWeight: '600', color: '#022847' }}>Aguaje #{x.aguaje.numero}</td>
+                          <td style={{ padding: '10px 14px', textAlign: 'right', color: '#374151' }}>{fmtN(x.bins)}</td>
+                          <td style={{ padding: '10px 14px', textAlign: 'right', color: '#dc2626', fontWeight: '600' }}>$ {fmt(x.total_materiales)}</td>
+                          <td style={{ padding: '10px 14px', textAlign: 'right', color: '#6b7280' }}>{x.ingreso_bruto > 0 ? ((x.total_materiales / x.ingreso_bruto) * 100).toFixed(1) : 0}%</td>
+                        </tr>
+                      ))}
+                      <tr style={{ background: '#022847' }}>
+                        <td style={{ padding: '10px 14px', color: '#fff', fontWeight: '700' }}>TOTAL {anioActual}</td>
+                        <td style={{ padding: '10px 14px', textAlign: 'right', color: '#fff', fontWeight: '700' }}>{fmtN(ytdBins)}</td>
+                        <td style={{ padding: '10px 14px', textAlign: 'right', color: '#fca5a5', fontWeight: '700' }}>$ {fmt(ytdData.reduce((s, x) => s + (x.total_materiales || 0), 0))}</td>
+                        <td style={{ padding: '10px 14px' }} />
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Cantidades de materiales por cliente (aguaje actual) */}
+                <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', overflow: 'hidden', marginTop: '16px' }}>
+                  <div style={{ padding: '14px 18px', borderBottom: '0.5px solid #e5e7eb', fontSize: '13px', fontWeight: '600', color: '#022847' }}>
+                    Cantidades de materiales por cliente — Aguaje #{aguajeSel?.numero}
+                  </div>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                    <thead>
+                      <tr style={{ background: '#f9fafb' }}>
+                        {['Cliente', 'Bins', 'Sacos hielo', 'Sellos', 'Kavetas caladas', 'Kavetas cónicas', 'Metabisulfito'].map((h, i) => (
+                          <th key={i} style={{ padding: '10px 14px', textAlign: i === 0 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rd.porCliente.map((dc, i) => {
+                        const c = dc.cant || {}
+                        const sellos = (c.sellos_cable || 0) + (c.sellos_plastico || 0) + (c.sellos_botella || 0) + (c.fajas || 0)
+                        return (
+                          <tr key={i} style={{ borderBottom: '0.5px solid #f3f4f6', background: i % 2 === 0 ? '#fff' : '#f9fafb' }}>
+                            <td style={{ padding: '10px 14px', fontWeight: '600', color: '#022847' }}>{dc.cliente?.nombre}</td>
+                            <td style={{ padding: '10px 14px', textAlign: 'right' }}>{fmtN(c.bins)}</td>
+                            <td style={{ padding: '10px 14px', textAlign: 'right' }}>{fmtN(c.sacos_hielo)}</td>
+                            <td style={{ padding: '10px 14px', textAlign: 'right' }}>{fmtN(sellos)}</td>
+                            <td style={{ padding: '10px 14px', textAlign: 'right' }}>{fmtN(c.kavetas_caladas)}</td>
+                            <td style={{ padding: '10px 14px', textAlign: 'right' }}>{fmtN(c.kavetas_conicas)}</td>
+                            <td style={{ padding: '10px 14px', textAlign: 'right' }}>{fmtN(c.metabisulfito)}</td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
