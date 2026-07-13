@@ -552,7 +552,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     if (transportistaExistente) {
       if (guias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
       setLoading(true)
-      await supabaseCL.from('despacho_transportistas').update({ ...materiales, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null }).eq('id', transportistaExistente.id)
+      const { sacos_hielo_manual: _smhE, ...materialesDB } = materiales
+      await supabaseCL.from('despacho_transportistas').update({ ...materialesDB, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null }).eq('id', transportistaExistente.id)
       await supabaseCL.from('transportistas').update({ chofer_cedula: choferCedula || null, chofer_celular: choferCelular || null }).eq('id', transportistaExistente.transportista_id)
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
       const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).single()
@@ -589,7 +590,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     setLoading(true)
     for (const b of bloques) {
       const binsTotalBloque = b.guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
-      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: b.transportistaId, tipo: 'terrestre', ...b.materiales, bins_total: binsTotalBloque, chofer_nombre_despacho: b.choferNombreDespacho || null }).select().single()
+      const { sacos_hielo_manual: _smhB, ...bMaterialesDB } = b.materiales
+      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: b.transportistaId, tipo: 'terrestre', ...bMaterialesDB, bins_total: binsTotalBloque, chofer_nombre_despacho: b.choferNombreDespacho || null }).select().single()
       await supabaseCL.from('transportistas').update({ chofer_cedula: b.choferCedula || null, chofer_celular: b.choferCelular || null }).eq('id', b.transportistaId)
       await supabaseCL.from('guias').insert(b.guias.map(g => ({
         despacho_id: despacho.id, despacho_transportista_id: dt?.id,
