@@ -161,20 +161,21 @@ export default function Dashboard() {
       const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
       const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
       const guiasC = guias.filter(g => despIdsC.includes(g.despacho_id))
-      const dtsC = dts.filter(dt => despIdsC.includes(dt.despacho_id) && (dt.tipo === 'terrestre' || dt.tipo === 'logistica_propia_chofer'))
+      const dtsC = dts.filter(dt => despIdsC.includes(dt.despacho_id) && dt.tipo === 'terrestre')
       const liqsC = liqs.filter(l => despIdsC.includes(l.despacho_id))
       const lbs_programadas = despsC.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
       const lbs_recibidas = guiasC.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
       const bins_total = dtsC.reduce((s, dt) => s + (dt.bins_total || 0), 0)
       const cant = {
-        sacos_hielo: dtsC.reduce((s, dt) => s + (dt.sacos_hielo || 0), 0),
+        sacos_hielo: dtsC.reduce((s, dt) => s + (dt.sacos_hielo || 0) - (dt.sacos_hielo_devueltos || 0), 0),
         bins: bins_total,
-        kavetas_caladas: dtsC.reduce((s, dt) => s + (dt.kavetas_caladas || 0), 0),
-        kavetas_conicas: dtsC.reduce((s, dt) => s + (dt.kavetas_conicas || 0), 0),
-        sellos_cable: dtsC.reduce((s, dt) => s + (dt.sellos_cable || 0), 0),
-        sellos_plastico: dtsC.reduce((s, dt) => s + (dt.sellos_plastico || 0), 0),
-        sellos_botella: dtsC.reduce((s, dt) => s + (dt.sello_botella || 0), 0),
-        fajas: dtsC.reduce((s, dt) => s + (dt.fajas || 0), 0),
+        kavetas_caladas: dtsC.reduce((s, dt) => s + (dt.kavetas_caladas || 0) - (dt.kavetas_caladas_devueltas || 0), 0),
+        kavetas_conicas: dtsC.reduce((s, dt) => s + (dt.kavetas_conicas || 0) - (dt.kavetas_conicas_devueltas || 0), 0),
+        sellos_cable: dtsC.reduce((s, dt) => s + (dt.sellos_cable || 0) - (dt.sellos_cable_devueltos || 0), 0),
+        sellos_plastico: dtsC.reduce((s, dt) => s + (dt.sellos_plastico || 0) - (dt.sellos_plastico_devueltos || 0), 0),
+        sellos_botella: dtsC.reduce((s, dt) => s + (dt.sello_botella || 0) - (dt.sellos_botella_devueltos || 0), 0),
+        fajas: dtsC.reduce((s, dt) => s + (dt.fajas || 0) - (dt.fajas_devueltas || 0), 0),
+        metabisulfito: dtsC.reduce((s, dt) => s + (dt.meta_entregado || 0) - (dt.meta_devuelto || 0), 0),
       }
       const costos = {
         sacos_hielo: cant.sacos_hielo * preciosMap.sacos_hielo,
@@ -186,13 +187,20 @@ export default function Dashboard() {
         sellos_plastico: cant.sellos_plastico * preciosMap.sellos_plastico,
         sellos_botella: cant.sellos_botella * preciosMap.sellos_botella,
         fajas: cant.fajas * preciosMap.fajas,
+        metabisulfito: cant.metabisulfito * preciosMap.metabisulfito,
       }
       const sellos_total = costos.sellos_cable + costos.sellos_plastico + costos.sellos_botella + costos.fajas
       const total_materiales = Object.values(costos).reduce((s, v) => s + v, 0)
       const total_transporte = liqsC.reduce((s, l) => s + (l.total_pagar || 0), 0)
-      const ingreso_bruto = lbs_recibidas * tarifa_t
+      const ingreso_bruto = despsC.reduce((s, d) => {
+        const lbsD = guiasC.filter(g => g.despacho_id === d.id).reduce((s2, g) => s2 + (g.lbs_recibidas || 0), 0)
+        const tOv = d.tarifa_terrestre_override !== null && d.tarifa_terrestre_override !== undefined
+        return s + lbsD * (tOv ? parseFloat(d.tarifa_terrestre_override) : tarifa_t)
+      }, 0)
+      const izaje_total = 6.00 * parseFloat(tarifa?.izaje_cantidad || 0)
+      const reverso_izaje_val = parseFloat(tarifa?.reverso_izaje || 0)
       const gastos_admin = ingreso_bruto * pctAdmin
-      const utilidad = ingreso_bruto - total_materiales - total_transporte - gastos_admin
+      const utilidad = (ingreso_bruto - (total_materiales + izaje_total) - total_transporte) + reverso_izaje_val
       const maritimoDetalle = []
       guiasC.forEach(g => {
         const lbs = g.lbs_recibidas || 0
@@ -205,10 +213,10 @@ export default function Dashboard() {
       })
       const maritimo_cm = maritimoDetalle.filter(z => z.zona === 'Jambeli').reduce((s, z) => s + z.total, 0)
       const maritimo_pacific = maritimoDetalle.filter(z => z.zona === 'Puna').reduce((s, z) => s + z.total, 0)
-      const total_cm = utilidad * 0.5 + total_materiales + sellos_total + maritimo_cm
+      const total_cm = utilidad * 0.5 + total_materiales + izaje_total
       const total_av = utilidad * 0.5 + total_transporte
       const total_pacific = maritimo_pacific
-      const total_general = ingreso_bruto + maritimo_cm + maritimo_pacific
+      const total_general = total_cm + total_av + maritimo_cm + maritimo_pacific
 
       // Liquidaciones por fecha
       const liqPorFecha = {}
@@ -886,7 +894,7 @@ export default function Dashboard() {
                           <div style={{ fontSize: '10px', color: '#0C447C', fontWeight: '700', textTransform: 'uppercase', marginBottom: '6px' }}>CostaMarket</div>
                           <div style={{ fontSize: '18px', fontWeight: '700', color: '#022847' }}>$ {fmt(dc.total_cm)}</div>
                           <div style={{ fontSize: '10px', color: '#6b7280', marginTop: '4px' }}>
-                            Utilidad $ {fmt(dc.utilidad * 0.5)} + materiales $ {fmt(dc.total_materiales)} + marítimo Jambeli $ {fmt(dc.maritimo_cm)}
+                            Utilidad $ {fmt(dc.utilidad * 0.5)} + materiales $ {fmt(dc.total_materiales)} (terrestre)
                           </div>
                         </div>
                         <div style={{ background: '#f0f4f8', borderRadius: '10px', padding: '12px 14px' }}>
