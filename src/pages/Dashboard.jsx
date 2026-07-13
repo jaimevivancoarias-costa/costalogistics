@@ -23,6 +23,9 @@ export default function Dashboard() {
   const [despExpandido, setDespExpandido] = useState(null)
   // Liquidaciones — colapsables por cliente+fecha
   const [liqExpandidos, setLiqExpandidos] = useState({})
+  const [filtroCliente, setFiltroCliente] = useState('')
+  const [filtroFinca, setFiltroFinca] = useState('')
+  const [filtroZona, setFiltroZona] = useState('')
 
   useEffect(() => { cargarInicial() }, [])
   useEffect(() => { if (aguajeSeleccionado) cargarAguaje(aguajeSeleccionado) }, [aguajeSeleccionado])
@@ -148,6 +151,10 @@ export default function Dashboard() {
 
   // ── Computar resumen del aguaje seleccionado ──────────────────────────────
   function computarResumen() {
+    const despachos = despachosFiltrados
+    const guias = guiasFiltradas
+    const dts = dtsFiltrados
+    const liqs = liqsFiltradas
     const preciosMap = Object.fromEntries(precios.map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
     const pctAdmin = preciosMap.gastos_admin / 100
     const clienteIds = [...new Set(despachos.map(d => d.cliente_id).filter(Boolean))]
@@ -300,6 +307,13 @@ export default function Dashboard() {
   const fmtN = n => (n || 0).toLocaleString()
   const fmtLbs = n => (n || 0).toLocaleString('es-EC')
   const aguajeSel = aguajes.find(a => a.id === aguajeSeleccionado)
+  const fincasDisponibles = [...new Map(guias.filter(g => g.fincas).map(g => [g.fincas.id, g.fincas])).values()].sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
+  const despachosFiltrados = despachos.filter(d => !filtroCliente || d.cliente_id === filtroCliente)
+  const _despIdsF = despachosFiltrados.map(d => d.id)
+  const guiasFiltradas = guias.filter(g => _despIdsF.includes(g.despacho_id) && (!filtroFinca || g.fincas?.id === filtroFinca) && (!filtroZona || (filtroZona === 'Puna' ? g.fincas?.zona === 'Puna' : g.fincas?.zona !== 'Puna')))
+  const dtsFiltrados = dts.filter(dt => _despIdsF.includes(dt.despacho_id))
+  const liqsFiltradas = liqs.filter(l => _despIdsF.includes(l.despacho_id))
+  const hayFiltros = filtroCliente || filtroFinca || filtroZona
   const rd = (!loading && despachos !== undefined) ? computarResumen() : null
 
   const ytdLbsProg = ytdData.reduce((s, x) => s + x.lbs_prog, 0)
@@ -353,6 +367,40 @@ export default function Dashboard() {
             </button>
           ))}
         </div>
+
+        {panel !== 'ytd' && (
+          <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'flex-end', background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '12px 16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: '600', color: '#022847', alignSelf: 'center', marginRight: '4px' }}>Filtros</div>
+            <div>
+              <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Cliente</div>
+              <select value={filtroCliente} onChange={e => setFiltroCliente(e.target.value)} style={{ background: '#fff', border: '1px solid #d1d5db', padding: '6px 10px', borderRadius: '8px', fontSize: '12px', color: '#374151', minWidth: '150px', cursor: 'pointer' }}>
+                <option value="">Todos</option>
+                {clientes.filter(c => despachos.some(d => d.cliente_id === c.id)).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              </select>
+            </div>
+            <div>
+              <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Finca</div>
+              <select value={filtroFinca} onChange={e => setFiltroFinca(e.target.value)} style={{ background: '#fff', border: '1px solid #d1d5db', padding: '6px 10px', borderRadius: '8px', fontSize: '12px', color: '#374151', minWidth: '150px', cursor: 'pointer' }}>
+                <option value="">Todas</option>
+                {fincasDisponibles.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+              </select>
+            </div>
+            <div>
+              <div style={{ fontSize: '10px', color: '#9ca3af', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Zona</div>
+              <select value={filtroZona} onChange={e => setFiltroZona(e.target.value)} style={{ background: '#fff', border: '1px solid #d1d5db', padding: '6px 10px', borderRadius: '8px', fontSize: '12px', color: '#374151', minWidth: '150px', cursor: 'pointer' }}>
+                <option value="">Todas</option>
+                <option value="Jambeli">Jambelí</option>
+                <option value="Puna">Puná</option>
+              </select>
+            </div>
+            {hayFiltros && (
+              <button onClick={() => { setFiltroCliente(''); setFiltroFinca(''); setFiltroZona('') }}
+                style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '7px 14px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        )}
 
         {/* ── YTD ─────────────────────────────────────────────────────────────── */}
         {panel === 'ytd' && (
@@ -586,8 +634,8 @@ export default function Dashboard() {
                   </div>
 
                   {rd.porCliente.sort((a, b) => b.lbs_recibidas - a.lbs_recibidas).map((dc, ci) => {
-                    const despsC = despachos.filter(d => d.cliente_id === dc.cliente?.id)
-                    const guiasC = guias.filter(g => despsC.some(d => d.id === g.despacho_id))
+                    const despsC = despachosFiltrados.filter(d => d.cliente_id === dc.cliente?.id)
+                    const guiasC = guiasFiltradas.filter(g => despsC.some(d => d.id === g.despacho_id))
                     const pct = dc.lbs_programadas > 0 ? ((dc.lbs_recibidas / dc.lbs_programadas) * 100).toFixed(1) : 0
                     const pctColor = parseFloat(pct) >= 95 ? '#15803d' : parseFloat(pct) >= 85 ? '#d97706' : '#dc2626'
                     const dif = dc.lbs_recibidas - dc.lbs_programadas
@@ -856,9 +904,10 @@ export default function Dashboard() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '20px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
                   {[
-                    { label: 'Total CostaMarket', value: `$ ${fmt(rd.total_cm)}`, sub: 'Terrestre + marítimo Jambeli', bg: '#022847', textColor: '#fff', subC: '#B5D4F4' },
+                    { label: 'Facturado total', value: `$ ${fmt(rd.total_general)}`, sub: 'CostaMarket + Avaloil + Pacific', bg: 'linear-gradient(135deg, #0D6CB0 0%, #064979 100%)', textColor: '#fff', subC: '#B5D4F4' },
+                    { label: 'Total CostaMarket', value: `$ ${fmt(rd.total_cm)}`, sub: 'Terrestre (utilidad/2 + materiales)', bg: '#022847', textColor: '#fff', subC: '#B5D4F4' },
                     { label: 'Total Avaloil', value: `$ ${fmt(rd.total_av)}`, sub: 'Servicio de transporte', bg: '#064979', textColor: '#fff', subC: '#B5D4F4' },
                     { label: 'Total Pacific', value: `$ ${fmt(rd.total_pacific)}`, sub: 'Marítimo Puna', bg: '#EAF3DE', textColor: '#15803d', subC: '#6b7280' },
                   ].map((m, i) => (
