@@ -92,6 +92,8 @@ export default function Despachos() {
               {esCerrado && <span style={{ fontSize: '9px', background: '#EAF3DE', color: '#27500A', padding: '1px 5px', borderRadius: '8px' }}>cerrado</span>}
             </span>
           )}
+          <button onClick={() => navigate(`/materiales?aguaje=${aguajeMostrado?.id || ''}`)}
+            style={{ background: '#0D6CB0', border: 'none', color: '#fff', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>📦 Materiales</button>
           {perfil?.ver_reportes && (
             <button onClick={() => navigate('/reportes')}
               style={{ background: '#064979', border: 'none', color: '#fff', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>📄 Ver reportes</button>
