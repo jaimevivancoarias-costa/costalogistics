@@ -53,17 +53,17 @@ export default function Dashboard() {
     const idsAgAnio = aguajes.filter(a => a.anio === anio || a.anio === String(anio)).map(a => a.id)
     let dq = supabaseCL.from('despachos').select('*, clientes(id, nombre), fincas(id, nombre, zona), piscinas(numero)').order('fecha')
     dq = aguajeId === 'TODOS' ? dq.in('aguaje_id', idsAgAnio) : dq.eq('aguaje_id', aguajeId)
-    const { data: desps } = await dq
+    const { data: desps } = await dq.limit(100000)
     setDespachos(desps || [])
     if (desps?.length) {
       const ids = desps.map(d => d.id)
       let tq = supabaseCL.from('tarifas_cliente_aguaje').select('*')
       tq = aguajeId === 'TODOS' ? tq.in('aguaje_id', idsAgAnio) : tq.eq('aguaje_id', aguajeId)
       const [{ data: g }, { data: dt }, { data: liq }, { data: tar }] = await Promise.all([
-        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportistas(transportistas(placa, chofer_nombre))').in('despacho_id', ids),
-        supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids),
-        supabaseCL.from('liquidacion_despacho').select('*, transportistas(chofer_nombre, placa)').in('despacho_id', ids),
-        tq,
+        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportistas(transportistas(placa, chofer_nombre))').in('despacho_id', ids).limit(100000),
+        supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids).limit(100000),
+        supabaseCL.from('liquidacion_despacho').select('*, transportistas(chofer_nombre, placa)').in('despacho_id', ids).limit(100000),
+        tq.limit(100000),
       ])
       setGuias(g || [])
       setDts(dt || [])
