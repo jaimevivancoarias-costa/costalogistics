@@ -81,25 +81,33 @@ export default function Dashboard() {
     const aguajesAnio = ags.filter(a => a.anio === anioActual || a.anio === String(anioActual))
     if (!aguajesAnio.length) { setYtdData([]); setLoadingYTD(false); return }
 
-    const resultados = []
-    for (const ag of aguajesAnio) {
-      const { data: desps } = await supabaseCL
-        .from('despachos').select('*, clientes(id, nombre), fincas(id, nombre, zona)')
-        .eq('aguaje_id', ag.id)
-      if (!desps?.length) {
-        resultados.push({ aguaje: ag, lbs_prog: 0, lbs_recib: 0, bins: 0, total_liq: 0, ingreso_bruto: 0, utilidad: 0, total_materiales: 0, total_cm: 0, total_av: 0, total_pacific: 0, maritimo_cm: 0, num_despachos: 0, clientes_ids: [] })
-        continue
-      }
-      const ids = desps.map(d => d.id)
+    const agIds = aguajesAnio.map(a => a.id)
+    const { data: despAll } = await supabaseCL
+      .from('despachos').select('*, clientes(id, nombre), fincas(id, nombre, zona)')
+      .in('aguaje_id', agIds).limit(100000)
+    const idsAll = (despAll || []).map(d => d.id)
+    let gAll = [], dtAll = [], liqAll = [], tarAll = []
+    if (idsAll.length) {
       const [{ data: g }, { data: dt }, { data: liq }, { data: tar }] = await Promise.all([
-        supabaseCL.from('guias').select('lbs_recibidas, bins, fincas(zona), despacho_id').in('despacho_id', ids),
-        supabaseCL.from('despacho_transportistas').select('despacho_id, tipo, bins_total, sacos_hielo, sacos_hielo_devueltos, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, sellos_cable, sellos_cable_devueltos, sellos_plastico, sellos_plastico_devueltos, sello_botella, sellos_botella_devueltos, fajas, fajas_devueltas, meta_entregado, meta_devuelto').in('despacho_id', ids),
-        supabaseCL.from('liquidacion_despacho').select('despacho_id, total_pagar').in('despacho_id', ids),
-        supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', ag.id),
+        supabaseCL.from('guias').select('lbs_recibidas, bins, fincas(zona), despacho_id').in('despacho_id', idsAll).limit(100000),
+        supabaseCL.from('despacho_transportistas').select('despacho_id, tipo, bins_total, sacos_hielo, sacos_hielo_devueltos, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, sellos_cable, sellos_cable_devueltos, sellos_plastico, sellos_plastico_devueltos, sello_botella, sellos_botella_devueltos, fajas, fajas_devueltas, meta_entregado, meta_devuelto').in('despacho_id', idsAll).limit(100000),
+        supabaseCL.from('liquidacion_despacho').select('despacho_id, total_pagar').in('despacho_id', idsAll).limit(100000),
+        supabaseCL.from('tarifas_cliente_aguaje').select('*').in('aguaje_id', agIds).limit(100000),
       ])
-
-      const preciosMap = Object.fromEntries((prec || []).map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
-      const pctAdmin = preciosMap.gastos_admin / 100
+      gAll = g || []; dtAll = dt || []; liqAll = liq || []; tarAll = tar || []
+    }
+    const preciosMap = Object.fromEntries((prec || []).map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
+    const pctAdmin = preciosMap.gastos_admin / 100
+    const despByAg = {}
+    ;(despAll || []).forEach(d => { (despByAg[d.aguaje_id] = despByAg[d.aguaje_id] || []).push(d) })
+    const resultados = aguajesAnio.map(ag => {
+      const desps = despByAg[ag.id] || []
+      if (!desps.length) return { aguaje: ag, lbs_prog: 0, lbs_recib: 0, bins: 0, total_liq: 0, ingreso_bruto: 0, utilidad: 0, total_materiales: 0, total_cm: 0, total_av: 0, total_pacific: 0, maritimo_cm: 0, num_despachos: 0, clientes_ids: [] }
+      const idset = new Set(desps.map(d => d.id))
+      const g = gAll.filter(x => idset.has(x.despacho_id))
+      const dt = dtAll.filter(x => idset.has(x.despacho_id))
+      const liq = liqAll.filter(x => idset.has(x.despacho_id))
+      const tar = tarAll.filter(t => t.aguaje_id === ag.id)
       const lbs_prog = desps.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
       const lbs_recib = (g || []).reduce((s, x) => s + (x.lbs_recibidas || 0), 0)
       const bins = (g || []).reduce((s, x) => s + (x.bins || 0), 0)
@@ -149,8 +157,8 @@ export default function Dashboard() {
         maritimo_cm_total += mar_cm
       })
 
-      resultados.push({ aguaje: ag, lbs_prog, lbs_recib, bins, total_liq, ingreso_bruto, utilidad, total_materiales, total_cm, total_av, total_pacific, maritimo_cm: maritimo_cm_total, num_despachos: desps.length, clientes_ids })
-    }
+      return { aguaje: ag, lbs_prog, lbs_recib, bins, total_liq, ingreso_bruto, utilidad, total_materiales, total_cm, total_av, total_pacific, maritimo_cm: maritimo_cm_total, num_despachos: desps.length, clientes_ids }
+    })
     setYtdData(resultados)
     setLoadingYTD(false)
   }
