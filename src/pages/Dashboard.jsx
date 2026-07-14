@@ -119,8 +119,12 @@ export default function Dashboard() {
       const dps = despByAg[ag.id] || []
       const idset = new Set(dps.map(d => d.id))
       const g08 = gAll.filter(x => idset.has(x.despacho_id))
-      console.log('DEBUG aguaje', num, '| despachos:', dps.length, '| guias en gAll:', g08.length,
-        '| lbs muestra:', g08.slice(0, 3).map(x => x.lbs_recibidas), '| gAll total:', gAll.length)
+      const suma = g08.reduce((s, x) => s + (x.lbs_recibidas || 0), 0)
+      console.log('DEBUG aguaje', num, '| guias:', g08.length,
+        '| lbs:', JSON.stringify(g08.slice(0, 5).map(x => x.lbs_recibidas)),
+        '| bins:', JSON.stringify(g08.slice(0, 5).map(x => x.bins)),
+        '| suma lbs:', suma,
+        '| primer registro:', JSON.stringify(g08[0]))
     })
     const resultados = aguajesAnio.map(ag => {
       const desps = despByAg[ag.id] || []
