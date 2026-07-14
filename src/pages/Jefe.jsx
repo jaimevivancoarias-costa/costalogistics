@@ -1081,15 +1081,16 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
         <div className="tabs-row" style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
           {[
             { id: 'despachos', label: 'Despachos' },
+            { id: 'materiales', label: 'Materiales', esLink: true, to: '/materiales' },
             { id: 'liquidacion', label: 'Liquidación por cliente' },
             { id: 'detalle_costos', label: 'Detalle de costos' },
             { id: 'tarifas', label: 'Tarifas' },
             { id: 'cata', label: 'Base de datos' },
-            { id: 'dashboard', label: 'Dashboard', esLink: true },
-          ].filter(tab => !soloReportes || tab.id === 'liquidacion' || tab.id === 'detalle_costos').map(tab => (
+            { id: 'dashboard', label: 'Dashboard', esLink: true, to: '/dashboard' },
+          ].filter(tab => !soloReportes || tab.id === 'liquidacion' || tab.id === 'detalle_costos' || tab.id === 'materiales').map(tab => (
             <button key={tab.id}
               onClick={() => {
-                if (tab.esLink) { navigate(`/dashboard?aguaje=${aguajeMostrado?.id}`); return }
+                if (tab.esLink) { navigate(`${tab.to}?aguaje=${aguajeMostrado?.id}`); return }
                 setVista(tab.id)
                 if ((tab.id === 'liquidacion' || tab.id === 'detalle_costos') && aguajeMostrado?.id) {
                   cargarDashboard(aguajeMostrado.id)
