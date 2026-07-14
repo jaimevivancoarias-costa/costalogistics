@@ -3,6 +3,18 @@ import { supabaseCL } from '../lib/supabase'
 import { useNavigate } from 'react-router-dom'
 import { useLocation } from 'react-router-dom'
 
+// Trae filas por lotes de IDs, para evitar el tope de filas del servidor
+// (Supabase corta resultados grandes aunque el cliente pida .limit alto).
+async function fetchIn(table, select, ids, col = 'despacho_id', size = 50) {
+  if (!ids || !ids.length) return []
+  const chunks = []
+  for (let i = 0; i < ids.length; i += size) chunks.push(ids.slice(i, i + size))
+  const res = await Promise.all(chunks.map(c =>
+    supabaseCL.from(table).select(select).in(col, c).limit(100000)
+  ))
+  return res.flatMap(r => r.data || [])
+}
+
 export default function Dashboard() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -59,15 +71,15 @@ export default function Dashboard() {
       const ids = desps.map(d => d.id)
       let tq = supabaseCL.from('tarifas_cliente_aguaje').select('*')
       tq = aguajeId === 'TODOS' ? tq.in('aguaje_id', idsAgAnio) : tq.eq('aguaje_id', aguajeId)
-      const [{ data: g }, { data: dt }, { data: liq }, { data: tar }] = await Promise.all([
-        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportistas(transportistas(placa, chofer_nombre))').in('despacho_id', ids).limit(100000),
-        supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids).limit(100000),
-        supabaseCL.from('liquidacion_despacho').select('*, transportistas(chofer_nombre, placa)').in('despacho_id', ids).limit(100000),
+      const [g, dt, liq, { data: tar }] = await Promise.all([
+        fetchIn('guias', '*, fincas(id, nombre, zona), piscinas(numero), despacho_transportistas(transportistas(placa, chofer_nombre))', ids),
+        fetchIn('despacho_transportistas', '*, tipo', ids),
+        fetchIn('liquidacion_despacho', '*, transportistas(chofer_nombre, placa)', ids),
         tq.limit(100000),
       ])
-      setGuias(g || [])
-      setDts(dt || [])
-      setLiqs(liq || [])
+      setGuias(g)
+      setDts(dt)
+      setLiqs(liq)
       setTarifas(tar || [])
     } else {
       setGuias([]); setDts([]); setLiqs([]); setTarifas([])
@@ -88,18 +100,28 @@ export default function Dashboard() {
     const idsAll = (despAll || []).map(d => d.id)
     let gAll = [], dtAll = [], liqAll = [], tarAll = []
     if (idsAll.length) {
-      const [{ data: g }, { data: dt }, { data: liq }, { data: tar }] = await Promise.all([
-        supabaseCL.from('guias').select('lbs_recibidas, bins, fincas(zona), despacho_id').in('despacho_id', idsAll).limit(100000),
-        supabaseCL.from('despacho_transportistas').select('despacho_id, tipo, bins_total, sacos_hielo, sacos_hielo_devueltos, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, sellos_cable, sellos_cable_devueltos, sellos_plastico, sellos_plastico_devueltos, sello_botella, sellos_botella_devueltos, fajas, fajas_devueltas, meta_entregado, meta_devuelto').in('despacho_id', idsAll).limit(100000),
-        supabaseCL.from('liquidacion_despacho').select('despacho_id, total_pagar').in('despacho_id', idsAll).limit(100000),
+      const [g, dt, liq, { data: tar }] = await Promise.all([
+        fetchIn('guias', 'lbs_recibidas, bins, fincas(zona), despacho_id', idsAll),
+        fetchIn('despacho_transportistas', 'despacho_id, tipo, bins_total, sacos_hielo, sacos_hielo_devueltos, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, sellos_cable, sellos_cable_devueltos, sellos_plastico, sellos_plastico_devueltos, sello_botella, sellos_botella_devueltos, fajas, fajas_devueltas, meta_entregado, meta_devuelto', idsAll),
+        fetchIn('liquidacion_despacho', 'despacho_id, total_pagar', idsAll),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').in('aguaje_id', agIds).limit(100000),
       ])
-      gAll = g || []; dtAll = dt || []; liqAll = liq || []; tarAll = tar || []
+      gAll = g; dtAll = dt; liqAll = liq; tarAll = tar || []
     }
     const preciosMap = Object.fromEntries((prec || []).map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
     const pctAdmin = preciosMap.gastos_admin / 100
     const despByAg = {}
     ;(despAll || []).forEach(d => { (despByAg[d.aguaje_id] = despByAg[d.aguaje_id] || []).push(d) })
+    // DEBUG temporal — ¿llegan las guías de 08/09/12?
+    ;[8, 9, 12].forEach(num => {
+      const ag = aguajesAnio.find(a => parseInt(a.numero) === num)
+      if (!ag) { console.log('DEBUG aguaje', num, 'NO está en aguajesAnio'); return }
+      const dps = despByAg[ag.id] || []
+      const idset = new Set(dps.map(d => d.id))
+      const g08 = gAll.filter(x => idset.has(x.despacho_id))
+      console.log('DEBUG aguaje', num, '| despachos:', dps.length, '| guias en gAll:', g08.length,
+        '| lbs muestra:', g08.slice(0, 3).map(x => x.lbs_recibidas), '| gAll total:', gAll.length)
+    })
     const resultados = aguajesAnio.map(ag => {
       const desps = despByAg[ag.id] || []
       if (!desps.length) return { aguaje: ag, lbs_prog: 0, lbs_recib: 0, bins: 0, total_liq: 0, ingreso_bruto: 0, utilidad: 0, total_materiales: 0, total_cm: 0, total_av: 0, total_pacific: 0, maritimo_cm: 0, num_despachos: 0, clientes_ids: [] }
