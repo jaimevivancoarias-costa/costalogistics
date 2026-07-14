@@ -1630,9 +1630,9 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                       <tr style={{ background: '#fff' }}>
                         <td style={{ padding: '5px 10px', border: '1px solid #dde1e6' }}>Metabisulfito</td>
                         <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626', fontWeight: '500' }}>$ {dcData.precios.metabisulfito?.toFixed(2)}</td>
-                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}></td>
-                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ 0.00</td>
-                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}></td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{dcData.cant.metabisulfito > 0 ? fmtN(dcData.cant.metabisulfito) : ''}</td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(dcData.costos.metabisulfito)}</td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>{dcData.ingreso_bruto > 0 ? ((dcData.costos.metabisulfito / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
                       </tr>
                       <tr style={{ background: '#e8edf2', fontWeight: '700' }}>
                         <td colSpan={3} style={{ padding: '6px 10px', border: '1px solid #ccc', fontWeight: '700' }}>TOTAL COSTOS MATERIALES</td>
