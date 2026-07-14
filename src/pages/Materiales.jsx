@@ -35,6 +35,7 @@ export default function Materiales() {
   const [dts, setDts] = useState([])
   const [guias, setGuias] = useState([])
   const [filtroCliente, setFiltroCliente] = useState('')
+  const [filtroMaterial, setFiltroMaterial] = useState('')
   const [colapsadas, setColapsadas] = useState({})
   const [loading, setLoading] = useState(true)
 
@@ -56,6 +57,7 @@ export default function Materiales() {
   async function cargarAguaje(id) {
     setLoading(true)
     setFiltroCliente('')
+    setFiltroMaterial('')
     setColapsadas({})
     const { data: desps } = await supabaseCL.from('despachos')
       .select('id, fecha, cliente_id, clientes(id, nombre)')
@@ -169,6 +171,14 @@ export default function Materiales() {
               {clientesAguaje.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
             </select>
           </div>
+          <div>
+            <label style={{ display: 'block', fontSize: 11, color: '#6b7280', marginBottom: 4 }}>Material</label>
+            <select value={filtroMaterial} onChange={e => setFiltroMaterial(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13, minWidth: 180, background: '#fff' }}>
+              <option value="">Todos los materiales</option>
+              {finalRows.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
+            </select>
+          </div>
         </div>
 
         {loading ? (
@@ -192,23 +202,25 @@ export default function Materiales() {
                 </tr>
               </thead>
               <tbody>
-                {porFecha.map(({ fecha, mats, totalDia }) => {
+                {porFecha.map(({ fecha, mats }) => {
+                  const rows = mats.filter(m => !filtroMaterial || m.key === filtroMaterial)
+                  if (!rows.length) return null
                   const abierto = !colapsadas[fecha]
                   return (
                     <Fragment key={fecha}>
                       <tr onClick={() => toggle(fecha)}
                         style={{ background: '#dfeaf5', cursor: 'pointer', borderTop: '1px solid #b9cde0' }}>
                         <td colSpan={4} style={{ padding: '7px 16px', fontSize: 12, fontWeight: 500, color: '#022847' }}>
-                          <span style={{ display: 'inline-block', width: 14, transition: 'transform .1s', transform: abierto ? 'rotate(90deg)' : 'none' }}>▸</span>
+                          <span style={{ display: 'inline-block', width: 14, transform: abierto ? 'rotate(90deg)' : 'none' }}>▸</span>
                           <span style={{ marginLeft: 6 }}>{fmtFecha(fecha)}</span>
                           {!abierto && (
                             <span style={{ float: 'right', color: '#0C447C', fontWeight: 400 }}>
-                              Despachado del día: {fmtN(totalDia.desp)}
+                              {rows.length} material{rows.length > 1 ? 'es' : ''}
                             </span>
                           )}
                         </td>
                       </tr>
-                      {abierto && mats.map(m => (
+                      {abierto && rows.map(m => (
                         <tr key={fecha + m.key} style={{ borderTop: '0.5px solid #f0f0f0' }}>
                           <td style={{ padding: '6px 16px 6px 30px' }}>{m.label}</td>
                           <td style={cellP}>{m.plan ? fmtN(m.plan) : '·'}</td>
@@ -216,14 +228,6 @@ export default function Materiales() {
                           <td style={cellV(m.dev)}>{m.dev ? fmtN(m.dev) : '—'}</td>
                         </tr>
                       ))}
-                      {abierto && (
-                        <tr key={fecha + '-td'} style={{ background: '#f4f8fc', borderTop: '0.5px solid #b9cde0' }}>
-                          <td style={{ padding: '6px 16px', fontWeight: 500, color: '#022847' }}>Total del día</td>
-                          <td style={{ ...cellP, fontWeight: 500 }}>{fmtN(totalDia.plan)}</td>
-                          <td style={cellD}>{fmtN(totalDia.desp)}</td>
-                          <td style={{ ...cellV(totalDia.dev), fontWeight: 500 }}>{totalDia.dev ? fmtN(totalDia.dev) : '—'}</td>
-                        </tr>
-                      )}
                     </Fragment>
                   )
                 })}
@@ -231,7 +235,7 @@ export default function Materiales() {
                 <tr style={{ background: '#064979' }}>
                   <td colSpan={4} style={{ padding: '9px 16px', fontSize: 13, fontWeight: 500, color: '#fff' }}>Σ  TOTAL FINAL — {nombreCliente}</td>
                 </tr>
-                {finalRows.map(m => (
+                {finalRows.filter(m => !filtroMaterial || m.key === filtroMaterial).map(m => (
                   <tr key={'f' + m.key} style={{ background: '#f4f8fc', borderTop: '0.5px solid #e5e7eb' }}>
                     <td style={{ padding: '8px 16px', fontWeight: 500 }}>{m.label}</td>
                     <td style={{ ...cellP, padding: '8px 12px', fontWeight: 500 }}>{fmtN(m.plan)}</td>
