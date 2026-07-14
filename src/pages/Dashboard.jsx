@@ -49,18 +49,21 @@ export default function Dashboard() {
 
   async function cargarAguaje(aguajeId) {
     setLoading(true)
-    const { data: desps } = await supabaseCL
-      .from('despachos')
-      .select('*, clientes(id, nombre), fincas(id, nombre, zona), piscinas(numero)')
-      .eq('aguaje_id', aguajeId).order('fecha')
+    const anio = new Date().getFullYear()
+    const idsAgAnio = aguajes.filter(a => a.anio === anio || a.anio === String(anio)).map(a => a.id)
+    let dq = supabaseCL.from('despachos').select('*, clientes(id, nombre), fincas(id, nombre, zona), piscinas(numero)').order('fecha')
+    dq = aguajeId === 'TODOS' ? dq.in('aguaje_id', idsAgAnio) : dq.eq('aguaje_id', aguajeId)
+    const { data: desps } = await dq
     setDespachos(desps || [])
     if (desps?.length) {
       const ids = desps.map(d => d.id)
+      let tq = supabaseCL.from('tarifas_cliente_aguaje').select('*')
+      tq = aguajeId === 'TODOS' ? tq.in('aguaje_id', idsAgAnio) : tq.eq('aguaje_id', aguajeId)
       const [{ data: g }, { data: dt }, { data: liq }, { data: tar }] = await Promise.all([
         supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportistas(transportistas(placa, chofer_nombre))').in('despacho_id', ids),
         supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids),
         supabaseCL.from('liquidacion_despacho').select('*, transportistas(chofer_nombre, placa)').in('despacho_id', ids),
-        supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
+        tq,
       ])
       setGuias(g || [])
       setDts(dt || [])
@@ -160,6 +163,11 @@ export default function Dashboard() {
     const liqs = liqsFiltradas
     const preciosMap = Object.fromEntries(precios.map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
     const pctAdmin = preciosMap.gastos_admin / 100
+    const tarByKey = {}
+    tarifas.forEach(t => { tarByKey[`${t.cliente_id}|${t.aguaje_id}`] = t })
+    const despAg = {}
+    despachos.forEach(d => { despAg[d.id] = d.aguaje_id })
+    const tarCli = (cid, aid) => tarByKey[`${cid}|${aid}`] || tarifas.find(t => t.cliente_id === cid)
     const clienteIds = [...new Set(despachos.map(d => d.cliente_id).filter(Boolean))]
     const despPendientes = despachos.filter(d => d.estado !== 'finalizado')
 
@@ -205,21 +213,24 @@ export default function Dashboard() {
       const ingreso_bruto = despsC.reduce((s, d) => {
         const lbsD = guiasC.filter(g => g.despacho_id === d.id).reduce((s2, g) => s2 + (g.lbs_recibidas || 0), 0)
         const tOv = d.tarifa_terrestre_override !== null && d.tarifa_terrestre_override !== undefined
-        return s + lbsD * (tOv ? parseFloat(d.tarifa_terrestre_override) : tarifa_t)
+        const tt = tarCli(clienteId, d.aguaje_id)?.tarifa_terrestre_usd_lb || tarifa_t
+        return s + lbsD * (tOv ? parseFloat(d.tarifa_terrestre_override) : tt)
       }, 0)
-      const izaje_total = 6.00 * parseFloat(tarifa?.izaje_cantidad || 0)
-      const reverso_izaje_val = parseFloat(tarifa?.reverso_izaje || 0)
+      const tarifasCli = tarifas.filter(t => t.cliente_id === clienteId)
+      const izaje_total = tarifasCli.reduce((s, t) => s + 6.00 * parseFloat(t.izaje_cantidad || 0), 0)
+      const reverso_izaje_val = tarifasCli.reduce((s, t) => s + parseFloat(t.reverso_izaje || 0), 0)
       const gastos_admin = ingreso_bruto * pctAdmin
       const utilidad = (ingreso_bruto - (total_materiales + izaje_total) - total_transporte) + reverso_izaje_val
       const maritimoDetalle = []
       guiasC.forEach(g => {
         const lbs = g.lbs_recibidas || 0
         if (!lbs) return
+        const tm = tarCli(clienteId, despAg[g.despacho_id])?.tarifa_maritima_usd_lb || tarifa_m
         const zona = g.fincas?.zona === 'Puna' ? 'Puna' : 'Jambeli'
         const finca = g.fincas?.nombre || 'Sin finca'
         const ex = maritimoDetalle.find(x => x.zona === zona && x.finca === finca)
-        if (ex) { ex.lbs += lbs; ex.total += lbs * tarifa_m }
-        else maritimoDetalle.push({ zona, finca, lbs, total: lbs * tarifa_m })
+        if (ex) { ex.lbs += lbs; ex.total += lbs * tm }
+        else maritimoDetalle.push({ zona, finca, lbs, total: lbs * tm })
       })
       const maritimo_cm = maritimoDetalle.filter(z => z.zona === 'Jambeli').reduce((s, z) => s + z.total, 0)
       const maritimo_pacific = maritimoDetalle.filter(z => z.zona === 'Puna').reduce((s, z) => s + z.total, 0)
@@ -309,7 +320,7 @@ export default function Dashboard() {
   const fmt = n => (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const fmtN = n => (n || 0).toLocaleString()
   const fmtLbs = n => (n || 0).toLocaleString('es-EC')
-  const aguajeSel = aguajes.find(a => a.id === aguajeSeleccionado)
+  const aguajeSel = aguajeSeleccionado === 'TODOS' ? { numero: 'Todos', anio: new Date().getFullYear() } : aguajes.find(a => a.id === aguajeSeleccionado)
   const fincasDisponibles = [...new Map(guias.filter(g => g.fincas).map(g => [g.fincas.id, g.fincas])).values()].sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
   const despachosFiltrados = despachos.filter(d => !filtroCliente || d.cliente_id === filtroCliente)
   const _despIdsF = despachosFiltrados.map(d => d.id)
@@ -347,6 +358,7 @@ export default function Dashboard() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <select value={aguajeSeleccionado || ''} onChange={e => setAguajeSeleccionado(e.target.value)}
             style={{ background: '#064979', color: '#fff', border: '1px solid #374151', padding: '5px 10px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>
+            <option value="TODOS">📊 Todos los aguajes (acumulado)</option>
             {aguajes.map(a => <option key={a.id} value={a.id}>Aguaje #{a.numero} / {a.anio}</option>)}
           </select>
           <button onClick={() => navigate('/')}
