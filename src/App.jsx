@@ -23,6 +23,14 @@ function RutaRol() {
   return <Despachos />
 }
 
+// Reportes en solo lectura (Liquidación + Detalle de costos), para quien tenga ver_reportes
+function RutaReportes() {
+  const { perfil, loading } = useAuth()
+  if (loading) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: '#6b7280' }}>Cargando...</div>
+  if (perfil?.ver_reportes || perfil?.super_admin || perfil?.rol === 'jefe' || perfil?.rol === 'jefe_visor') return <Jefe soloLectura={true} soloReportes={true} />
+  return <Navigate to="/" />
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -47,6 +55,11 @@ function App() {
           <Route path="/dashboard" element={
             <RutaProtegida>
               <Dashboard />
+            </RutaProtegida>
+          } />
+          <Route path="/reportes" element={
+            <RutaProtegida>
+              <RutaReportes />
             </RutaProtegida>
           } />
           <Route path="*" element={<Navigate to="/" />} />
