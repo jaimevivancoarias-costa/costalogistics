@@ -92,6 +92,10 @@ export default function Despachos() {
               {esCerrado && <span style={{ fontSize: '9px', background: '#EAF3DE', color: '#27500A', padding: '1px 5px', borderRadius: '8px' }}>cerrado</span>}
             </span>
           )}
+          {perfil?.ver_reportes && (
+            <button onClick={() => navigate('/reportes')}
+              style={{ background: '#064979', border: 'none', color: '#fff', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>📄 Ver reportes</button>
+          )}
           <button onClick={() => window.location.href = 'https://costamarket-hub.vercel.app/hub'}
             style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>← Hub</button>
           <button onClick={signOut}
