@@ -452,16 +452,18 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
     const guiasCliente = dashGuias.filter(g => despIds.includes(g.despacho_id))
     const lbs_recibidas = guiasCliente.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
     const bins_total = dts.reduce((s, dt) => s + (dt.bins_total || 0), 0)
+    // Detalle de Costos: se muestra el DESPACHADO bruto (lo que salió), sin restar
+    // devoluciones — consistente con bins y con la columna "Despachado" de la conciliación.
     const cant = {
-      sacos_hielo:     dts.reduce((s, dt) => s + (dt.sacos_hielo || 0) - (dt.sacos_hielo_devueltos || 0), 0),
+      sacos_hielo:     dts.reduce((s, dt) => s + (dt.sacos_hielo || 0), 0),
       bins:            bins_total,
-      kavetas_caladas: dts.reduce((s, dt) => s + (dt.kavetas_caladas || 0) - (dt.kavetas_caladas_devueltas || 0), 0),
-      kavetas_conicas: dts.reduce((s, dt) => s + (dt.kavetas_conicas || 0) - (dt.kavetas_conicas_devueltas || 0), 0),
-      sellos_cable:    dts.reduce((s, dt) => s + (dt.sellos_cable || 0) - (dt.sellos_cable_devueltos || 0), 0),
-      sellos_plastico: dts.reduce((s, dt) => s + (dt.sellos_plastico || 0) - (dt.sellos_plastico_devueltos || 0), 0),
-      sellos_botella:  dts.reduce((s, dt) => s + (dt.sello_botella || 0) - (dt.sellos_botella_devueltos || 0), 0),
-      fajas:           dts.reduce((s, dt) => s + (dt.fajas || 0) - (dt.fajas_devueltas || 0), 0),
-      metabisulfito:   dts.reduce((s, dt) => s + (dt.meta_entregado || 0) - (dt.meta_devuelto || 0), 0),
+      kavetas_caladas: dts.reduce((s, dt) => s + (dt.kavetas_caladas || 0), 0),
+      kavetas_conicas: dts.reduce((s, dt) => s + (dt.kavetas_conicas || 0), 0),
+      sellos_cable:    dts.reduce((s, dt) => s + (dt.sellos_cable || 0), 0),
+      sellos_plastico: dts.reduce((s, dt) => s + (dt.sellos_plastico || 0), 0),
+      sellos_botella:  dts.reduce((s, dt) => s + (dt.sello_botella || 0), 0),
+      fajas:           dts.reduce((s, dt) => s + (dt.fajas || 0), 0),
+      metabisulfito:   dts.reduce((s, dt) => s + (dt.meta_entregado || 0), 0),
     }
     const preciosMap = Object.fromEntries(precios.map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
     const pctAdmin = preciosMap.gastos_admin / 100
