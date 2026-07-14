@@ -131,15 +131,15 @@ export default function Dashboard() {
           return s + lbsD * (tOv ? parseFloat(d.tarifa_terrestre_override) : tarifa_t)
         }, 0)
         const mat = dtsC.reduce((s, x) => s +
-          ((x.sacos_hielo || 0) - (x.sacos_hielo_devueltos || 0)) * preciosMap.sacos_hielo +
+          (x.sacos_hielo || 0) * preciosMap.sacos_hielo +
           (x.bins_total || 0) * (preciosMap.bins + preciosMap.bodega_bins) +
-          ((x.kavetas_caladas || 0) - (x.kavetas_caladas_devueltas || 0)) * preciosMap.kavetas_caladas +
-          ((x.kavetas_conicas || 0) - (x.kavetas_conicas_devueltas || 0)) * preciosMap.kavetas_conicas +
-          ((x.sellos_cable || 0) - (x.sellos_cable_devueltos || 0)) * preciosMap.sellos_cable +
-          ((x.sellos_plastico || 0) - (x.sellos_plastico_devueltos || 0)) * preciosMap.sellos_plastico +
-          ((x.sello_botella || 0) - (x.sellos_botella_devueltos || 0)) * preciosMap.sellos_botella +
-          ((x.fajas || 0) - (x.fajas_devueltas || 0)) * preciosMap.fajas +
-          ((x.meta_entregado || 0) - (x.meta_devuelto || 0)) * preciosMap.metabisulfito, 0)
+          (x.kavetas_caladas || 0) * preciosMap.kavetas_caladas +
+          (x.kavetas_conicas || 0) * preciosMap.kavetas_conicas +
+          (x.sellos_cable || 0) * preciosMap.sellos_cable +
+          (x.sellos_plastico || 0) * preciosMap.sellos_plastico +
+          (x.sello_botella || 0) * preciosMap.sellos_botella +
+          (x.fajas || 0) * preciosMap.fajas +
+          (x.meta_entregado || 0) * preciosMap.metabisulfito, 0)
         const transp = liqC.reduce((s, x) => s + (x.total_pagar || 0), 0)
         const izaje_t = 6.00 * parseFloat(tarifa?.izaje_cantidad || 0)
         const reverso_t = parseFloat(tarifa?.reverso_izaje || 0)
@@ -193,15 +193,15 @@ export default function Dashboard() {
       const lbs_recibidas = guiasC.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
       const bins_total = dtsC.reduce((s, dt) => s + (dt.bins_total || 0), 0)
       const cant = {
-        sacos_hielo: dtsC.reduce((s, dt) => s + (dt.sacos_hielo || 0) - (dt.sacos_hielo_devueltos || 0), 0),
+        sacos_hielo: dtsC.reduce((s, dt) => s + (dt.sacos_hielo || 0), 0),
         bins: bins_total,
-        kavetas_caladas: dtsC.reduce((s, dt) => s + (dt.kavetas_caladas || 0) - (dt.kavetas_caladas_devueltas || 0), 0),
-        kavetas_conicas: dtsC.reduce((s, dt) => s + (dt.kavetas_conicas || 0) - (dt.kavetas_conicas_devueltas || 0), 0),
-        sellos_cable: dtsC.reduce((s, dt) => s + (dt.sellos_cable || 0) - (dt.sellos_cable_devueltos || 0), 0),
-        sellos_plastico: dtsC.reduce((s, dt) => s + (dt.sellos_plastico || 0) - (dt.sellos_plastico_devueltos || 0), 0),
-        sellos_botella: dtsC.reduce((s, dt) => s + (dt.sello_botella || 0) - (dt.sellos_botella_devueltos || 0), 0),
-        fajas: dtsC.reduce((s, dt) => s + (dt.fajas || 0) - (dt.fajas_devueltas || 0), 0),
-        metabisulfito: dtsC.reduce((s, dt) => s + (dt.meta_entregado || 0) - (dt.meta_devuelto || 0), 0),
+        kavetas_caladas: dtsC.reduce((s, dt) => s + (dt.kavetas_caladas || 0), 0),
+        kavetas_conicas: dtsC.reduce((s, dt) => s + (dt.kavetas_conicas || 0), 0),
+        sellos_cable: dtsC.reduce((s, dt) => s + (dt.sellos_cable || 0), 0),
+        sellos_plastico: dtsC.reduce((s, dt) => s + (dt.sellos_plastico || 0), 0),
+        sellos_botella: dtsC.reduce((s, dt) => s + (dt.sello_botella || 0), 0),
+        fajas: dtsC.reduce((s, dt) => s + (dt.fajas || 0), 0),
+        metabisulfito: dtsC.reduce((s, dt) => s + (dt.meta_entregado || 0), 0),
       }
       const costos = {
         sacos_hielo: cant.sacos_hielo * preciosMap.sacos_hielo,
