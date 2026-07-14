@@ -327,8 +327,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
       const dtsD = dashDTs.filter(dt => dt.despacho_id === d.id)
       const lbs_recib = guiasD.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
       const lbs_prog = d.lbs_programadas || 0
-      const meta = dtsD.reduce((s, dt) => s + (dt.meta_entregado || 0) - (dt.meta_devuelto || 0), 0)
-      const sal = dtsD.reduce((s, dt) => s + (dt.sal_entregada || 0) - (dt.sal_devuelta || 0), 0)
+      const meta = dtsD.reduce((s, dt) => s + (dt.meta_entregado || 0), 0)
+      const sal = dtsD.reduce((s, dt) => s + (dt.sal_entregada || 0), 0)
       const tieneOverrideT = d.tarifa_terrestre_override !== null && d.tarifa_terrestre_override !== undefined
       const tieneOverrideM = d.tarifa_maritima_override !== null && d.tarifa_maritima_override !== undefined
       const tarifa_t_fila = tieneOverrideT ? parseFloat(d.tarifa_terrestre_override) : tarifa_t
@@ -344,8 +344,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
       const guias = guiasD.map(g => {
         const dtId = g.despacho_transportista_id
         const esPrimera = guiasPorDT[dtId]?.[0] === g.id
-        const metaDT = (g.despacho_transportistas?.meta_entregado || 0) - (g.despacho_transportistas?.meta_devuelto || 0)
-        const salDT = (g.despacho_transportistas?.sal_entregada || 0) - (g.despacho_transportistas?.sal_devuelta || 0)
+        const metaDT = (g.despacho_transportistas?.meta_entregado || 0)
+        const salDT = (g.despacho_transportistas?.sal_entregada || 0)
         const esExterno = !!g.despacho_transportistas?.externo
         const tarifaLinea = esExterno
           ? (g.despacho_transportistas?.tarifa_externa != null ? parseFloat(g.despacho_transportistas.tarifa_externa) : 0)
