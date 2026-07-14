@@ -5,14 +5,14 @@ import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
 import CatalogosInline from '../components/CatalogosInline'
 
-export default function Jefe({ soloLectura = false }) {
+export default function Jefe({ soloLectura = false, soloReportes = false }) {
   const { perfil, signOut } = useAuth()
   const navigate = useNavigate()
   const [aguajeActivo, setAguajeActivo] = useState(null)
   const [tarifas, setTarifas] = useState([])
   const [clientes, setClientes] = useState([])
   const [loading, setLoading] = useState(true)
-  const [vista, setVista] = useState('despachos')
+  const [vista, setVista] = useState(soloReportes ? 'liquidacion' : 'despachos')
   const [editandoTarifa, setEditandoTarifa] = useState(null)
   const [tarifaValues, setTarifaValues] = useState({})
   const [notificaciones, setNotificaciones] = useState([])
@@ -1080,7 +1080,7 @@ export default function Jefe({ soloLectura = false }) {
             { id: 'tarifas', label: 'Tarifas' },
             { id: 'cata', label: 'Base de datos' },
             { id: 'dashboard', label: 'Dashboard', esLink: true },
-          ].map(tab => (
+          ].filter(tab => !soloReportes || tab.id === 'liquidacion' || tab.id === 'detalle_costos').map(tab => (
             <button key={tab.id}
               onClick={() => {
                 if (tab.esLink) { navigate(`/dashboard?aguaje=${aguajeMostrado?.id}`); return }
