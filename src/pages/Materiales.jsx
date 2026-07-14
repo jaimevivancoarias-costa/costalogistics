@@ -1,27 +1,29 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, Fragment } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useNavigate, useLocation } from 'react-router-dom'
 
 // Mismos campos y misma lógica que la conciliación de TablaDespachos, para que cuadre.
 // key sirve tanto para planificado (carro marítimo) como para despachado (terrestre).
 const CAMPOS = [
-  { label: 'Bins',            key: 'bins_total',     dev: 'bins_devueltos',           esBins: true },
-  { label: 'Sacos hielo',     key: 'sacos_hielo',    dev: 'sacos_hielo_devueltos' },
-  { label: 'Sellos cable',    key: 'sellos_cable',   dev: 'sellos_cable_devueltos' },
-  { label: 'Sellos plástico', key: 'sellos_plastico',dev: 'sellos_plastico_devueltos' },
-  { label: 'Sellos botella',  key: 'sello_botella',  dev: 'sellos_botella_devueltos' },
-  { label: 'Fajas',           key: 'fajas',          dev: 'fajas_devueltas' },
-  { label: 'Kavetas caladas', key: 'kavetas_caladas',dev: 'kavetas_caladas_devueltas' },
-  { label: 'Kavetas cónicas', key: 'kavetas_conicas',dev: 'kavetas_conicas_devueltas' },
-  { label: 'Metabisulfito',   key: 'meta_entregado', dev: 'meta_devuelto' },
-  { label: 'Sal (kg)',        key: 'sal_entregada',  dev: 'sal_devuelta' },
+  { label: 'Bins',            key: 'bins_total',      dev: 'bins_devueltos',           esBins: true },
+  { label: 'Sacos hielo',     key: 'sacos_hielo',     dev: 'sacos_hielo_devueltos' },
+  { label: 'Sellos cable',    key: 'sellos_cable',    dev: 'sellos_cable_devueltos' },
+  { label: 'Sellos plástico', key: 'sellos_plastico', dev: 'sellos_plastico_devueltos' },
+  { label: 'Sellos botella',  key: 'sello_botella',   dev: 'sellos_botella_devueltos' },
+  { label: 'Fajas',           key: 'fajas',           dev: 'fajas_devueltas' },
+  { label: 'Kavetas caladas', key: 'kavetas_caladas', dev: 'kavetas_caladas_devueltas' },
+  { label: 'Kavetas cónicas', key: 'kavetas_conicas', dev: 'kavetas_conicas_devueltas' },
+  { label: 'Metabisulfito',   key: 'meta_entregado',  dev: 'meta_devuelto' },
+  { label: 'Sal (kg)',        key: 'sal_entregada',   dev: 'sal_devuelta' },
 ]
 
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const fmtN = n => (Math.round((n || 0) * 100) / 100).toLocaleString('es-EC')
 const fmtFecha = f => {
   if (!f) return ''
-  const [y, m, d] = f.split('T')[0].split('-')
-  return `${d}/${m}`
+  const [y, m, d] = f.split('T')[0].split('-').map(Number)
+  const dt = new Date(y, m - 1, d)
+  return `${DIAS[dt.getDay()]} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
 }
 
 export default function Materiales() {
@@ -33,6 +35,7 @@ export default function Materiales() {
   const [dts, setDts] = useState([])
   const [guias, setGuias] = useState([])
   const [filtroCliente, setFiltroCliente] = useState('')
+  const [colapsadas, setColapsadas] = useState({})
   const [loading, setLoading] = useState(true)
 
   useEffect(() => { cargarInicial() }, [])
@@ -53,6 +56,7 @@ export default function Materiales() {
   async function cargarAguaje(id) {
     setLoading(true)
     setFiltroCliente('')
+    setColapsadas({})
     const { data: desps } = await supabaseCL.from('despachos')
       .select('id, fecha, cliente_id, clientes(id, nombre)')
       .eq('aguaje_id', id).order('fecha').limit(100000)
@@ -84,48 +88,58 @@ export default function Materiales() {
     [despachos, filtroCliente]
   )
 
-  const fechas = useMemo(
-    () => [...new Set(despFiltrados.map(d => d.fecha))].sort(),
-    [despFiltrados]
-  )
-
-  // Cálculo por despacho: plan (carro marítimo), desp (terrestre / guías para bins), dev (terrestre devueltos)
-  const { porFecha, totales, camposVisibles } = useMemo(() => {
-    const porFecha = {}   // fecha -> key -> {plan,desp,dev}
-    const totales = {}    // key -> {plan,desp,dev}
-    fechas.forEach(f => { porFecha[f] = {}; CAMPOS.forEach(c => porFecha[f][c.key] = { plan: 0, desp: 0, dev: 0 }) })
-    CAMPOS.forEach(c => totales[c.key] = { plan: 0, desp: 0, dev: 0 })
-
+  const { porFecha, finalRows } = useMemo(() => {
+    // Pre-cálculo por despacho: plan (carro marítimo), desp (terrestre / guías para bins), dev (terrestre devueltos)
+    const calc = {}
     despFiltrados.forEach(d => {
       const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
       const terr = dts.filter(x => x.despacho_id === d.id && x.tipo === 'terrestre')
       const binsDesp = guias.filter(g => g.despacho_id === d.id).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+      const r = {}
       CAMPOS.forEach(c => {
-        const plan = carros.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
-        const desp = c.esBins ? binsDesp : terr.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
-        const dev = terr.reduce((s, x) => s + (parseInt(x[c.dev]) || 0), 0)
-        const celda = porFecha[d.fecha][c.key]
-        celda.plan += plan; celda.desp += desp; celda.dev += dev
-        totales[c.key].plan += plan; totales[c.key].desp += desp; totales[c.key].dev += dev
+        r[c.key] = {
+          plan: carros.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0),
+          desp: c.esBins ? binsDesp : terr.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0),
+          dev: terr.reduce((s, x) => s + (parseInt(x[c.dev]) || 0), 0),
+        }
       })
+      calc[d.id] = r
     })
-    const camposVisibles = CAMPOS.filter(c => totales[c.key].plan || totales[c.key].desp || totales[c.key].dev)
-    return { porFecha, totales, camposVisibles }
-  }, [despFiltrados, fechas, dts, guias])
 
+    const fechas = [...new Set(despFiltrados.map(d => d.fecha))].sort()
+    const totalFinal = {}
+    CAMPOS.forEach(c => totalFinal[c.key] = { plan: 0, desp: 0, dev: 0 })
+
+    const porFecha = fechas.map(f => {
+      const dps = despFiltrados.filter(d => d.fecha === f)
+      const mats = CAMPOS.map(c => {
+        let plan = 0, desp = 0, dev = 0
+        dps.forEach(d => { const v = calc[d.id][c.key]; plan += v.plan; desp += v.desp; dev += v.dev })
+        totalFinal[c.key].plan += plan; totalFinal[c.key].desp += desp; totalFinal[c.key].dev += dev
+        return { key: c.key, label: c.label, plan, desp, dev }
+      }).filter(m => m.plan || m.desp || m.dev)
+      const totalDia = mats.reduce((a, m) => ({ plan: a.plan + m.plan, desp: a.desp + m.desp, dev: a.dev + m.dev }), { plan: 0, desp: 0, dev: 0 })
+      return { fecha: f, mats, totalDia }
+    })
+
+    const finalRows = CAMPOS.map(c => ({ key: c.key, label: c.label, ...totalFinal[c.key] })).filter(m => m.plan || m.desp || m.dev)
+    return { porFecha, finalRows }
+  }, [despFiltrados, dts, guias])
+
+  const toggle = f => setColapsadas(p => ({ ...p, [f]: !p[f] }))
   const aguajeSel = aguajes.find(a => a.id === aguajeId)
   const nombreCliente = filtroCliente ? (clientesAguaje.find(c => c[0] === filtroCliente)?.[1] || '') : 'Todos los clientes'
 
-  // Estilos de celda
-  const th = { padding: '8px 10px', fontSize: '12px', fontWeight: 600, color: '#fff', background: '#022847', textAlign: 'center', whiteSpace: 'nowrap' }
-  const sub = { padding: '5px 8px', fontSize: '10px', fontWeight: 600, textAlign: 'center', background: '#0D6CB0', color: '#fff', borderLeft: '1px solid rgba(255,255,255,.15)' }
-  const matCell = { padding: '7px 10px', fontSize: '12px', fontWeight: 600, color: '#022847', background: '#fff', position: 'sticky', left: 0, borderRight: '2px solid #e5e7eb', whiteSpace: 'nowrap', zIndex: 1 }
-  const num = { padding: '7px 8px', fontSize: '12px', textAlign: 'right', borderBottom: '1px solid #f0f0f0' }
+  // Estilos
+  const thNum = { textAlign: 'right', padding: '7px 12px', fontWeight: 500 }
+  const cellP = { textAlign: 'right', padding: '6px 12px', color: '#185FA5' }
+  const cellD = { textAlign: 'right', padding: '6px 12px', fontWeight: 500, color: '#022847' }
+  const cellV = dev => ({ textAlign: 'right', padding: '6px 16px', color: dev ? '#A32D2D' : '#c9ced4' })
 
   return (
     <div style={{ minHeight: '100vh', background: '#f6f7f9', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
       <div style={{ background: '#022847', height: 6 }} />
-      <div style={{ maxWidth: 1400, margin: '0 auto', padding: '20px 24px' }}>
+      <div style={{ maxWidth: 760, margin: '0 auto', padding: '20px 24px' }}>
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
           <button onClick={() => navigate('/')}
@@ -133,7 +147,7 @@ export default function Materiales() {
             ← Volver
           </button>
           <h1 style={{ fontSize: 20, fontWeight: 700, color: '#022847', margin: 0 }}>Materiales</h1>
-          <span style={{ fontSize: 13, color: '#6b7280' }}>por aguaje y despacho</span>
+          <span style={{ fontSize: 13, color: '#6b7280' }}>por aguaje y fecha</span>
         </div>
 
         {/* Filtros */}
@@ -150,7 +164,7 @@ export default function Materiales() {
           <div>
             <label style={{ display: 'block', fontSize: 11, color: '#6b7280', marginBottom: 4 }}>Cliente</label>
             <select value={filtroCliente} onChange={e => setFiltroCliente(e.target.value)}
-              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13, minWidth: 200, background: '#fff' }}>
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13, minWidth: 220, background: '#fff' }}>
               <option value="">Todos los clientes</option>
               {clientesAguaje.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
             </select>
@@ -159,59 +173,74 @@ export default function Materiales() {
 
         {loading ? (
           <div style={{ padding: 60, textAlign: 'center', color: '#6b7280' }}>Cargando materiales…</div>
-        ) : !camposVisibles.length ? (
+        ) : !finalRows.length ? (
           <div style={{ padding: 60, textAlign: 'center', color: '#6b7280', background: '#fff', borderRadius: 12, border: '1px solid #eee' }}>
             No hay materiales registrados para {nombreCliente} en {aguajeSel ? `el aguaje ${aguajeSel.numero}` : 'este aguaje'}.
           </div>
         ) : (
-          <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #eee', overflow: 'hidden' }}>
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid #eee', fontSize: 14, fontWeight: 600, color: '#022847' }}>
+          <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden' }}>
+            <div style={{ background: '#022847', color: '#fff', padding: '11px 16px', fontSize: 15, fontWeight: 500 }}>
               {nombreCliente} · Aguaje {aguajeSel?.numero} — {aguajeSel?.anio}
-              <span style={{ fontSize: 12, fontWeight: 400, color: '#6b7280', marginLeft: 8 }}>
-                (P = Planificado · D = Despachado · Dv = Devuelto)
-              </span>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 600 }}>
-                <thead>
-                  <tr>
-                    <th rowSpan={2} style={{ ...matCell, ...th, background: '#022847', textAlign: 'left', zIndex: 3 }}>Material</th>
-                    {fechas.map(f => (
-                      <th key={f} colSpan={3} style={{ ...th, borderLeft: '2px solid #fff' }}>{fmtFecha(f)}</th>
-                    ))}
-                    <th colSpan={3} style={{ ...th, background: '#064979', borderLeft: '3px solid #fff' }}>TOTAL</th>
-                  </tr>
-                  <tr>
-                    {fechas.map(f => (
-                      ['P', 'D', 'Dv'].map((s, i) => <th key={f + s} style={{ ...sub, borderLeft: i === 0 ? '2px solid #fff' : sub.borderLeft }}>{s}</th>)
-                    ))}
-                    {['P', 'D', 'Dv'].map((s, i) => <th key={'t' + s} style={{ ...sub, background: '#064979', borderLeft: i === 0 ? '3px solid #fff' : sub.borderLeft }}>{s}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {camposVisibles.map((c, ri) => {
-                    const t = totales[c.key]
-                    const dif = t.plan - (t.desp + t.dev)
-                    return (
-                      <tr key={c.key} style={{ background: ri % 2 ? '#fafbfc' : '#fff' }}>
-                        <td style={{ ...matCell, background: ri % 2 ? '#fafbfc' : '#fff' }}>{c.label}</td>
-                        {fechas.map(f => {
-                          const cel = porFecha[f][c.key]
-                          return [
-                            <td key={f + 'p'} style={{ ...num, borderLeft: '2px solid #eef1f4', color: '#0D6CB0' }}>{cel.plan ? fmtN(cel.plan) : '·'}</td>,
-                            <td key={f + 'd'} style={{ ...num, fontWeight: 600, color: '#022847' }}>{cel.desp ? fmtN(cel.desp) : '·'}</td>,
-                            <td key={f + 'v'} style={{ ...num, color: cel.dev ? '#b91c1c' : '#c9ced4' }}>{cel.dev ? fmtN(cel.dev) : '·'}</td>,
-                          ]
-                        })}
-                        <td style={{ ...num, borderLeft: '3px solid #cdd6df', background: '#eef4fa', color: '#0D6CB0', fontWeight: 600 }}>{fmtN(t.plan)}</td>
-                        <td style={{ ...num, background: '#eef4fa', color: '#022847', fontWeight: 700 }}>{fmtN(t.desp)}</td>
-                        <td style={{ ...num, background: '#eef4fa', color: t.dev ? '#b91c1c' : '#c9ced4', fontWeight: 600 }}>{t.dev ? fmtN(t.dev) : '·'}</td>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead>
+                <tr style={{ background: '#eef4fa', color: '#0C447C' }}>
+                  <th style={{ textAlign: 'left', padding: '7px 16px', fontWeight: 500 }}>Material</th>
+                  <th style={thNum}>Planif.</th>
+                  <th style={thNum}>Despach.</th>
+                  <th style={{ ...thNum, paddingRight: 16 }}>Devuelto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {porFecha.map(({ fecha, mats, totalDia }) => {
+                  const abierto = !colapsadas[fecha]
+                  return (
+                    <Fragment key={fecha}>
+                      <tr onClick={() => toggle(fecha)}
+                        style={{ background: '#dfeaf5', cursor: 'pointer', borderTop: '1px solid #b9cde0' }}>
+                        <td colSpan={4} style={{ padding: '7px 16px', fontSize: 12, fontWeight: 500, color: '#022847' }}>
+                          <span style={{ display: 'inline-block', width: 14, transition: 'transform .1s', transform: abierto ? 'rotate(90deg)' : 'none' }}>▸</span>
+                          <span style={{ marginLeft: 6 }}>{fmtFecha(fecha)}</span>
+                          {!abierto && (
+                            <span style={{ float: 'right', color: '#0C447C', fontWeight: 400 }}>
+                              Despachado del día: {fmtN(totalDia.desp)}
+                            </span>
+                          )}
+                        </td>
                       </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                      {abierto && mats.map(m => (
+                        <tr key={fecha + m.key} style={{ borderTop: '0.5px solid #f0f0f0' }}>
+                          <td style={{ padding: '6px 16px 6px 30px' }}>{m.label}</td>
+                          <td style={cellP}>{m.plan ? fmtN(m.plan) : '·'}</td>
+                          <td style={cellD}>{m.desp ? fmtN(m.desp) : '·'}</td>
+                          <td style={cellV(m.dev)}>{m.dev ? fmtN(m.dev) : '—'}</td>
+                        </tr>
+                      ))}
+                      {abierto && (
+                        <tr key={fecha + '-td'} style={{ background: '#f4f8fc', borderTop: '0.5px solid #b9cde0' }}>
+                          <td style={{ padding: '6px 16px', fontWeight: 500, color: '#022847' }}>Total del día</td>
+                          <td style={{ ...cellP, fontWeight: 500 }}>{fmtN(totalDia.plan)}</td>
+                          <td style={cellD}>{fmtN(totalDia.desp)}</td>
+                          <td style={{ ...cellV(totalDia.dev), fontWeight: 500 }}>{totalDia.dev ? fmtN(totalDia.dev) : '—'}</td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
+
+                <tr style={{ background: '#064979' }}>
+                  <td colSpan={4} style={{ padding: '9px 16px', fontSize: 13, fontWeight: 500, color: '#fff' }}>Σ  TOTAL FINAL — {nombreCliente}</td>
+                </tr>
+                {finalRows.map(m => (
+                  <tr key={'f' + m.key} style={{ background: '#f4f8fc', borderTop: '0.5px solid #e5e7eb' }}>
+                    <td style={{ padding: '8px 16px', fontWeight: 500 }}>{m.label}</td>
+                    <td style={{ ...cellP, padding: '8px 12px', fontWeight: 500 }}>{fmtN(m.plan)}</td>
+                    <td style={{ ...cellD, padding: '8px 12px' }}>{fmtN(m.desp)}</td>
+                    <td style={{ ...cellV(m.dev), padding: '8px 16px' }}>{m.dev ? fmtN(m.dev) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
