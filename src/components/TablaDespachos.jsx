@@ -1435,10 +1435,23 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
         if (!guiasPorDt[g.despacho_transportista_id]) guiasPorDt[g.despacho_transportista_id] = []
         guiasPorDt[g.despacho_transportista_id].push(g)
       })
-      // Detectar números de guía repetidos en el aguaje
-      const conteoGuias = {}
-      ;(todasGuias || []).forEach(g => { const n = String(g.numero_guia || '').trim(); if (n) conteoGuias[n] = (conteoGuias[n] || 0) + 1 })
-      setGuiasDuplicadas(Object.entries(conteoGuias).filter(([, c]) => c > 1).map(([numero, veces]) => ({ numero, veces })))
+      // Detectar números de guía repetidos en el aguaje (con fecha y cliente de cada uno)
+      const dtToDesp = {}
+      ;(dts || []).forEach(dt => { dtToDesp[dt.id] = dt.despacho_id })
+      const despById = {}
+      ;(data || []).forEach(d => { despById[d.id] = d })
+      const porNumero = {}
+      ;(todasGuias || []).forEach(g => {
+        const n = String(g.numero_guia || '').trim()
+        if (!n) return
+        const d = despById[dtToDesp[g.despacho_transportista_id]]
+        if (!porNumero[n]) porNumero[n] = []
+        porNumero[n].push({ fecha: d?.fecha || '—', cliente: d?.clientes?.nombre || '—' })
+      })
+      setGuiasDuplicadas(
+        Object.entries(porNumero).filter(([, arr]) => arr.length > 1)
+          .map(([numero, ubicaciones]) => ({ numero, veces: ubicaciones.length, ubicaciones }))
+      )
       const maritimosMap = {}, terrestresMap = {}, choferesMap = {}, logisticaMap = {}, carrosMap = {}
       for (const dt of dts || []) {
         if (dt.tipo === 'maritimo') { if (!maritimosMap[dt.despacho_id]) maritimosMap[dt.despacho_id] = []; maritimosMap[dt.despacho_id].push(dt) }
@@ -1955,11 +1968,16 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
             <div style={{ fontSize: '13px', fontWeight: '700', color: '#dc2626' }}>
               {guiasDuplicadas.length > 1 ? 'Números de guía repetidos' : 'Número de guía repetido'} — revisar, no debe repetirse
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
               {guiasDuplicadas.map((g, i) => (
-                <span key={i} style={{ background: '#fee2e2', color: '#dc2626', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>
-                  Guía #{g.numero} · {g.veces} veces
-                </span>
+                <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ background: '#fee2e2', color: '#dc2626', fontSize: '11px', fontWeight: '600', padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap' }}>
+                    Guía #{g.numero} · {g.veces} veces
+                  </span>
+                  {g.ubicaciones.map((u, j) => (
+                    <span key={j} style={{ fontSize: '11px', color: '#991b1b' }}>{u.fecha} · {u.cliente}{j < g.ubicaciones.length - 1 ? '  |' : ''}</span>
+                  ))}
+                </div>
               ))}
             </div>
           </div>
