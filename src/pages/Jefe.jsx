@@ -521,7 +521,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
     }, 0)
     const gastos_admin = ingreso_bruto * pctAdmin
     const utilidad_operativa = ingreso_bruto - total_materiales_con_izaje - total_transporte
-    const utilidad = utilidad_operativa + reverso_izaje_val
+    // El 1% de gastos administrativos se resta ANTES de repartir 50/50
+    const utilidad = utilidad_operativa - gastos_admin + reverso_izaje_val
     const detalle = [
       { concepto: 'UTILIDAD LOGÍSTICA', cantidad: utilidad, pct_cm: 50, monto_cm: utilidad * 0.5, pct_av: 50, monto_av: utilidad * 0.5, nota: 'TRANSPORTE' },
       { concepto: 'VENTA DE HIELO', cantidad: cant.sacos_hielo, pct_cm: 100, monto_cm: costos.sacos_hielo, pct_av: 0, monto_av: 0, nota: 'NO INCLUYE IVA' },
