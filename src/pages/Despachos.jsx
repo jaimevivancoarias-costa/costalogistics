@@ -92,8 +92,6 @@ export default function Despachos() {
               {esCerrado && <span style={{ fontSize: '9px', background: '#EAF3DE', color: '#27500A', padding: '1px 5px', borderRadius: '8px' }}>cerrado</span>}
             </span>
           )}
-          <button onClick={() => navigate(`/materiales?aguaje=${aguajeMostrado?.id || ''}`)}
-            style={{ background: '#0D6CB0', border: 'none', color: '#fff', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>📦 Materiales</button>
           {perfil?.ver_reportes && (
             <button onClick={() => navigate('/reportes')}
               style={{ background: '#064979', border: 'none', color: '#fff', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>📄 Ver reportes</button>
@@ -112,8 +110,9 @@ export default function Despachos() {
             { id: 'despachos', label: 'Despachos' },
             { id: 'aguajes', label: 'Aguajes' },
             { id: 'catalogos', label: 'Base de datos' },
+            { id: 'materiales', label: '📦 Materiales', link: true },
           ].map(tab => (
-            <button key={tab.id} onClick={() => setVista(tab.id)}
+            <button key={tab.id} onClick={() => tab.link ? navigate(`/materiales?aguaje=${aguajeMostrado?.id || ''}`) : setVista(tab.id)}
               style={{ padding: '8px 16px', borderRadius: '8px', border: '0.5px solid #e5e7eb', fontSize: '13px', cursor: 'pointer', fontWeight: vista === tab.id ? '500' : '400', background: vista === tab.id ? '#022847' : '#fff', color: vista === tab.id ? '#fff' : '#374151' }}>
               {tab.label}
             </button>
