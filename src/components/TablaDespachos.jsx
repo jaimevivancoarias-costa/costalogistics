@@ -1177,7 +1177,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   const [rows, setRows] = useState(transportistasDespacho.map(dt => {
     const bins = dt.bins_total || 0
     const tarifa = esExpotuna ? 32.46 : (bins >= 10 ? 28.84 : 0)
-    return { transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre, transportista_placa: dt.transportistas?.placa, bins_transportados: bins, tarifa_bin: tarifa, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, descuento_kavetas: 0, observacion: '' }
+    return { transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre, transportista_placa: dt.transportistas?.placa, bins_transportados: bins, tarifa_bin: tarifa, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, tarifa_bin_devuelto: 5, descuento_kavetas: 0, observacion: '' }
   }))
   const [loading, setLoading] = useState(false)
   // Cargar los valores ya guardados para que editar NO reinicie todo
@@ -1198,6 +1198,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
           standby: e.standby ?? 0,
           viatico: e.viatico ?? 0,
           bins_no_devueltos: e.bins_no_devueltos ?? 0,
+          tarifa_bin_devuelto: e.tarifa_bin_devuelto ?? 5,
           descuento_kavetas: e.descuento_kavetas ?? 0,
           observacion: e.observacion ?? '',
         }
@@ -1213,14 +1214,14 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   function setRow(i, f, v) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, [f]: v } : r)) }
   function calcTotales(r) {
     const bruto = (parseFloat(r.bins_transportados) || 0) * (parseFloat(r.tarifa_bin) || 0) + (parseFloat(r.trasbordo) || 0) + (parseFloat(r.bins_adicionales) || 0) * (parseFloat(r.tarifa_bin) || 0) + (parseFloat(r.standby) || 0)
-    const descuentos = (parseFloat(r.bins_no_devueltos) || 0) * (parseFloat(r.tarifa_bin) || 0) + (parseFloat(r.descuento_kavetas) || 0)
+    const descuentos = (parseFloat(r.bins_no_devueltos) || 0) * (parseFloat(r.tarifa_bin_devuelto) || 0) + (parseFloat(r.descuento_kavetas) || 0)
     return { bruto, descuentos, total: bruto + (parseFloat(r.viatico) || 0) - descuentos }
   }
   const totalGeneral = rows.reduce((s, r) => s + calcTotales(r).total, 0)
   async function guardar() {
     setLoading(true)
     await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', despacho.id)
-    await supabaseCL.from('liquidacion_despacho').insert(rows.map(r => { const { bruto, descuentos, total } = calcTotales(r); return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 28.84, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, trayecto_origen: trayecto_origen || null, trayecto_destino: trayecto_destino || null, aprobada: false } }))
+    await supabaseCL.from('liquidacion_despacho').insert(rows.map(r => { const { bruto, descuentos, total } = calcTotales(r); return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 28.84, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, tarifa_bin_devuelto: parseFloat(r.tarifa_bin_devuelto) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, trayecto_origen: trayecto_origen || null, trayecto_destino: trayecto_destino || null, aprobada: false } }))
     setLoading(false)
     onGuardado()
   }
@@ -1265,7 +1266,8 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
               <div><label style={lbl}>Bins adicionales</label><input type="number" inputMode="numeric" style={inp} value={r.bins_adicionales} onChange={e => setRow(i, 'bins_adicionales', e.target.value)} /></div>
               <div><label style={lbl}>Stand by ($)</label><input type="number" inputMode="numeric" style={inp} value={r.standby} onChange={e => setRow(i, 'standby', e.target.value)} /></div>
               <div><label style={lbl}>Viatico ($)</label><input type="number" inputMode="numeric" style={inp} value={r.viatico} onChange={e => setRow(i, 'viatico', e.target.value)} /></div>
-              <div><label style={lbl}>Bins no devueltos</label><input type="number" inputMode="numeric" style={inp} value={r.bins_no_devueltos} onChange={e => setRow(i, 'bins_no_devueltos', e.target.value)} /></div>
+              <div><label style={lbl}>Bins devueltos</label><input type="number" inputMode="numeric" style={inp} value={r.bins_no_devueltos} onChange={e => setRow(i, 'bins_no_devueltos', e.target.value)} /></div>
+              <div><label style={lbl}>Tarifa bin devuelto ($)</label><input type="number" inputMode="numeric" style={inp} value={r.tarifa_bin_devuelto} onChange={e => setRow(i, 'tarifa_bin_devuelto', e.target.value)} /></div>
               <div><label style={lbl}>Desc. kavetas ($)</label><input type="number" inputMode="numeric" style={inp} value={r.descuento_kavetas} onChange={e => setRow(i, 'descuento_kavetas', e.target.value)} /></div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', background: '#fefce8', borderRadius: '6px', padding: '10px', marginBottom: '8px' }}>
