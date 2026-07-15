@@ -15,6 +15,13 @@ async function fetchIn(table, select, ids, col = 'despacho_id', size = 50) {
   return res.flatMap(r => r.data || [])
 }
 
+// Semáforo de % cumplimiento: recibir menos de lo programado es normal en camarón,
+// así que el rojo se reserva para lo realmente bajo. >85 verde, 70–85 ámbar, <70 rojo.
+const colorCumpl = pct => {
+  const p = parseFloat(pct)
+  return p >= 85 ? '#15803d' : p >= 70 ? '#d97706' : '#dc2626'
+}
+
 export default function Dashboard() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -112,20 +119,6 @@ export default function Dashboard() {
     const pctAdmin = preciosMap.gastos_admin / 100
     const despByAg = {}
     ;(despAll || []).forEach(d => { (despByAg[d.aguaje_id] = despByAg[d.aguaje_id] || []).push(d) })
-    // DEBUG temporal — ¿llegan las guías de 08/09/12?
-    ;[8, 9, 12].forEach(num => {
-      const ag = aguajesAnio.find(a => parseInt(a.numero) === num)
-      if (!ag) { console.log('DEBUG aguaje', num, 'NO está en aguajesAnio'); return }
-      const dps = despByAg[ag.id] || []
-      const idset = new Set(dps.map(d => d.id))
-      const g08 = gAll.filter(x => idset.has(x.despacho_id))
-      const suma = g08.reduce((s, x) => s + (x.lbs_recibidas || 0), 0)
-      console.log('DEBUG aguaje', num, '| guias:', g08.length,
-        '| lbs:', JSON.stringify(g08.slice(0, 5).map(x => x.lbs_recibidas)),
-        '| bins:', JSON.stringify(g08.slice(0, 5).map(x => x.bins)),
-        '| suma lbs:', suma,
-        '| primer registro:', JSON.stringify(g08[0]))
-    })
     const resultados = aguajesAnio.map(ag => {
       const desps = despByAg[ag.id] || []
       if (!desps.length) return { aguaje: ag, lbs_prog: 0, lbs_recib: 0, bins: 0, total_liq: 0, ingreso_bruto: 0, utilidad: 0, total_materiales: 0, total_cm: 0, total_av: 0, total_pacific: 0, maritimo_cm: 0, num_despachos: 0, clientes_ids: [] }
@@ -415,6 +408,9 @@ export default function Dashboard() {
             </button>
           ))}
         </div>
+        <div style={{ fontSize: '12px', color: '#9ca3af', marginTop: '-10px', marginBottom: '16px' }}>
+          Datos al {new Date().toLocaleDateString('es-EC', { day: '2-digit', month: 'long', year: 'numeric' })} · actualizado en vivo desde la base
+        </div>
 
         {panel !== 'ytd' && (
           <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'flex-end', background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '12px 16px' }}>
@@ -526,13 +522,13 @@ export default function Dashboard() {
                       const hRecib = maxYtdLbs > 0 ? (x.lbs_recib / maxYtdLbs * 160) : 0
                       const pct = x.lbs_prog > 0 ? ((x.lbs_recib / x.lbs_prog) * 100).toFixed(1) : 0
                       const delta = x.lbs_recib - x.lbs_prog
-                      const barColor = parseFloat(pct) >= 95 ? '#15803d' : parseFloat(pct) >= 85 ? '#d97706' : '#dc2626'
+                      const barColor = colorCumpl(pct)
                       const isSelected = x.aguaje.id === aguajeSeleccionado
                       return (
                         <div key={i} onClick={() => { setAguajeSeleccionado(x.aguaje.id); setPanel('operacional') }}
                           style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', cursor: 'pointer', minWidth: '72px', flex: '1' }}>
                           {/* Delta */}
-                          <div style={{ fontSize: '9px', fontWeight: '600', color: delta >= 0 ? '#15803d' : '#dc2626', textAlign: 'center' }}>
+                          <div style={{ fontSize: '9px', fontWeight: '600', color: delta >= 0 ? '#15803d' : '#6b7280', textAlign: 'center' }}>
                             {delta >= 0 ? '+' : ''}{fmtLbs(delta)}
                           </div>
                           {/* % cumplimiento */}
@@ -576,7 +572,7 @@ export default function Dashboard() {
                     <tbody>
                       {ytdData.sort((a, b) => a.aguaje.numero - b.aguaje.numero).map((x, i) => {
                         const pct = x.lbs_prog > 0 ? ((x.lbs_recib / x.lbs_prog) * 100).toFixed(1) : 0
-                        const pctColor = parseFloat(pct) >= 95 ? '#15803d' : parseFloat(pct) >= 85 ? '#d97706' : '#dc2626'
+                        const pctColor = colorCumpl(pct)
                         const delta = x.lbs_recib - x.lbs_prog
                         const isSelected = x.aguaje.id === aguajeSeleccionado
                         return (
@@ -592,7 +588,7 @@ export default function Dashboard() {
                             <td style={{ padding: '10px 12px', textAlign: 'right', color: '#374151' }}>{x.clientes_ids.length}</td>
                             <td style={{ padding: '10px 12px', textAlign: 'right', color: '#374151' }}>{fmtLbs(x.lbs_prog)}</td>
                             <td style={{ padding: '10px 12px', textAlign: 'right', color: '#374151' }}>{fmtLbs(x.lbs_recib)}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '600', color: delta >= 0 ? '#15803d' : '#dc2626' }}>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '600', color: delta >= 0 ? '#15803d' : '#6b7280' }}>
                               {delta >= 0 ? '+' : ''}{fmtLbs(delta)}
                             </td>
                             <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '600', color: pctColor }}>{pct}%</td>
@@ -686,7 +682,7 @@ export default function Dashboard() {
                     const despsC = despachosFiltrados.filter(d => d.cliente_id === dc.cliente?.id)
                     const guiasC = guiasFiltradas.filter(g => despsC.some(d => d.id === g.despacho_id))
                     const pct = dc.lbs_programadas > 0 ? ((dc.lbs_recibidas / dc.lbs_programadas) * 100).toFixed(1) : 0
-                    const pctColor = parseFloat(pct) >= 95 ? '#15803d' : parseFloat(pct) >= 85 ? '#d97706' : '#dc2626'
+                    const pctColor = colorCumpl(pct)
                     const dif = dc.lbs_recibidas - dc.lbs_programadas
                     const isExpanded = despExpandido === dc.cliente?.id
 
@@ -703,7 +699,7 @@ export default function Dashboard() {
                             { val: fmtLbs(dc.lbs_recibidas), style: { padding: '11px 14px', textAlign: 'right', fontSize: '12px', color: '#374151' } },
                             { val: `${pct}%`, style: { padding: '11px 14px', textAlign: 'right', fontSize: '12px', fontWeight: '600', color: pctColor } },
                             { val: fmtN(dc.bins_total), style: { padding: '11px 14px', textAlign: 'right', fontSize: '12px', color: '#374151' } },
-                            { val: `${dif >= 0 ? '+' : ''}${fmtLbs(dif)}`, style: { padding: '11px 14px', textAlign: 'right', fontSize: '12px', fontWeight: '500', color: dif >= 0 ? '#15803d' : '#dc2626' } },
+                            { val: `${dif >= 0 ? '+' : ''}${fmtLbs(dif)}`, style: { padding: '11px 14px', textAlign: 'right', fontSize: '12px', fontWeight: '500', color: dif >= 0 ? '#15803d' : '#6b7280' } },
                           ].map((cell, i) => <div key={i} style={cell.style}>{cell.val}</div>)}
                         </div>
 
@@ -738,7 +734,7 @@ export default function Dashboard() {
                                       <td style={{ padding: '7px 12px', fontFamily: 'monospace', color: '#6b7280' }}>{placa}</td>
                                       <td style={{ padding: '7px 12px', textAlign: 'right' }}>{fmtLbs(g.lbs_programadas)}</td>
                                       <td style={{ padding: '7px 12px', textAlign: 'right' }}>{fmtLbs(g.lbs_recibidas)}</td>
-                                      <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: '500', color: difG >= 0 ? '#15803d' : '#dc2626' }}>{difG >= 0 ? '+' : ''}{fmtLbs(difG)}</td>
+                                      <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: '500', color: difG >= 0 ? '#15803d' : '#6b7280' }}>{difG >= 0 ? '+' : ''}{fmtLbs(difG)}</td>
                                       <td style={{ padding: '7px 12px', textAlign: 'right' }}>{fmtN(g.bins)}</td>
                                     </tr>
                                   )
