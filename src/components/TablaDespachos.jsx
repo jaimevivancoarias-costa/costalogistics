@@ -1213,14 +1213,15 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   }, [])
   function setRow(i, f, v) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, [f]: v } : r)) }
   function calcTotales(r) {
-    // Suma: tarifa (bins × tarifa) + standby + trasbordo + bins adicionales (× tarifa) + bins devueltos (× tarifa bin devuelto)
+    // Suma: tarifa (bins × tarifa) + standby + trasbordo + bins adicionales (× tarifa)
     const bruto = (parseFloat(r.bins_transportados) || 0) * (parseFloat(r.tarifa_bin) || 0)
       + (parseFloat(r.standby) || 0)
       + (parseFloat(r.trasbordo) || 0)
       + (parseFloat(r.bins_adicionales) || 0) * (parseFloat(r.tarifa_bin) || 0)
-      + (parseFloat(r.bins_no_devueltos) || 0) * (parseFloat(r.tarifa_bin_devuelto) || 0)
-    // Resta: viáticos + descuento kavetas
-    const descuentos = (parseFloat(r.viatico) || 0) + (parseFloat(r.descuento_kavetas) || 0)
+    // Resta (descuentos): bins no devueltos (× tarifa bin devuelto) + viáticos + descuento kavetas
+    const descuentos = (parseFloat(r.bins_no_devueltos) || 0) * (parseFloat(r.tarifa_bin_devuelto) || 0)
+      + (parseFloat(r.viatico) || 0)
+      + (parseFloat(r.descuento_kavetas) || 0)
     return { bruto, descuentos, total: bruto - descuentos }
   }
   const totalGeneral = rows.reduce((s, r) => s + calcTotales(r).total, 0)
@@ -1272,8 +1273,8 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
               <div><label style={lbl}>Bins adicionales</label><input type="number" inputMode="numeric" style={inp} value={r.bins_adicionales} onChange={e => setRow(i, 'bins_adicionales', e.target.value)} /></div>
               <div><label style={lbl}>Stand by ($)</label><input type="number" inputMode="numeric" style={inp} value={r.standby} onChange={e => setRow(i, 'standby', e.target.value)} /></div>
               <div><label style={lbl}>Viatico ($)</label><input type="number" inputMode="numeric" style={inp} value={r.viatico} onChange={e => setRow(i, 'viatico', e.target.value)} /></div>
-              <div><label style={lbl}>Bins devueltos</label><input type="number" inputMode="numeric" style={inp} value={r.bins_no_devueltos} onChange={e => setRow(i, 'bins_no_devueltos', e.target.value)} /></div>
-              <div><label style={lbl}>Tarifa bin devuelto ($)</label><input type="number" inputMode="numeric" style={inp} value={r.tarifa_bin_devuelto} onChange={e => setRow(i, 'tarifa_bin_devuelto', e.target.value)} /></div>
+              <div><label style={lbl}>Bins no devueltos</label><input type="number" inputMode="numeric" style={inp} value={r.bins_no_devueltos} onChange={e => setRow(i, 'bins_no_devueltos', e.target.value)} /></div>
+              <div><label style={lbl}>Tarifa bin no devuelto ($)</label><input type="number" inputMode="numeric" style={inp} value={r.tarifa_bin_devuelto} onChange={e => setRow(i, 'tarifa_bin_devuelto', e.target.value)} /></div>
               <div><label style={lbl}>Desc. kavetas ($)</label><input type="number" inputMode="numeric" style={inp} value={r.descuento_kavetas} onChange={e => setRow(i, 'descuento_kavetas', e.target.value)} /></div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', background: '#fefce8', borderRadius: '6px', padding: '10px', marginBottom: '8px' }}>
