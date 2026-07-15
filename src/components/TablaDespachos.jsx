@@ -393,7 +393,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     let vivo = true
     ;(async () => {
       if (!despacho.aguaje_id) return
-      const { data: desps } = await supabaseCL.from('despachos').select('id').eq('aguaje_id', despacho.aguaje_id)
+      // Solo comparar contra guías del MISMO día — las de otras fechas son arrastre normal
+      const { data: desps } = await supabaseCL.from('despachos').select('id').eq('aguaje_id', despacho.aguaje_id).eq('fecha', despacho.fecha)
       const ids = (desps || []).map(d => d.id)
       if (!ids.length) return
       const { data: dtsA } = await supabaseCL.from('despacho_transportistas').select('id').in('despacho_id', ids)
@@ -1448,10 +1449,20 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
         if (!porNumero[n]) porNumero[n] = []
         porNumero[n].push({ fecha: d?.fecha || '—', cliente: d?.clientes?.nombre || '—' })
       })
-      setGuiasDuplicadas(
-        Object.entries(porNumero).filter(([, arr]) => arr.length > 1)
-          .map(([numero, ubicaciones]) => ({ numero, veces: ubicaciones.length, ubicaciones }))
-      )
+      // Guías ya confirmadas como arrastre (no vuelven a alertar en ámbar)
+      const { data: confirmadas } = await supabaseCL.from('guias_arrastre_ok').select('numero_guia').eq('aguaje_id', aguajeId)
+      const okSet = new Set((confirmadas || []).map(x => String(x.numero_guia).trim()))
+      // Dos niveles: mismo día = error rojo; otro día = revisar (arrastre o error).
+      const dupsReales = []
+      Object.entries(porNumero).forEach(([numero, arr]) => {
+        if (arr.length < 2) return
+        const porFecha = {}
+        arr.forEach(u => { porFecha[u.fecha] = (porFecha[u.fecha] || 0) + 1 })
+        const mismoDia = Object.values(porFecha).some(c => c > 1)
+        if (!mismoDia && okSet.has(numero)) return  // arrastre ya confirmado → no mostrar
+        dupsReales.push({ numero, veces: arr.length, ubicaciones: arr, tipo: mismoDia ? 'error' : 'revisar' })
+      })
+      setGuiasDuplicadas(dupsReales)
       const maritimosMap = {}, terrestresMap = {}, choferesMap = {}, logisticaMap = {}, carrosMap = {}
       for (const dt of dts || []) {
         if (dt.tipo === 'maritimo') { if (!maritimosMap[dt.despacho_id]) maritimosMap[dt.despacho_id] = []; maritimosMap[dt.despacho_id].push(dt) }
@@ -1956,33 +1967,47 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     ventana.document.close()
   }
 
+  async function confirmarArrastre(numero) {
+    await supabaseCL.from('guias_arrastre_ok').insert({ aguaje_id: aguajeId, numero_guia: numero, confirmado_por: perfil?.id || null })
+    setGuiasDuplicadas(prev => prev.filter(g => !(g.tipo === 'revisar' && g.numero === numero)))
+  }
+
   if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>Cargando despachos...</div>
   if (despachos.length === 0) return <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No hay despachos en este aguaje todavia.</div>
 
   return (
     <div>
-      {guiasDuplicadas.length > 0 && (
-        <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '10px', padding: '12px 16px', marginBottom: '12px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-          <span style={{ fontSize: '18px' }}>⚠️</span>
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: '700', color: '#dc2626' }}>
-              {guiasDuplicadas.length > 1 ? 'Números de guía repetidos' : 'Número de guía repetido'} — revisar, no debe repetirse
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
-              {guiasDuplicadas.map((g, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ background: '#fee2e2', color: '#dc2626', fontSize: '11px', fontWeight: '600', padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap' }}>
-                    Guía #{g.numero} · {g.veces} veces
-                  </span>
-                  {g.ubicaciones.map((u, j) => (
-                    <span key={j} style={{ fontSize: '11px', color: '#991b1b' }}>{u.fecha} · {u.cliente}{j < g.ubicaciones.length - 1 ? '  |' : ''}</span>
-                  ))}
-                </div>
-              ))}
+      {[
+        { tipo: 'error', bg: '#fef2f2', bd: '#fca5a5', tx: '#dc2626', chip: '#fee2e2', det: '#991b1b', titulo: 'Número de guía repetido el MISMO día — no debe repetirse' },
+        { tipo: 'revisar', bg: '#fffbeb', bd: '#fcd34d', tx: '#b45309', chip: '#fef3c7', det: '#92400e', titulo: 'Mismo número de guía en otro día — revisar (¿arrastre del día anterior o error?)' },
+      ].map(nivel => {
+        const items = guiasDuplicadas.filter(g => g.tipo === nivel.tipo)
+        if (!items.length) return null
+        return (
+          <div key={nivel.tipo} style={{ background: nivel.bg, border: `1px solid ${nivel.bd}`, borderRadius: '10px', padding: '12px 16px', marginBottom: '12px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+            <span style={{ fontSize: '18px' }}>⚠️</span>
+            <div>
+              <div style={{ fontSize: '13px', fontWeight: '700', color: nivel.tx }}>{nivel.titulo}</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
+                {items.map((g, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ background: nivel.chip, color: nivel.tx, fontSize: '11px', fontWeight: '600', padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap' }}>
+                      Guía #{g.numero} · {g.veces} veces
+                    </span>
+                    {g.ubicaciones.map((u, j) => (
+                      <span key={j} style={{ fontSize: '11px', color: nivel.det }}>{u.fecha} · {u.cliente}{j < g.ubicaciones.length - 1 ? '  |' : ''}</span>
+                    ))}
+                    {nivel.tipo === 'revisar' && (
+                      <button onClick={() => confirmarArrastre(g.numero)}
+                        style={{ marginLeft: '4px', background: '#fff', border: `1px solid ${nivel.bd}`, color: nivel.tx, fontSize: '10px', fontWeight: '600', padding: '2px 8px', borderRadius: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }}>✓ es arrastre, ocultar</button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      })}
       <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '12px 16px', marginBottom: '12px', display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#374151', alignSelf: 'center', marginRight: '4px' }}>Filtros:</div>
         <div style={{ minWidth: '120px' }}>
