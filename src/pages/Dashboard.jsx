@@ -47,6 +47,9 @@ export default function Dashboard() {
   const [filtroZona, setFiltroZona] = useState('')
   const [costoExpandido, setCostoExpandido] = useState(null)
   const [ytdPorCliente, setYtdPorCliente] = useState([])
+  const [rankAguajes, setRankAguajes] = useState([])
+  const [rankFiltroAbierto, setRankFiltroAbierto] = useState(false)
+  const [rankCliExp, setRankCliExp] = useState(null)
 
   useEffect(() => { cargarInicial() }, [])
   useEffect(() => { if (aguajeSeleccionado) cargarAguaje(aguajeSeleccionado) }, [aguajeSeleccionado])
@@ -181,9 +184,8 @@ export default function Dashboard() {
         total_av += util * 0.5 + transp
         total_pacific += mar_pac
         maritimo_cm_total += mar_cm
-        if (!porClienteYTD[clienteId]) porClienteYTD[clienteId] = { id: clienteId, nombre: (clientesList.find(c => c.id === clienteId)?.nombre) || '—', ingreso: 0, utilidad: 0, materiales: 0, transporte: 0, lbs: 0, despachos: 0 }
-        const accCli = porClienteYTD[clienteId]
-        accCli.ingreso += ib; accCli.utilidad += util; accCli.materiales += mat; accCli.transporte += transp; accCli.lbs += lbsC; accCli.despachos += despsC.length
+        if (!porClienteYTD[clienteId]) porClienteYTD[clienteId] = { id: clienteId, nombre: (clientesList.find(c => c.id === clienteId)?.nombre) || '—', aguajes: {} }
+        porClienteYTD[clienteId].aguajes[ag.id] = { agId: ag.id, agNum: ag.numero, ingreso: ib, utilidad: util, lbs: lbsC, despachos: despsC.length }
       })
 
       const activo = ag.estado === 'borrador' || ag.estado === 'reabierto'
@@ -697,40 +699,125 @@ export default function Dashboard() {
                   )
                 })()}
 
-                {/* ── RANKING DE RENTABILIDAD POR CLIENTE ─────────────────────── */}
-                {ytdPorCliente.length > 0 && (
-                  <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '12px', overflow: 'hidden', marginTop: '16px' }}>
-                    <div style={{ padding: '14px 18px', borderBottom: '0.5px solid #e5e7eb', fontSize: '13px', fontWeight: '600', color: '#022847' }}>
-                      Ranking de rentabilidad por cliente — {anioActual}
-                      <span style={{ fontSize: '11px', fontWeight: '400', color: '#9ca3af', marginLeft: '8px' }}>ordenado por utilidad del año</span>
+                {/* ── RANKING DE RENTABILIDAD (GRÁFICO + FILTRO DE AGUAJES) ────── */}
+                {ytdPorCliente.length > 0 && (() => {
+                  const selSet = new Set(rankAguajes)
+                  const enSel = agId => selSet.size === 0 || selSet.has(agId)
+                  const aguajesLista = [...ytdData].sort((a, b) => a.aguaje.numero - b.aguaje.numero)
+                  const clientes = ytdPorCliente.map(cli => {
+                    const ags = Object.values(cli.aguajes).filter(a => enSel(a.agId))
+                    return {
+                      id: cli.id, nombre: cli.nombre,
+                      ingreso: ags.reduce((s, a) => s + a.ingreso, 0),
+                      utilidad: ags.reduce((s, a) => s + a.utilidad, 0),
+                      despachos: ags.reduce((s, a) => s + a.despachos, 0),
+                      agsDetalle: ags.sort((a, b) => a.agNum - b.agNum),
+                    }
+                  }).filter(c => c.despachos > 0).sort((a, b) => b.utilidad - a.utilidad)
+                  const maxUtil = Math.max(...clientes.map(c => Math.abs(c.utilidad)), 1)
+                  const aguajesRank = aguajesLista.filter(x => enSel(x.aguaje.id) && x.num_despachos > 0)
+                    .map(x => ({ num: x.aguaje.numero, id: x.aguaje.id, utilidad: x.utilidad, ingreso: x.ingreso_bruto }))
+                    .sort((a, b) => b.utilidad - a.utilidad)
+                  const maxUtilAg = Math.max(...aguajesRank.map(a => Math.abs(a.utilidad)), 1)
+                  const toggleAg = id => setRankAguajes(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+                  return (
+                    <div style={{ marginTop: '16px' }}>
+                      {/* Filtro de aguajes */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px', position: 'relative', zIndex: 10 }}>
+                        <span style={{ fontSize: '13px', color: '#6b7280' }}>Aguajes:</span>
+                        <div onClick={() => setRankFiltroAbierto(!rankFiltroAbierto)}
+                          style={{ background: '#fff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '7px 12px', fontSize: '13px', color: '#022847', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          {selSet.size === 0 ? 'Todos' : `${selSet.size} seleccionado${selSet.size !== 1 ? 's' : ''}`} <span style={{ color: '#9ca3af' }}>▾</span>
+                        </div>
+                        {rankFiltroAbierto && (
+                          <div style={{ position: 'absolute', top: '40px', left: '70px', zIndex: 20, background: '#fff', border: '1px solid #e5e7eb', borderRadius: '10px', boxShadow: '0 8px 24px rgba(0,0,0,0.12)', padding: '8px', maxHeight: '280px', overflowY: 'auto', minWidth: '190px' }}>
+                            <div onClick={() => setRankAguajes([])} style={{ padding: '7px 10px', fontSize: '13px', cursor: 'pointer', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: selSet.size === 0 ? '600' : '400', color: '#022847' }}>
+                              <input type="checkbox" readOnly checked={selSet.size === 0} /> Todos
+                            </div>
+                            {aguajesLista.map(x => (
+                              <div key={x.aguaje.id} onClick={() => toggleAg(x.aguaje.id)} style={{ padding: '7px 10px', fontSize: '13px', cursor: 'pointer', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px', color: '#374151' }}>
+                                <input type="checkbox" readOnly checked={selSet.has(x.aguaje.id)} /> Aguaje #{x.aguaje.numero}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {selSet.size > 0 && <span onClick={() => setRankAguajes([])} style={{ fontSize: '12px', color: '#0D6CB0', cursor: 'pointer' }}>limpiar</span>}
+                      </div>
+
+                      {/* Ranking de clientes */}
+                      <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '12px', overflow: 'hidden', marginBottom: '14px' }}>
+                        <div style={{ padding: '12px 16px', borderBottom: '0.5px solid #e5e7eb', fontSize: '14px', fontWeight: '600', color: '#022847' }}>Ranking de clientes por utilidad</div>
+                        <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                          {clientes.map((c, i) => {
+                            const margen = c.ingreso > 0 ? ((c.utilidad / c.ingreso) * 100).toFixed(0) : null
+                            const w = Math.max(2, (Math.abs(c.utilidad) / maxUtil) * 100)
+                            const pos = c.utilidad >= 0
+                            const exp = rankCliExp === c.id
+                            return (
+                              <Fragment key={c.id}>
+                                <div onClick={() => setRankCliExp(exp ? null : c.id)} style={{ cursor: 'pointer' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
+                                    <span style={{ fontWeight: '500', color: '#022847' }}>{i + 1} · {c.nombre}</span>
+                                    <span style={{ fontWeight: '500', color: pos ? '#15803d' : '#dc2626' }}>$ {fmt(c.utilidad)}{margen !== null ? ` · ${margen}%` : ''}</span>
+                                  </div>
+                                  <div style={{ height: '16px', background: '#eef2f6', borderRadius: '4px', overflow: 'hidden' }}>
+                                    <div style={{ width: `${w}%`, height: '100%', background: pos ? '#1D9E75' : '#E24B4A', borderRadius: '4px' }} />
+                                  </div>
+                                </div>
+                                {exp && (
+                                  <div style={{ background: '#fafbfc', border: '0.5px solid #eef2f6', borderRadius: '8px' }}>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                                      <thead><tr style={{ color: '#9ca3af' }}>
+                                        {['Aguaje', 'Ingreso', 'Utilidad', 'Margen'].map((h, hi) => <th key={hi} style={{ padding: '6px 14px', textAlign: hi === 0 ? 'left' : 'right', fontWeight: '500' }}>{h}</th>)}
+                                      </tr></thead>
+                                      <tbody>
+                                        {c.agsDetalle.map(a => {
+                                          const m = a.ingreso > 0 ? ((a.utilidad / a.ingreso) * 100).toFixed(0) : null
+                                          return (
+                                            <tr key={a.agId}>
+                                              <td style={{ padding: '5px 14px', color: '#374151' }}>#{a.agNum}</td>
+                                              <td style={{ padding: '5px 14px', textAlign: 'right', color: '#374151' }}>$ {fmt(a.ingreso)}</td>
+                                              <td style={{ padding: '5px 14px', textAlign: 'right', color: a.utilidad >= 0 ? '#15803d' : '#dc2626' }}>$ {fmt(a.utilidad)}</td>
+                                              <td style={{ padding: '5px 14px', textAlign: 'right', color: '#6b7280' }}>{m === null ? '—' : m + '%'}</td>
+                                            </tr>
+                                          )
+                                        })}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                )}
+                              </Fragment>
+                            )
+                          })}
+                        </div>
+                        <div style={{ padding: '8px 16px', borderTop: '0.5px solid #eef2f6', fontSize: '11px', color: '#9ca3af' }}>Clic en un cliente para ver cómo le fue aguaje por aguaje</div>
+                      </div>
+
+                      {/* Ranking de aguajes */}
+                      <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '12px', overflow: 'hidden' }}>
+                        <div style={{ padding: '12px 16px', borderBottom: '0.5px solid #e5e7eb', fontSize: '14px', fontWeight: '600', color: '#022847' }}>Ranking de aguajes por utilidad</div>
+                        <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {aguajesRank.map(a => {
+                            const margen = a.ingreso > 0 ? ((a.utilidad / a.ingreso) * 100).toFixed(0) : null
+                            const w = Math.max(2, (Math.abs(a.utilidad) / maxUtilAg) * 100)
+                            const pos = a.utilidad >= 0
+                            return (
+                              <div key={a.id} onClick={() => setAguajeSeleccionado(a.id)} style={{ cursor: 'pointer' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
+                                  <span style={{ fontWeight: '500', color: '#022847' }}>Aguaje #{a.num}</span>
+                                  <span style={{ fontWeight: '500', color: pos ? '#15803d' : '#dc2626' }}>$ {fmt(a.utilidad)}{margen !== null ? ` · ${margen}%` : ''}</span>
+                                </div>
+                                <div style={{ height: '14px', background: '#eef2f6', borderRadius: '4px', overflow: 'hidden' }}>
+                                  <div style={{ width: `${w}%`, height: '100%', background: pos ? '#185FA5' : '#E24B4A', borderRadius: '4px' }} />
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
                     </div>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                      <thead>
-                        <tr style={{ background: '#f9fafb' }}>
-                          {['#', 'Cliente', 'Despachos', 'Lbs recibidas', 'Ingreso', 'Utilidad', 'Margen %'].map((h, i) => (
-                            <th key={i} style={{ padding: '10px 14px', textAlign: i <= 1 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {[...ytdPorCliente].sort((a, b) => b.utilidad - a.utilidad).map((c, i) => {
-                          const margen = c.ingreso > 0 ? ((c.utilidad / c.ingreso) * 100).toFixed(1) : null
-                          return (
-                            <tr key={c.id} style={{ borderBottom: '0.5px solid #f3f4f6', background: i % 2 === 0 ? '#fff' : '#f9fafb' }}>
-                              <td style={{ padding: '10px 14px', color: '#9ca3af', fontWeight: '600' }}>{i + 1}</td>
-                              <td style={{ padding: '10px 14px', fontWeight: '600', color: '#022847' }}>{c.nombre}</td>
-                              <td style={{ padding: '10px 14px', textAlign: 'right', color: '#374151' }}>{c.despachos}</td>
-                              <td style={{ padding: '10px 14px', textAlign: 'right', color: '#374151' }}>{fmtLbs(c.lbs)}</td>
-                              <td style={{ padding: '10px 14px', textAlign: 'right', color: '#374151' }}>$ {fmt(c.ingreso)}</td>
-                              <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: '600', color: c.utilidad >= 0 ? '#15803d' : '#dc2626' }}>$ {fmt(c.utilidad)}</td>
-                              <td style={{ padding: '10px 14px', textAlign: 'right', color: margen === null ? '#9ca3af' : (parseFloat(margen) >= 0 ? '#15803d' : '#dc2626') }}>{margen === null ? '—' : margen + '%'}</td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                  )
+                })()}
               </>
             )}
           </div>
