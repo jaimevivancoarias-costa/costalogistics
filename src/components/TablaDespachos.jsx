@@ -2712,6 +2712,10 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                         {l.trayecto_origen && <div style={{ marginTop: '6px', fontSize: '11px', color: '#633806' }}>Trayecto: {l.trayecto_origen} → {l.trayecto_destino}</div>}
                                       </div>
                                     ))}
+                                  <div style={{ background: '#022847', borderRadius: '8px', padding: '11px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
+                                    <span style={{ color: '#B5D4F4', fontSize: '13px', fontWeight: '500' }}>Total general a pagar</span>
+                                    <span style={{ color: '#fff', fontSize: '18px', fontWeight: '700' }}>{fmt(liqs.reduce((s, l) => s + (l.total_pagar || 0), 0))}</span>
+                                  </div>
                                 </div>
                               ) : (<div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic' }}>Sin liquidacion — crear cuando esten todos los transportistas completos</div>)}
                             </div>
