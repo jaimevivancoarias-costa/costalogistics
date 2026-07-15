@@ -19,7 +19,7 @@ async function fetchIn(table, select, ids, col = 'despacho_id', size = 50) {
 // así que el rojo se reserva para lo realmente bajo. >85 verde, 70–85 ámbar, <70 rojo.
 const colorCumpl = pct => {
   const p = parseFloat(pct)
-  return p >= 80 ? '#15803d' : p >= 65 ? '#d97706' : '#dc2626'
+  return p >= 85 ? '#15803d' : p >= 70 ? '#d97706' : '#dc2626'
 }
 
 export default function Dashboard() {
@@ -564,7 +564,7 @@ export default function Dashboard() {
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                     <thead>
                       <tr style={{ background: '#f9fafb' }}>
-                        {['Aguaje', 'Despachos', 'Clientes', 'Lbs prog.', 'Lbs recib.', '% Cumpl.', 'Bins', 'Liquidado', 'CostaMarket', 'Avaloil', 'Pacific'].map((h, i) => (
+                        {['Aguaje', 'Despachos', 'Clientes', 'Lbs prog.', 'Lbs recib.', 'Delta', '% Cumpl.', 'Bins', 'Liquidado', 'CostaMarket', 'Avaloil', 'Pacific'].map((h, i) => (
                           <th key={i} style={{ padding: '10px 12px', textAlign: i === 0 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
                         ))}
                       </tr>
@@ -588,6 +588,9 @@ export default function Dashboard() {
                             <td style={{ padding: '10px 12px', textAlign: 'right', color: '#374151' }}>{x.clientes_ids.length}</td>
                             <td style={{ padding: '10px 12px', textAlign: 'right', color: '#374151' }}>{fmtLbs(x.lbs_prog)}</td>
                             <td style={{ padding: '10px 12px', textAlign: 'right', color: '#374151' }}>{fmtLbs(x.lbs_recib)}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '600', color: delta >= 0 ? '#15803d' : '#6b7280' }}>
+                              {delta >= 0 ? '+' : ''}{fmtLbs(delta)}
+                            </td>
                             <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '600', color: pctColor }}>{pct}%</td>
                             <td style={{ padding: '10px 12px', textAlign: 'right', color: '#374151' }}>{fmtN(x.bins)}</td>
                             <td style={{ padding: '10px 12px', textAlign: 'right', color: '#374151' }}>$ {fmt(x.total_liq)}</td>
@@ -603,6 +606,9 @@ export default function Dashboard() {
                         <td style={{ padding: '10px 12px', textAlign: 'right', color: '#fff', fontWeight: '700' }}>{ytdClientesSet.size}</td>
                         <td style={{ padding: '10px 12px', textAlign: 'right', color: '#fff', fontWeight: '700' }}>{fmtLbs(ytdLbsProg)}</td>
                         <td style={{ padding: '10px 12px', textAlign: 'right', color: '#fff', fontWeight: '700' }}>{fmtLbs(ytdLbsRecib)}</td>
+                        <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: ytdLbsRecib >= ytdLbsProg ? '#86efac' : '#fca5a5' }}>
+                          {ytdLbsRecib - ytdLbsProg >= 0 ? '+' : ''}{fmtLbs(ytdLbsRecib - ytdLbsProg)}
+                        </td>
                         <td style={{ padding: '10px 12px', textAlign: 'right', color: '#fde047', fontWeight: '700' }}>
                           {ytdLbsProg > 0 ? ((ytdLbsRecib / ytdLbsProg) * 100).toFixed(1) : 0}%
                         </td>
