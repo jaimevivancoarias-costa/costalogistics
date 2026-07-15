@@ -43,6 +43,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
   const [aguajeViendo, setAguajeViendo] = useState(null) // null = usa el activo
   const [izajeCantidad, setIzajeCantidad] = useState({})  // { clienteId: cantidad }
   const [reversoIzaje, setReversoIzaje] = useState({})     // { clienteId: monto }
+  const [metaCantidad, setMetaCantidad] = useState({})     // { clienteId: cantidad override metabisulfito }
   const [editandoIzaje, setEditandoIzaje] = useState(null)
   const [notifDespachoId, setNotifDespachoId] = useState(null)
   const [notifLiqDespachoId, setNotifLiqDespachoId] = useState(null)
@@ -106,12 +107,15 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
       setDashTarifas(tars || [])
       const izajeCants = {}
       const reversos = {}
+      const metaCants = {}
       ;(tars || []).forEach(t => {
         if (t.izaje_cantidad) izajeCants[t.cliente_id] = String(t.izaje_cantidad)
         if (t.reverso_izaje) reversos[t.cliente_id] = String(t.reverso_izaje)
+        if (t.meta_cantidad !== null && t.meta_cantidad !== undefined) metaCants[t.cliente_id] = String(t.meta_cantidad)
       })
       setIzajeCantidad(izajeCants)
       setReversoIzaje(reversos)
+      setMetaCantidad(metaCants)
     }
   }
 
@@ -452,6 +456,10 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
     const guiasCliente = dashGuias.filter(g => despIds.includes(g.despacho_id))
     const lbs_recibidas = guiasCliente.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
     const bins_total = dts.reduce((s, dt) => s + (dt.bins_total || 0), 0)
+    // Metabisulfito: cantidad automática (despachado), pero editable/override por cliente.
+    const metaAuto = dts.reduce((s, dt) => s + (dt.meta_entregado || 0), 0)
+    const metaOv = metaCantidad[clienteId]
+    const metaFinal = (metaOv !== undefined && metaOv !== '') ? (parseFloat(metaOv) || 0) : metaAuto
     // Detalle de Costos: se muestra el DESPACHADO bruto (lo que salió), sin restar
     // devoluciones — consistente con bins y con la columna "Despachado" de la conciliación.
     const cant = {
@@ -463,7 +471,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
       sellos_plastico: dts.reduce((s, dt) => s + (dt.sellos_plastico || 0), 0),
       sellos_botella:  dts.reduce((s, dt) => s + (dt.sello_botella || 0), 0),
       fajas:           dts.reduce((s, dt) => s + (dt.fajas || 0), 0),
-      metabisulfito:   dts.reduce((s, dt) => s + (dt.meta_entregado || 0), 0),
+      metabisulfito:   metaFinal,
+      metabisulfito_auto: metaAuto,
     }
     const preciosMap = Object.fromEntries(precios.map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
     const pctAdmin = preciosMap.gastos_admin / 100
@@ -1630,7 +1639,19 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                       <tr style={{ background: '#fff' }}>
                         <td style={{ padding: '5px 10px', border: '1px solid #dde1e6' }}>Metabisulfito</td>
                         <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626', fontWeight: '500' }}>$ {dcData.precios.metabisulfito?.toFixed(2)}</td>
-                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{dcData.cant.metabisulfito > 0 ? fmtN(dcData.cant.metabisulfito) : ''}</td>
+                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>
+                          <input type="number" min="0"
+                            style={{ width: '70px', padding: '2px 4px', border: '1px solid #bae6fd', borderRadius: '4px', fontSize: '12px', textAlign: 'right' }}
+                            value={metaCantidad[dcClienteId] !== undefined ? metaCantidad[dcClienteId] : (dcData.cant.metabisulfito_auto || '')}
+                            onChange={async e => {
+                              const val = e.target.value
+                              setMetaCantidad(v => ({ ...v, [dcClienteId]: val }))
+                              await supabaseCL.from('tarifas_cliente_aguaje')
+                                .update({ meta_cantidad: val === '' ? null : (parseFloat(val) || 0) })
+                                .eq('aguaje_id', aguajeSeleccionado?.id || aguajeActivo?.id)
+                                .eq('cliente_id', dcClienteId)
+                            }} />
+                        </td>
                         <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(dcData.costos.metabisulfito)}</td>
                         <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>{dcData.ingreso_bruto > 0 ? ((dcData.costos.metabisulfito / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
                       </tr>
