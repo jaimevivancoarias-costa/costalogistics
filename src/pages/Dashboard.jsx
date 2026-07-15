@@ -141,7 +141,7 @@ export default function Dashboard() {
       clientes_ids.forEach(clienteId => {
         const despsC = desps.filter(d => d.cliente_id === clienteId)
         const despIdsC = despsC.map(d => d.id)
-        const tarifa = (tar || []).find(t => t.cliente_id === clienteId)
+        const tarifa = (tar || []).find(t => t.cliente_id === clienteId) || tarAll.find(t => t.cliente_id === clienteId)
         const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
         const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
         const guiasC = (g || []).filter(x => despIdsC.includes(x.despacho_id))
@@ -657,9 +657,9 @@ export default function Dashboard() {
                   const alertas = []
                   ytdData.forEach(x => {
                     const cumpl = x.lbs_prog > 0 ? (x.lbs_recib / x.lbs_prog) * 100 : 100
-                    if (x.pendientes > 0) alertas.push({ id: x.aguaje.id, sev: 'alta', txt: `Aguaje #${x.aguaje.numero}: ${x.pendientes} despacho${x.pendientes !== 1 ? 's' : ''} sin finalizar — números incompletos` })
-                    if (x.utilidad < 0) alertas.push({ id: x.aguaje.id, sev: 'alta', txt: `Aguaje #${x.aguaje.numero}: utilidad negativa ($ ${fmt(x.utilidad)}) — revisar costos vs ingreso` })
-                    if (x.lbs_prog > 0 && cumpl < 70) alertas.push({ id: x.aguaje.id, sev: 'media', txt: `Aguaje #${x.aguaje.numero}: cumplimiento ${cumpl.toFixed(0)}% — recepción muy por debajo de lo programado` })
+                    if (x.pendientes > 0) alertas.push({ id: x.aguaje.id, panel: 'operacional', sev: 'alta', txt: `Aguaje #${x.aguaje.numero}: ${x.pendientes} despacho${x.pendientes !== 1 ? 's' : ''} sin finalizar — números incompletos` })
+                    if (x.utilidad < 0) alertas.push({ id: x.aguaje.id, panel: 'costos', sev: 'alta', txt: `Aguaje #${x.aguaje.numero}: utilidad negativa ($ ${fmt(x.utilidad)}) — ver desglose de costos por cliente` })
+                    if (x.lbs_prog > 0 && cumpl < 70) alertas.push({ id: x.aguaje.id, panel: 'operacional', sev: 'media', txt: `Aguaje #${x.aguaje.numero}: cumplimiento ${cumpl.toFixed(0)}% — recepción muy por debajo de lo programado` })
                   })
                   const sevColor = { alta: { bg: '#fef2f2', bd: '#fca5a5', tx: '#dc2626' }, media: { bg: '#fffbeb', bd: '#fcd34d', tx: '#b45309' } }
                   if (!alertas.length) {
@@ -678,7 +678,7 @@ export default function Dashboard() {
                         {alertas.map((a, i) => {
                           const c = sevColor[a.sev]
                           return (
-                            <div key={i} onClick={() => { setAguajeSeleccionado(a.id); setPanel('operacional') }}
+                            <div key={i} onClick={() => { setAguajeSeleccionado(a.id); setPanel(a.panel) }}
                               style={{ background: c.bg, border: `1px solid ${c.bd}`, borderRadius: '8px', padding: '8px 12px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12px', color: c.tx, fontWeight: '500' }}>
                               <span>{a.txt}</span>
                               <span style={{ marginLeft: 'auto', fontSize: '11px', color: '#9ca3af' }}>ver →</span>
