@@ -46,6 +46,7 @@ export default function Dashboard() {
   const [filtroFinca, setFiltroFinca] = useState('')
   const [filtroZona, setFiltroZona] = useState('')
   const [costoExpandido, setCostoExpandido] = useState(null)
+  const [ytdPorCliente, setYtdPorCliente] = useState([])
 
   useEffect(() => { cargarInicial() }, [])
   useEffect(() => { if (aguajeSeleccionado) cargarAguaje(aguajeSeleccionado) }, [aguajeSeleccionado])
@@ -121,6 +122,7 @@ export default function Dashboard() {
     const pctAdmin = preciosMap.gastos_admin / 100
     const despByAg = {}
     ;(despAll || []).forEach(d => { (despByAg[d.aguaje_id] = despByAg[d.aguaje_id] || []).push(d) })
+    const porClienteYTD = {}
     const resultados = aguajesAnio.map(ag => {
       const desps = despByAg[ag.id] || []
       if (!desps.length) return { aguaje: ag, lbs_prog: 0, lbs_recib: 0, bins: 0, total_liq: 0, ingreso_bruto: 0, utilidad: 0, total_materiales: 0, total_cm: 0, total_av: 0, total_pacific: 0, maritimo_cm: 0, num_despachos: 0, clientes_ids: [] }
@@ -179,6 +181,9 @@ export default function Dashboard() {
         total_av += util * 0.5 + transp
         total_pacific += mar_pac
         maritimo_cm_total += mar_cm
+        if (!porClienteYTD[clienteId]) porClienteYTD[clienteId] = { id: clienteId, nombre: (clientesList.find(c => c.id === clienteId)?.nombre) || '—', ingreso: 0, utilidad: 0, materiales: 0, transporte: 0, lbs: 0, despachos: 0 }
+        const accCli = porClienteYTD[clienteId]
+        accCli.ingreso += ib; accCli.utilidad += util; accCli.materiales += mat; accCli.transporte += transp; accCli.lbs += lbsC; accCli.despachos += despsC.length
       })
 
       const activo = ag.estado === 'borrador' || ag.estado === 'reabierto'
@@ -186,6 +191,7 @@ export default function Dashboard() {
       return { aguaje: ag, lbs_prog, lbs_recib, bins, total_liq, ingreso_bruto, utilidad, total_materiales, total_cm, total_av, total_pacific, maritimo_cm: maritimo_cm_total, num_despachos: despsMain.length, clientes_ids, activo, pendientes }
     })
     setYtdData(resultados)
+    setYtdPorCliente(Object.values(porClienteYTD))
     setLoadingYTD(false)
   }
 
@@ -690,6 +696,41 @@ export default function Dashboard() {
                     </div>
                   )
                 })()}
+
+                {/* ── RANKING DE RENTABILIDAD POR CLIENTE ─────────────────────── */}
+                {ytdPorCliente.length > 0 && (
+                  <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '12px', overflow: 'hidden', marginTop: '16px' }}>
+                    <div style={{ padding: '14px 18px', borderBottom: '0.5px solid #e5e7eb', fontSize: '13px', fontWeight: '600', color: '#022847' }}>
+                      Ranking de rentabilidad por cliente — {anioActual}
+                      <span style={{ fontSize: '11px', fontWeight: '400', color: '#9ca3af', marginLeft: '8px' }}>ordenado por utilidad del año</span>
+                    </div>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                      <thead>
+                        <tr style={{ background: '#f9fafb' }}>
+                          {['#', 'Cliente', 'Despachos', 'Lbs recibidas', 'Ingreso', 'Utilidad', 'Margen %'].map((h, i) => (
+                            <th key={i} style={{ padding: '10px 14px', textAlign: i <= 1 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[...ytdPorCliente].sort((a, b) => b.utilidad - a.utilidad).map((c, i) => {
+                          const margen = c.ingreso > 0 ? ((c.utilidad / c.ingreso) * 100).toFixed(1) : null
+                          return (
+                            <tr key={c.id} style={{ borderBottom: '0.5px solid #f3f4f6', background: i % 2 === 0 ? '#fff' : '#f9fafb' }}>
+                              <td style={{ padding: '10px 14px', color: '#9ca3af', fontWeight: '600' }}>{i + 1}</td>
+                              <td style={{ padding: '10px 14px', fontWeight: '600', color: '#022847' }}>{c.nombre}</td>
+                              <td style={{ padding: '10px 14px', textAlign: 'right', color: '#374151' }}>{c.despachos}</td>
+                              <td style={{ padding: '10px 14px', textAlign: 'right', color: '#374151' }}>{fmtLbs(c.lbs)}</td>
+                              <td style={{ padding: '10px 14px', textAlign: 'right', color: '#374151' }}>$ {fmt(c.ingreso)}</td>
+                              <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: '600', color: c.utilidad >= 0 ? '#15803d' : '#dc2626' }}>$ {fmt(c.utilidad)}</td>
+                              <td style={{ padding: '10px 14px', textAlign: 'right', color: margen === null ? '#9ca3af' : (parseFloat(margen) >= 0 ? '#15803d' : '#dc2626') }}>{margen === null ? '—' : margen + '%'}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </>
             )}
           </div>
