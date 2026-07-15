@@ -1213,9 +1213,15 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   }, [])
   function setRow(i, f, v) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, [f]: v } : r)) }
   function calcTotales(r) {
-    const bruto = (parseFloat(r.bins_transportados) || 0) * (parseFloat(r.tarifa_bin) || 0) + (parseFloat(r.trasbordo) || 0) + (parseFloat(r.bins_adicionales) || 0) * (parseFloat(r.tarifa_bin) || 0) + (parseFloat(r.standby) || 0)
-    const descuentos = (parseFloat(r.bins_no_devueltos) || 0) * (parseFloat(r.tarifa_bin_devuelto) || 0) + (parseFloat(r.descuento_kavetas) || 0)
-    return { bruto, descuentos, total: bruto + (parseFloat(r.viatico) || 0) - descuentos }
+    // Suma: tarifa (bins × tarifa) + standby + trasbordo + bins adicionales (× tarifa) + bins devueltos (× tarifa bin devuelto)
+    const bruto = (parseFloat(r.bins_transportados) || 0) * (parseFloat(r.tarifa_bin) || 0)
+      + (parseFloat(r.standby) || 0)
+      + (parseFloat(r.trasbordo) || 0)
+      + (parseFloat(r.bins_adicionales) || 0) * (parseFloat(r.tarifa_bin) || 0)
+      + (parseFloat(r.bins_no_devueltos) || 0) * (parseFloat(r.tarifa_bin_devuelto) || 0)
+    // Resta: viáticos + descuento kavetas
+    const descuentos = (parseFloat(r.viatico) || 0) + (parseFloat(r.descuento_kavetas) || 0)
+    return { bruto, descuentos, total: bruto - descuentos }
   }
   const totalGeneral = rows.reduce((s, r) => s + calcTotales(r).total, 0)
   async function guardar() {
@@ -2127,8 +2133,13 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                                 {editandoGabarra === tm.id ? 'Cancelar' : 'Editar'}
                                               </button>
                                               <button onClick={async () => {
+                                                if (!window.confirm('¿Seguro que quieres eliminar esta gabarra? Esta acción no se puede deshacer.')) return
+                                                const motivo = window.prompt('Motivo de la eliminación (opcional):') || null
                                                 await supabaseCL.from('despacho_transportistas').delete().eq('gabarra_parent_id', tm.id)
                                                 await supabaseCL.from('despacho_transportistas').delete().eq('id', tm.id)
+                                                if (motivo) {
+                                                  await supabaseCL.from('historial_cambios').insert({ tabla: 'despacho_transportistas', registro_id: tm.id, campo: '(motivo eliminación gabarra)', valor_anterior: motivo, modificado_por: perfil?.id || null, modificado_at: new Date().toISOString(), aguaje_id: aguajeId })
+                                                }
                                                 cargarDespachos()
                                               }} style={{ background: 'none', border: '1px solid rgba(255,255,255,0.3)', color: '#fca5a5', padding: '3px 9px', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
                                             </div>
