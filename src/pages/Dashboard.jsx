@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useNavigate } from 'react-router-dom'
 import { useLocation } from 'react-router-dom'
@@ -45,6 +45,7 @@ export default function Dashboard() {
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroFinca, setFiltroFinca] = useState('')
   const [filtroZona, setFiltroZona] = useState('')
+  const [costoExpandido, setCostoExpandido] = useState(null)
 
   useEffect(() => { cargarInicial() }, [])
   useEffect(() => { if (aguajeSeleccionado) cargarAguaje(aguajeSeleccionado) }, [aguajeSeleccionado])
@@ -955,6 +956,17 @@ export default function Dashboard() {
                   <div style={{ padding: '14px 18px', borderBottom: '0.5px solid #e5e7eb', fontSize: '13px', fontWeight: '600', color: '#022847' }}>
                     Desglose de costos por cliente
                   </div>
+                  {(() => {
+                    const negs = rd.porCliente.filter(dc => dc.utilidad < 0)
+                    if (!negs.length) return null
+                    return (
+                      <div style={{ background: '#fef2f2', borderBottom: '1px solid #fca5a5', padding: '10px 18px', fontSize: '12px', color: '#dc2626' }}>
+                        <span style={{ fontWeight: '700' }}>Pérdida en: </span>
+                        {negs.map((dc, i) => <span key={i}>{i > 0 ? ' · ' : ''}{dc.cliente?.nombre} $ {fmt(dc.utilidad)}</span>)}
+                        <span style={{ color: '#9ca3af', marginLeft: '8px' }}>· clic en la fila para ver por qué</span>
+                      </div>
+                    )
+                  })()}
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                     <thead>
                       <tr style={{ background: '#f9fafb' }}>
@@ -966,8 +978,13 @@ export default function Dashboard() {
                     <tbody>
                       {rd.porCliente.sort((a, b) => b.ingreso_bruto - a.ingreso_bruto).map((dc, i) => {
                         const pct = dc.ingreso_bruto > 0 ? ((dc.utilidad / dc.ingreso_bruto) * 100).toFixed(1) : 0
+                        const neg = dc.utilidad < 0
+                        const abierto = costoExpandido === dc.cliente?.id
+                        const sinTarifa = (dc.tarifa_t || 0) === 0
                         return (
-                          <tr key={i} style={{ borderBottom: '0.5px solid #f3f4f6', background: i % 2 === 0 ? '#fff' : '#f9fafb' }}>
+                          <Fragment key={i}>
+                          <tr onClick={() => setCostoExpandido(abierto ? null : dc.cliente?.id)}
+                            style={{ borderBottom: '0.5px solid #f3f4f6', background: neg ? '#fef2f2' : (i % 2 === 0 ? '#fff' : '#f9fafb'), cursor: 'pointer', borderLeft: neg ? '3px solid #dc2626' : '3px solid transparent' }}>
                             <td style={{ padding: '10px 14px', fontWeight: '600', color: '#022847' }}>{dc.cliente?.nombre}</td>
                             <td style={{ padding: '10px 14px', textAlign: 'right' }}>$ {fmt(dc.ingreso_bruto)}</td>
                             <td style={{ padding: '10px 14px', textAlign: 'right', color: '#dc2626' }}>$ {fmt(dc.total_materiales)}</td>
@@ -976,6 +993,29 @@ export default function Dashboard() {
                             <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: '600', color: dc.utilidad >= 0 ? '#15803d' : '#dc2626' }}>$ {fmt(dc.utilidad)}</td>
                             <td style={{ padding: '10px 14px', textAlign: 'right', color: '#6b7280' }}>{pct}%</td>
                           </tr>
+                          {abierto && (
+                            <tr style={{ background: '#fafbfc', borderBottom: '0.5px solid #e5e7eb' }}>
+                              <td colSpan={7} style={{ padding: '14px 18px' }}>
+                                <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', marginBottom: '8px' }}>Por qué — {dc.cliente?.nombre}</div>
+                                <div style={{ maxWidth: '460px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                    <span style={{ color: '#374151' }}>Ingreso terrestre = {fmtLbs(dc.lbs_recibidas)} lbs × $ {(dc.tarifa_t || 0).toFixed(4)}/lb</span>
+                                    <span style={{ fontWeight: '600', color: '#022847' }}>$ {fmt(dc.ingreso_bruto)}</span>
+                                  </div>
+                                  {sinTarifa && (
+                                    <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: '6px', padding: '6px 10px', color: '#b45309', fontSize: '11px' }}>
+                                      Este cliente no tiene tarifa terrestre configurada → su ingreso sale en $0. Configúrala en la pestaña Tarifas y la utilidad se corrige.
+                                    </div>
+                                  )}
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#dc2626' }}><span>(−) Materiales</span><span>$ {fmt(dc.total_materiales)}</span></div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#dc2626' }}><span>(−) Transporte</span><span>$ {fmt(dc.total_transporte)}</span></div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#6b7280' }}><span>(−) Gastos admin</span><span>$ {fmt(dc.gastos_admin)}</span></div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e5e7eb', paddingTop: '5px', fontWeight: '700', color: dc.utilidad >= 0 ? '#15803d' : '#dc2626' }}><span>= Utilidad</span><span>$ {fmt(dc.utilidad)}</span></div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                          </Fragment>
                         )
                       })}
                       <tr style={{ background: '#022847' }}>
