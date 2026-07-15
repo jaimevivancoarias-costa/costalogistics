@@ -1180,6 +1180,36 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
     return { transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre, transportista_placa: dt.transportistas?.placa, bins_transportados: bins, tarifa_bin: tarifa, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, descuento_kavetas: 0, observacion: '' }
   }))
   const [loading, setLoading] = useState(false)
+  // Cargar los valores ya guardados para que editar NO reinicie todo
+  useEffect(() => {
+    let vivo = true
+    ;(async () => {
+      const { data: ex } = await supabaseCL.from('liquidacion_despacho').select('*').eq('despacho_id', despacho.id)
+      if (!vivo || !ex || !ex.length) return
+      setRows(prev => prev.map(r => {
+        const e = ex.find(x => x.transportista_id === r.transportista_id)
+        if (!e) return r
+        return {
+          ...r,
+          bins_transportados: e.bins_transportados ?? r.bins_transportados,
+          tarifa_bin: e.tarifa_bin ?? r.tarifa_bin,
+          trasbordo: e.trasbordo ?? 0,
+          bins_adicionales: e.bins_adicionales ?? 0,
+          standby: e.standby ?? 0,
+          viatico: e.viatico ?? 0,
+          bins_no_devueltos: e.bins_no_devueltos ?? 0,
+          descuento_kavetas: e.descuento_kavetas ?? 0,
+          observacion: e.observacion ?? '',
+        }
+      }))
+      const conTrayecto = ex.find(x => x.trayecto_origen || x.trayecto_destino)
+      if (conTrayecto) {
+        if (conTrayecto.trayecto_origen) setTrayectoOrigen(conTrayecto.trayecto_origen)
+        if (conTrayecto.trayecto_destino) setTrayectoDestino(conTrayecto.trayecto_destino)
+      }
+    })()
+    return () => { vivo = false }
+  }, [])
   function setRow(i, f, v) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, [f]: v } : r)) }
   function calcTotales(r) {
     const bruto = (parseFloat(r.bins_transportados) || 0) * (parseFloat(r.tarifa_bin) || 0) + (parseFloat(r.trasbordo) || 0) + (parseFloat(r.bins_adicionales) || 0) * (parseFloat(r.tarifa_bin) || 0) + (parseFloat(r.standby) || 0)
