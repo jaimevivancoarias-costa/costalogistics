@@ -387,6 +387,32 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const [multiplicador, setMultiplicador] = useState(23)
   const [transportistasState, setTransportistasState] = useState(transportistas)
   const [loading, setLoading] = useState(false)
+  // Números de guía ya usados en el aguaje (para avisar duplicados al escribir)
+  const [guiasUsadas, setGuiasUsadas] = useState(new Set())
+  useEffect(() => {
+    let vivo = true
+    ;(async () => {
+      if (!despacho.aguaje_id) return
+      const { data: desps } = await supabaseCL.from('despachos').select('id').eq('aguaje_id', despacho.aguaje_id)
+      const ids = (desps || []).map(d => d.id)
+      if (!ids.length) return
+      const { data: dtsA } = await supabaseCL.from('despacho_transportistas').select('id').in('despacho_id', ids)
+      const dtIds = (dtsA || []).map(x => x.id)
+      if (!dtIds.length) return
+      const { data: gs } = await supabaseCL.from('guias').select('numero_guia, despacho_transportista_id').in('despacho_transportista_id', dtIds)
+      if (!vivo) return
+      const propio = transportistaExistente?.id
+      const set = new Set()
+      ;(gs || []).forEach(g => { if (g.despacho_transportista_id !== propio) { const n = String(g.numero_guia || '').trim(); if (n) set.add(n) } })
+      setGuiasUsadas(set)
+    })()
+    return () => { vivo = false }
+  }, [])
+  const esGuiaDup = num => {
+    const n = String(num || '').trim()
+    if (!n) return false
+    return guiasUsadas.has(n) || guias.filter(x => String(x.numero_guia || '').trim() === n).length > 1
+  }
 
   const fincasDelDespacho = [
     despacho.finca_id ? { id: despacho.finca_id, nombre: despacho.fincas?.nombre || despacho.finca_id, piscinas: despacho.piscina_id ? [{ id: despacho.piscina_id, numero: despacho.piscinas?.numero }] : [] } : null,
@@ -700,9 +726,12 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                   </div>
                   {guias.map((g, i) => (
                     <div key={i} style={{ display: 'grid', gridTemplateColumns: cols, gap: '8px', padding: '8px 10px', borderTop: '0.5px solid #e5e7eb', alignItems: 'start' }}>
-                      <input id={guiaInputId(i, 'numero')} value={g.numero_guia} onChange={e => setGuia(i, 'numero_guia', e.target.value)}
-                        onKeyDown={e => manejarTeclaGuia(e, i, 'numero', () => { focoPendienteRef.current = { col: 'numero' }; agregarGuia() })}
-                        placeholder="ej. 3022" style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                      <div>
+                        <input id={guiaInputId(i, 'numero')} value={g.numero_guia} onChange={e => setGuia(i, 'numero_guia', e.target.value)}
+                          onKeyDown={e => manejarTeclaGuia(e, i, 'numero', () => { focoPendienteRef.current = { col: 'numero' }; agregarGuia() })}
+                          placeholder="ej. 3022" style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: `1px solid ${esGuiaDup(g.numero_guia) ? '#dc2626' : '#d1d5db'}`, borderRadius: '5px', fontSize: '13px' }} />
+                        {esGuiaDup(g.numero_guia) && <div style={{ fontSize: '10px', color: '#dc2626', marginTop: '2px', fontWeight: '600' }}>⚠ N° de guía repetido</div>}
+                      </div>
                       <input id={guiaInputId(i, 'lbsprog')} type="number" inputMode="numeric" value={g.lbs_programadas}
                         onChange={e => { setGuia(i, 'lbs_programadas', e.target.value); const lbs = parseFloat(e.target.value) || 0; if (lbs > 0) setGuia(i, 'bins', Math.ceil(lbs / 1000)) }}
                         onKeyDown={e => manejarTeclaGuia(e, i, 'lbsprog', () => { focoPendienteRef.current = { col: 'lbsprog' }; agregarGuia() })}
