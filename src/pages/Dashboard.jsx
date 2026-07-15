@@ -176,7 +176,9 @@ export default function Dashboard() {
         maritimo_cm_total += mar_cm
       })
 
-      return { aguaje: ag, lbs_prog, lbs_recib, bins, total_liq, ingreso_bruto, utilidad, total_materiales, total_cm, total_av, total_pacific, maritimo_cm: maritimo_cm_total, num_despachos: desps.length, clientes_ids }
+      const activo = ag.estado === 'borrador' || ag.estado === 'reabierto'
+      const pendientes = activo ? desps.filter(d => d.estado !== 'finalizado').length : 0
+      return { aguaje: ag, lbs_prog, lbs_recib, bins, total_liq, ingreso_bruto, utilidad, total_materiales, total_cm, total_av, total_pacific, maritimo_cm: maritimo_cm_total, num_despachos: desps.length, clientes_ids, activo, pendientes }
     })
     setYtdData(resultados)
     setLoadingYTD(false)
@@ -453,6 +455,44 @@ export default function Dashboard() {
               <div style={{ padding: '60px', textAlign: 'center', color: '#6b7280' }}>Cargando datos del año...</div>
             ) : (
               <>
+                {/* ── ALERTAS ACCIONABLES ─────────────────────────────────────── */}
+                {(() => {
+                  const alertas = []
+                  ytdData.forEach(x => {
+                    const cumpl = x.lbs_prog > 0 ? (x.lbs_recib / x.lbs_prog) * 100 : 100
+                    if (x.pendientes > 0) alertas.push({ id: x.aguaje.id, sev: 'alta', icon: '📝', txt: `Aguaje #${x.aguaje.numero}: ${x.pendientes} despacho${x.pendientes !== 1 ? 's' : ''} sin finalizar — números incompletos` })
+                    if (x.utilidad < 0) alertas.push({ id: x.aguaje.id, sev: 'alta', icon: '📉', txt: `Aguaje #${x.aguaje.numero}: utilidad negativa ($ ${fmt(x.utilidad)}) — revisar costos vs ingreso` })
+                    if (x.lbs_prog > 0 && cumpl < 70) alertas.push({ id: x.aguaje.id, sev: 'media', icon: '⚠️', txt: `Aguaje #${x.aguaje.numero}: cumplimiento ${cumpl.toFixed(0)}% — recepción muy por debajo de lo programado` })
+                  })
+                  const sevColor = { alta: { bg: '#fef2f2', bd: '#fca5a5', tx: '#dc2626' }, media: { bg: '#fffbeb', bd: '#fcd34d', tx: '#b45309' } }
+                  if (!alertas.length) {
+                    return (
+                      <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '12px', padding: '14px 18px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <span style={{ fontSize: '18px' }}>✅</span>
+                        <span style={{ fontSize: '13px', fontWeight: '600', color: '#15803d' }}>Todo en orden — sin alertas en el año</span>
+                      </div>
+                    )
+                  }
+                  return (
+                    <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '12px', padding: '14px 18px', marginBottom: '16px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: '700', color: '#022847', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span>🔔</span> Requiere atención <span style={{ fontWeight: '400', color: '#9ca3af' }}>· {alertas.length}</span>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {alertas.map((a, i) => {
+                          const c = sevColor[a.sev]
+                          return (
+                            <div key={i} onClick={() => { setAguajeSeleccionado(a.id); setPanel('operacional') }}
+                              style={{ background: c.bg, border: `1px solid ${c.bd}`, borderRadius: '8px', padding: '8px 12px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12px', color: c.tx, fontWeight: '500' }}>
+                              <span>{a.icon}</span><span>{a.txt}</span>
+                              <span style={{ marginLeft: 'auto', fontSize: '11px', color: '#9ca3af' }}>ver →</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })()}
                 {/* Cards acumulado año — fila 1 */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '12px' }}>
                   {[
