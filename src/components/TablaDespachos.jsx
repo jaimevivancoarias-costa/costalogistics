@@ -1341,6 +1341,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   const [editFincaForm, setEditFincaForm] = useState({ finca_id: '', piscinas: [], lbs_programadas: '' })
   const [lbsEditadoManualmente, setLbsEditadoManualmente] = useState(false)
   const [binsEditadoManualmente, setBinsEditadoManualmente] = useState(false)
+  const [guiasDuplicadas, setGuiasDuplicadas] = useState([])
 
   useEffect(() => { if (aguajeId) { cargarDespachos(); cargarCatalogos() } }, [aguajeId])
   useEffect(() => {
@@ -1405,6 +1406,10 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
         if (!guiasPorDt[g.despacho_transportista_id]) guiasPorDt[g.despacho_transportista_id] = []
         guiasPorDt[g.despacho_transportista_id].push(g)
       })
+      // Detectar números de guía repetidos en el aguaje
+      const conteoGuias = {}
+      ;(todasGuias || []).forEach(g => { const n = String(g.numero_guia || '').trim(); if (n) conteoGuias[n] = (conteoGuias[n] || 0) + 1 })
+      setGuiasDuplicadas(Object.entries(conteoGuias).filter(([, c]) => c > 1).map(([numero, veces]) => ({ numero, veces })))
       const maritimosMap = {}, terrestresMap = {}, choferesMap = {}, logisticaMap = {}, carrosMap = {}
       for (const dt of dts || []) {
         if (dt.tipo === 'maritimo') { if (!maritimosMap[dt.despacho_id]) maritimosMap[dt.despacho_id] = []; maritimosMap[dt.despacho_id].push(dt) }
@@ -1914,6 +1919,23 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
 
   return (
     <div>
+      {guiasDuplicadas.length > 0 && (
+        <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '10px', padding: '12px 16px', marginBottom: '12px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+          <span style={{ fontSize: '18px' }}>⚠️</span>
+          <div>
+            <div style={{ fontSize: '13px', fontWeight: '700', color: '#dc2626' }}>
+              {guiasDuplicadas.length > 1 ? 'Números de guía repetidos' : 'Número de guía repetido'} — revisar, no debe repetirse
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+              {guiasDuplicadas.map((g, i) => (
+                <span key={i} style={{ background: '#fee2e2', color: '#dc2626', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>
+                  Guía #{g.numero} · {g.veces} veces
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '12px 16px', marginBottom: '12px', display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#374151', alignSelf: 'center', marginRight: '4px' }}>Filtros:</div>
         <div style={{ minWidth: '120px' }}>
