@@ -44,6 +44,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
   const [izajeCantidad, setIzajeCantidad] = useState({})  // { clienteId: cantidad }
   const [reversoIzaje, setReversoIzaje] = useState({})     // { clienteId: monto }
   const [metaCantidad, setMetaCantidad] = useState({})     // { clienteId: cantidad override metabisulfito }
+  const [transExp, setTransExp] = useState({})             // { clienteId: true si se ve el detalle guía por guía }
   const [editandoIzaje, setEditandoIzaje] = useState(null)
   const [notifDespachoId, setNotifDespachoId] = useState(null)
   const [notifLiqDespachoId, setNotifLiqDespachoId] = useState(null)
@@ -695,9 +696,9 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
     </tbody>
   </table>
   
-  <div class="sec">Transporte terrestre por guía</div>
+  <div class="sec">Transporte terrestre${transExp[dcClienteId] ? ' por guía' : ''}</div>
   <table>
-    <thead>
+    ${transExp[dcClienteId] ? `<thead>
       <tr style="background:#1e4d8c">
         <th class="l" style="color:#fff">GUÍA #</th>
         <th class="c" style="color:#fff">FECHA</th>
@@ -705,16 +706,16 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
         <th class="r" style="color:#fff">TRANSPORTE $</th>
         <th class="r" style="color:#fff">%</th>
       </tr>
-    </thead>
+    </thead>` : ''}
     <tbody>
-      ${dcData.guiasTransporte.map((g, i) => `
+      ${transExp[dcClienteId] ? dcData.guiasTransporte.map((g, i) => `
       <tr class="${i % 2 !== 0 ? 'alt' : ''}">
         <td style="font-weight:600;color:#0369a1">${g.numero_guia}</td>
         <td class="c">${g.fecha}</td>
         <td class="r">${fN(g.bins)}</td>
         <td class="r" style="color:#dc2626;font-weight:500">$ ${fP(g.total_pagar)}</td>
         <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((g.total_pagar / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
-      </tr>`).join('')}
+      </tr>`).join('') : ''}
       <tr class="sub">
         <td>TOTAL TRANSPORTE</td>
         <td></td>
@@ -1709,7 +1710,15 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                   </table>
                 </div>
                 <div style={{ marginBottom: '24px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', marginTop: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', marginBottom: '6px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Transporte terrestre</div>
+                    <button onClick={() => setTransExp(v => ({ ...v, [dcClienteId]: !v[dcClienteId] }))}
+                      style={{ background: '#fff', border: '1px solid #cbd5e1', color: '#0369a1', fontSize: '11px', fontWeight: '600', padding: '4px 10px', borderRadius: '6px', cursor: 'pointer' }}>
+                      {transExp[dcClienteId] ? '▾ Ocultar detalle' : `▸ Ver detalle guía por guía (${dcData.guiasTransporte.length})`}
+                    </button>
+                  </div>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                    {transExp[dcClienteId] && (
                     <thead>
                       <tr style={{ background: '#1e4d8c' }}>
                         <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'left', fontSize: '10px', fontWeight: '700' }}>GUÍA #</th>
@@ -1719,8 +1728,9 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                         <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>%</th>
                       </tr>
                     </thead>
+                    )}
                     <tbody>
-                      {dcData.guiasTransporte.map((g, i) => (
+                      {transExp[dcClienteId] && dcData.guiasTransporte.map((g, i) => (
                         <tr key={i} style={{ background: i % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
                           <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', fontWeight: '600', color: '#0369a1' }}>{g.numero_guia}</td>
                           <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center' }}>{g.fecha}</td>
