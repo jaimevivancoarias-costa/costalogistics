@@ -172,7 +172,8 @@ export default function Dashboard() {
         const transp = liqC.reduce((s, x) => s + (x.total_pagar || 0), 0)
         const izaje_t = 6.00 * parseFloat(tarifa?.izaje_cantidad || 0)
         const reverso_t = parseFloat(tarifa?.reverso_izaje || 0)
-        const util = (ib - (mat + izaje_t) - transp) + reverso_t
+        // El 1% de gastos administrativos se resta ANTES de repartir 50/50
+        const util = (ib - (mat + izaje_t) - transp) - (ib * pctAdmin) + reverso_t
         const lbs_jambeli = guiasC.filter(x => x.fincas?.zona !== 'Puna').reduce((s, x) => s + (x.lbs_recibidas || 0), 0)
         const lbs_puna = guiasC.filter(x => x.fincas?.zona === 'Puna').reduce((s, x) => s + (x.lbs_recibidas || 0), 0)
         const mar_cm = lbs_jambeli * tarifa_m
@@ -264,7 +265,8 @@ export default function Dashboard() {
       const izaje_total = tarifasCli.reduce((s, t) => s + 6.00 * parseFloat(t.izaje_cantidad || 0), 0)
       const reverso_izaje_val = tarifasCli.reduce((s, t) => s + parseFloat(t.reverso_izaje || 0), 0)
       const gastos_admin = ingreso_bruto * pctAdmin
-      const utilidad = (ingreso_bruto - (total_materiales + izaje_total) - total_transporte) + reverso_izaje_val
+      // El 1% de gastos administrativos se resta ANTES de repartir 50/50
+      const utilidad = (ingreso_bruto - (total_materiales + izaje_total) - total_transporte) - gastos_admin + reverso_izaje_val
       const maritimoDetalle = []
       guiasC.forEach(g => {
         const lbs = g.lbs_recibidas || 0
@@ -386,6 +388,34 @@ export default function Dashboard() {
   const fmt = n => (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const fmtN = n => (n || 0).toLocaleString()
   const fmtLbs = n => (n || 0).toLocaleString('es-EC')
+  const _r2 = n => Math.round((n || 0) * 100) / 100
+  const _csvDL = (rows, name) => {
+    const csv = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url; a.download = name; a.click()
+    URL.revokeObjectURL(url)
+  }
+  const exportarExcel = () => {
+    const rows = [['Aguaje', 'Despachos', 'Clientes', 'Lbs programadas', 'Lbs recibidas', 'Cumplimiento %', 'Bins', 'Liquidado', 'CostaMarket', 'Avaloil', 'Pacific']]
+    ;[...ytdData].sort((a, b) => a.aguaje.numero - b.aguaje.numero).forEach(x => {
+      const cumpl = x.lbs_prog > 0 ? ((x.lbs_recib / x.lbs_prog) * 100).toFixed(1) : ''
+      rows.push([`#${x.aguaje.numero}`, x.num_despachos, x.clientes_ids.length, x.lbs_prog, x.lbs_recib, cumpl, x.bins, _r2(x.total_liq), _r2(x.total_cm), _r2(x.total_av), _r2(x.total_pacific)])
+    })
+    rows.push(['TOTAL', ytdDespachos, ytdClientesSet.size, ytdLbsProg, ytdLbsRecib, ytdLbsProg > 0 ? ((ytdLbsRecib / ytdLbsProg) * 100).toFixed(1) : '', ytdBins, _r2(ytdLiq), _r2(ytdCM), _r2(ytdAV), _r2(ytdPacific)])
+    rows.push([])
+    rows.push(['RANKING DE CLIENTES (año, todos los aguajes)'])
+    rows.push(['#', 'Cliente', 'Despachos', 'Ingreso', 'Utilidad', 'Margen %'])
+    ytdPorCliente.map(cli => {
+      const ags = Object.values(cli.aguajes)
+      return { nombre: cli.nombre, despachos: ags.reduce((s, a) => s + a.despachos, 0), ingreso: ags.reduce((s, a) => s + a.ingreso, 0), utilidad: ags.reduce((s, a) => s + a.utilidad, 0) }
+    }).sort((a, b) => b.utilidad - a.utilidad).forEach((c, i) => {
+      rows.push([i + 1, c.nombre, c.despachos, _r2(c.ingreso), _r2(c.utilidad), c.ingreso > 0 ? ((c.utilidad / c.ingreso) * 100).toFixed(1) : ''])
+    })
+    _csvDL(rows, `Dashboard_YTD_${new Date().getFullYear()}.csv`)
+  }
+  const exportarPDF = () => window.print()
   const aguajeSel = aguajeSeleccionado === 'TODOS' ? { numero: 'Todos', anio: new Date().getFullYear() } : aguajes.find(a => a.id === aguajeSeleccionado)
   const fincasDisponibles = [...new Map(guias.filter(g => g.fincas).map(g => [g.fincas.id, g.fincas])).values()].sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
   const despachosFiltrados = despachos.filter(d => !filtroCliente || d.cliente_id === filtroCliente)
@@ -492,6 +522,13 @@ export default function Dashboard() {
               <div style={{ padding: '60px', textAlign: 'center', color: '#6b7280' }}>Cargando datos del año...</div>
             ) : (
               <>
+                {/* Botones de exportar */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginBottom: '12px' }}>
+                  <button onClick={exportarExcel}
+                    style={{ background: '#fff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '7px 14px', fontSize: '12px', color: '#022847', cursor: 'pointer', fontWeight: '500' }}>↓ Excel</button>
+                  <button onClick={exportarPDF}
+                    style={{ background: '#fff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '7px 14px', fontSize: '12px', color: '#022847', cursor: 'pointer', fontWeight: '500' }}>↓ PDF</button>
+                </div>
                 {/* Cards acumulado año — fila 1 */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '12px' }}>
                   {[
@@ -660,6 +697,44 @@ export default function Dashboard() {
                     </tbody>
                   </table>
                 </div>
+
+                {/* ── TENDENCIA DE UTILIDAD % ──────────────────────────────── */}
+                {(() => {
+                  const serie = [...ytdData].sort((a, b) => a.aguaje.numero - b.aguaje.numero)
+                    .filter(x => x.ingreso_bruto > 0)
+                    .map(x => ({ num: x.aguaje.numero, m: (x.utilidad / x.ingreso_bruto) * 100 }))
+                  if (serie.length < 2) return null
+                  const W = 620, H = 175, pl = 36, pr = 16, pt = 18, pb = 26
+                  const iw = W - pl - pr, ih = H - pt - pb
+                  const ms = serie.map(s => s.m)
+                  const maxM = Math.max(...ms, 5), minM = Math.min(...ms, 0)
+                  const xAt = i => pl + (i / (serie.length - 1)) * iw
+                  const yAt = m => pt + ih - ((m - minM) / (maxM - minM || 1)) * ih
+                  const pts = serie.map((s, i) => `${xAt(i)},${yAt(s.m)}`).join(' ')
+                  const prom = ms.reduce((a, b) => a + b, 0) / ms.length
+                  return (
+                    <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '12px', overflow: 'hidden', marginTop: '16px' }}>
+                      <div style={{ padding: '12px 16px', borderBottom: '0.5px solid #e5e7eb', fontSize: '14px', fontWeight: '600', color: '#022847', display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Tendencia de utilidad %</span>
+                        <span style={{ fontSize: '11px', fontWeight: '400', color: '#9ca3af' }}>margen por aguaje · promedio {prom.toFixed(0)}%</span>
+                      </div>
+                      <div style={{ padding: '12px 8px' }}>
+                        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }}>
+                          <line x1={pl} y1={yAt(0)} x2={W - pr} y2={yAt(0)} stroke="#e5e7eb" strokeWidth="1" strokeDasharray="3 3" />
+                          <line x1={pl} y1={yAt(prom)} x2={W - pr} y2={yAt(prom)} stroke="#d1d5db" strokeWidth="1" />
+                          <polyline points={pts} fill="none" stroke="#0D6CB0" strokeWidth="2" />
+                          {serie.map((s, i) => (
+                            <g key={i}>
+                              <circle cx={xAt(i)} cy={yAt(s.m)} r="3.5" fill={s.m >= 0 ? '#15803d' : '#dc2626'} />
+                              <text x={xAt(i)} y={yAt(s.m) - 8} fontSize="9" fill="#6b7280" textAnchor="middle">{s.m.toFixed(0)}%</text>
+                              <text x={xAt(i)} y={H - 8} fontSize="9" fill="#9ca3af" textAnchor="middle">#{s.num}</text>
+                            </g>
+                          ))}
+                        </svg>
+                      </div>
+                    </div>
+                  )
+                })()}
 
                 {/* ── ALERTAS ACCIONABLES ─────────────────────────────────────── */}
                 {(() => {
