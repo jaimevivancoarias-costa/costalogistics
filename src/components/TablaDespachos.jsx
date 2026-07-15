@@ -129,7 +129,11 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
     let dtId = gabarraExistente?.id
     if (gabarraExistente?.id) {
       await supabaseCL.from('despacho_transportistas').update({ observacion: observacion || null }).eq('id', gabarraExistente.id)
-      await supabaseCL.from('despacho_transportistas').delete().eq('gabarra_parent_id', gabarraExistente.id)
+      // Solo borrar los carros viejos si hay nuevos que reponer — evita perder los marítimos
+      // si se guarda con la lista vacía (bug que borraba y no reponía).
+      if (carros.length > 0) {
+        await supabaseCL.from('despacho_transportistas').delete().eq('gabarra_parent_id', gabarraExistente.id)
+      }
     } else {
       const { data: dtGabarra } = await supabaseCL.from('despacho_transportistas').insert({
         despacho_id: despachoId, gabarra_id, tipo: 'maritimo', observacion: observacion || null
