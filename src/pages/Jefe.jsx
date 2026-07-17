@@ -346,6 +346,17 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
         if (!guiasPorDT[dtId]) guiasPorDT[dtId] = []
         guiasPorDT[dtId].push(g.id)
       })
+      // Stand by por placa: override (standby_cliente) o, por defecto, el de la liquidación del transportista
+      const liqsDesp = dashLiqs.filter(l => l.despacho_id === d.id)
+      const standByPorDt = {}   // dtId -> monto efectivo
+      const standByRawDt = {}   // dtId -> valor para el input (override si existe, si no el de la liquidación)
+      dashDTs.filter(dt => dt.despacho_id === d.id && dt.tipo === 'terrestre').forEach(dt => {
+        const liqStandby = liqsDesp.find(l => l.transportista_id === dt.transportista_id)?.standby || 0
+        const tieneOverride = dt.standby_cliente !== null && dt.standby_cliente !== undefined
+        standByPorDt[dt.id] = tieneOverride ? parseFloat(dt.standby_cliente) : liqStandby
+        standByRawDt[dt.id] = tieneOverride ? dt.standby_cliente : liqStandby
+      })
+      const stand_by_total = Object.values(standByPorDt).reduce((s, v) => s + (v || 0), 0)
       const guias = guiasD.map(g => {
         const dtId = g.despacho_transportista_id
         const esPrimera = guiasPorDT[dtId]?.[0] === g.id
@@ -370,11 +381,15 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
           meta: esPrimera ? metaDT : 0,
           sal: esPrimera ? salDT : 0,
           total: (g.lbs_recibidas || 0) * tarifaLinea,
+          esPrimeraPlaca: esPrimera,
+          standByPlaca: esPrimera ? (standByPorDt[dtId] || 0) : 0,
+          standByRaw: standByRawDt[dtId] ?? '',
+          totalConStandBy: (g.lbs_recibidas || 0) * tarifaLinea + (esPrimera ? (standByPorDt[dtId] || 0) : 0),
         }
       })
       const metaEnGuias = guias.reduce((s, g) => s + (g.meta || 0), 0)
       const salEnGuias = guias.reduce((s, g) => s + (g.sal || 0), 0)
-      return { despachoId: d.id, fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, metaSinGuia: meta - metaEnGuias, salSinGuia: sal - salEnGuias, stand_by: parseFloat(d.stand_by) || 0, tarifa_t: tarifa_t_fila, total_t: guias.reduce((s, g) => s + g.total, 0), tarifa_m: tarifa_m_fila, total_m, tarifaOverride: tieneOverrideT, tarifaMOverride: tieneOverrideM, guias }
+      return { despachoId: d.id, fecha: d.fecha, lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, meta, sal, metaSinGuia: meta - metaEnGuias, salSinGuia: sal - salEnGuias, stand_by: stand_by_total, tarifa_t: tarifa_t_fila, total_t: guias.reduce((s, g) => s + g.total, 0), tarifa_m: tarifa_m_fila, total_m, tarifaOverride: tieneOverrideT, tarifaMOverride: tieneOverrideM, guias }
     })
       const totales = {
       lbs_prog: filas.reduce((s, f) => s + f.lbs_prog, 0),
@@ -407,6 +422,12 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
     const valorNum = valor === '' ? null : parseFloat(valor)
     await supabaseCL.from('despachos').update({ [campo]: valorNum }).eq('id', despachoId)
     setDashDespachos(prev => prev.map(d => d.id === despachoId ? { ...d, [campo]: valorNum } : d))
+  }
+
+  async function actualizarStandByCliente(dtId, valor) {
+    const valorNum = valor === '' ? null : parseFloat(valor)
+    await supabaseCL.from('despacho_transportistas').update({ standby_cliente: valorNum }).eq('id', dtId)
+    setDashDTs(prev => prev.map(dt => dt.id === dtId ? { ...dt, standby_cliente: valorNum } : dt))
   }
 
   async function toggleExterno(dtId, valor) {
@@ -959,9 +980,11 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                   <th colspan="3" style="background:#022847;color:#fff;padding:5px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px"></th>
                   <th colspan="2" style="background:#1e4d8c;color:#fff;padding:5px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">SALDOS</th>
                   <th colspan="2" style="background:#2563eb;color:#fff;padding:5px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">TARIFAS</th>
+                  <th style="background:#0e7490;color:#fff;padding:5px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">STAND BY</th>
+                  <th style="background:#064979;color:#fff;padding:5px 8px;text-align:center;border:1px solid #b0b8c4;font-size:9px">TOTAL</th>
                 </tr>
                 <tr style="background:#e8edf2">
-                  ${['No. GUÍA','PLACA','CLIENTE','ORIGEN','LBS PROG.','LBS RECIB.','DIFERENCIA','META','SAL','USD/LB','TOTAL USD'].map(h => `<th style="padding:5px 8px;border:1px solid #ccc;font-size:9px;font-weight:600;text-align:center;background:#e8edf2;color:#111">${h}</th>`).join('')}
+                  ${['No. GUÍA','PLACA','CLIENTE','ORIGEN','LBS PROG.','LBS RECIB.','DIFERENCIA','META','SAL','USD/LB','TOTAL USD','STAND BY $','TOTAL'].map(h => `<th style="padding:5px 8px;border:1px solid #ccc;font-size:9px;font-weight:600;text-align:center;background:#e8edf2;color:#111">${h}</th>`).join('')}
                 </tr>
               </thead>
               <tbody>
@@ -978,6 +1001,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;color:${g.sal > 0 ? '#dc2626' : '#9ca3af'}">${g.sal > 0 ? g.sal : '—'}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap;color:${g.externo ? '#b45309' : 'inherit'}">$ ${(g.tarifa_linea ?? f.tarifa_t).toFixed(4)}</td>
                     <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(g.total)}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap;color:#0e7490">${g.esPrimeraPlaca ? (g.standByPlaca ? '$ ' + fP(g.standByPlaca) : '—') : ''}</td>
+                    <td style="padding:4px 8px;border:1px solid #dde1e6;text-align:right;font-weight:700;white-space:nowrap">$ ${fP(g.totalConStandBy)}</td>
                   </tr>
                 `).join('')}
                 <tr style="background:#dbeafe;font-weight:700">
@@ -989,6 +1014,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                   <td style="padding:5px 8px;border:1px solid #ccc;text-align:right">${f.sal || '—'}</td>
                   <td style="padding:5px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${f.tarifa_t.toFixed(4)}</td>
                   <td style="padding:5px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${fP(f.total_t)}</td>
+                  <td style="padding:5px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap;color:#0e7490">$ ${fP(f.stand_by)}</td>
+                  <td style="padding:5px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${fP(f.total_t + f.stand_by)}</td>
                 </tr>
               </tbody>
             </table>
@@ -1365,17 +1392,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                 <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '16px', textTransform: 'uppercase' }}>Servicio de Logística &nbsp;&nbsp; Aguaje # {aguajeParaReportes?.numero}</div>
                 {liqData.filas.map((f, fi) => (
                   <div key={fi} style={{ marginBottom: '28px' }}>
-                    <div className="fecha-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{f.fecha}</span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#0e7490', fontWeight: '600' }}>
-                        Stand by del día ($):
-                        {!soloLectura ? (
-                          <input type="number" step="0.01" defaultValue={f.stand_by || ''} placeholder="0.00"
-                            onBlur={e => actualizarTarifaOverride(f.despachoId, 'stand_by', e.target.value)}
-                            style={{ width: '85px', textAlign: 'right', border: '1px solid #67e8f9', borderRadius: '4px', padding: '3px 6px', fontSize: '11px' }} />
-                        ) : <span>$ {fmt(f.stand_by)}</span>}
-                      </span>
-                    </div>
+                    <div className="fecha-header" style={{ fontSize: '12px', fontWeight: '700', color: '#022847', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{f.fecha}</div>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
                       <thead>
                         <tr>
@@ -1383,9 +1400,11 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                           <th colSpan={3} className="navy" style={{ background: '#022847', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '9px' }}></th>
                           <th colSpan={2} className="azul" style={{ background: '#1e4d8c', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '9px' }}>SALDOS</th>
                           <th colSpan={2} className="blue" style={{ background: '#2563eb', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '9px' }}>TARIFAS</th>
+                          <th className="celeste" style={{ background: '#0e7490', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '9px' }}>STAND BY</th>
+                          <th className="navy" style={{ background: '#064979', color: '#fff', padding: '5px 8px', textAlign: 'center', border: '1px solid #b0b8c4', fontSize: '9px' }}>TOTAL</th>
                         </tr>
                         <tr style={{ background: '#e8edf2' }}>
-                          {['No. GUÍA','PLACA','CLIENTE FINAL','ORIGEN','LBS PROG.','LBS RECIB.','DIFERENCIA','META','SAL','USD/LB','TOTAL USD'].map((h, i) => (
+                          {['No. GUÍA','PLACA','CLIENTE FINAL','ORIGEN','LBS PROG.','LBS RECIB.','DIFERENCIA','META','SAL','USD/LB','TOTAL USD','STAND BY $','TOTAL'].map((h, i) => (
                             <th key={i} className="sub" style={{ padding: '5px 8px', border: '1px solid #ccc', fontSize: '9px', fontWeight: '600', textAlign: i >= 4 ? 'right' : 'center', background: '#e8edf2', color: '#111' }}>{h}</th>
                           ))}
                         </tr>
@@ -1421,6 +1440,16 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                                 : <span style={{ color: g.externo ? '#b45309' : 'inherit' }}>$ {(g.tarifa_linea ?? f.tarifa_t).toFixed(4)}</span>}
                             </td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(g.total)}</td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', background: g.esPrimeraPlaca ? '#ecfeff' : 'transparent' }}>
+                              {g.esPrimeraPlaca
+                                ? (!soloLectura
+                                    ? <input type="number" step="0.01" defaultValue={g.standByRaw} placeholder="0.00"
+                                        onBlur={e => actualizarStandByCliente(g.dtId, e.target.value)}
+                                        style={{ width: '64px', textAlign: 'right', border: '1px solid #67e8f9', borderRadius: '4px', padding: '2px 4px', fontSize: '11px', color: '#0e7490' }} />
+                                    : (g.standByPlaca ? `$ ${fmt(g.standByPlaca)}` : '—'))
+                                : ''}
+                            </td>
+                            <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap', background: '#eff6ff' }}>$ {fmt(g.totalConStandBy)}</td>
                           </tr>
                         ))}
                         <tr className="row-sub" style={{ background: '#dbeafe', fontWeight: '700' }}>
@@ -1432,10 +1461,12 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                           <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right' }}>{f.sal || '—'}</td>
                           <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {f.tarifa_t.toFixed(4)}</td>
                           <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(f.total_t)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap', color: '#0e7490' }}>$ {fmt(f.stand_by)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap', color: '#022847' }}>$ {fmt(f.total_t + f.stand_by)}</td>
                         </tr>
                         {(f.metaSinGuia > 0 || f.salSinGuia > 0) && (
                           <tr>
-                            <td colSpan={11} style={{ padding: '5px 8px', border: '1px solid #dde1e6', fontSize: '11px', color: '#991b1b', fontStyle: 'italic' }}>
+                            <td colSpan={13} style={{ padding: '5px 8px', border: '1px solid #dde1e6', fontSize: '11px', color: '#991b1b', fontStyle: 'italic' }}>
                               ⚠ Metabisulfito/sal adicional sin guía asociada (cargado en transporte marítimo como planificación, pero no como despacho): {f.metaSinGuia > 0 ? `Metabisulfito ${f.metaSinGuia}` : ''}{f.metaSinGuia > 0 && f.salSinGuia > 0 ? ' · ' : ''}{f.salSinGuia > 0 ? `Sal ${f.salSinGuia}` : ''}
                             </td>
                           </tr>
