@@ -99,7 +99,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
       const [{ data: guias }, { data: dts }, { data: liqs }, { data: tars }] = await Promise.all([
         supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada, meta_devuelto, sal_devuelta, externo, tarifa_externa)').in('despacho_id', ids),
         supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids),
-        supabaseCL.from('liquidacion_despacho').select('despacho_id, total_pagar, aprobada').in('despacho_id', ids),
+        supabaseCL.from('liquidacion_despacho').select('id, despacho_id, transportista_id, total_pagar, standby, aprobada').in('despacho_id', ids),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
       ])
       setDashGuias(guias || [])
