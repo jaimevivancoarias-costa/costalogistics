@@ -1247,13 +1247,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                           <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: f.dif < 0 ? '#dc2626' : '#15803d', fontWeight: '500' }}>{fmtLbs(f.dif)}</td>
                           <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626' }}>{f.meta || '—'}</td>
                           <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right' }}>{f.sal || '—'}</td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', background: f.stand_by ? '#ecfeff' : 'transparent' }}>
-                            {!soloLectura ? (
-                              <input type="number" step="0.01" defaultValue={f.stand_by || ''} placeholder="0.00"
-                                onBlur={e => actualizarTarifaOverride(f.despachoId, 'stand_by', e.target.value)}
-                                style={{ width: '70px', textAlign: 'right', border: '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
-                            ) : `$ ${fmt(f.stand_by)}`}
-                          </td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', color: '#0e7490', fontWeight: f.stand_by ? '600' : '400', background: f.stand_by ? '#ecfeff' : 'transparent' }}>{f.stand_by ? `$ ${fmt(f.stand_by)}` : '—'}</td>
                           <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', background: f.tarifaOverride ? '#fef9c3' : 'transparent' }}>
                             {!soloLectura ? (
                               <input type="number" step="0.0001" defaultValue={f.tarifa_t} placeholder={liqData.tarifa_t.toFixed(4)}
@@ -1371,7 +1365,17 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                 <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '16px', textTransform: 'uppercase' }}>Servicio de Logística &nbsp;&nbsp; Aguaje # {aguajeParaReportes?.numero}</div>
                 {liqData.filas.map((f, fi) => (
                   <div key={fi} style={{ marginBottom: '28px' }}>
-                    <div className="fecha-header" style={{ fontSize: '12px', fontWeight: '700', color: '#022847', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{f.fecha}</div>
+                    <div className="fecha-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{f.fecha}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#0e7490', fontWeight: '600' }}>
+                        Stand by del día ($):
+                        {!soloLectura ? (
+                          <input type="number" step="0.01" defaultValue={f.stand_by || ''} placeholder="0.00"
+                            onBlur={e => actualizarTarifaOverride(f.despachoId, 'stand_by', e.target.value)}
+                            style={{ width: '85px', textAlign: 'right', border: '1px solid #67e8f9', borderRadius: '4px', padding: '3px 6px', fontSize: '11px' }} />
+                        ) : <span>$ {fmt(f.stand_by)}</span>}
+                      </span>
+                    </div>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
                       <thead>
                         <tr>
