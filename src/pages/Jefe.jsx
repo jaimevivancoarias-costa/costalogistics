@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { supabase, supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
@@ -99,7 +99,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
       const [{ data: guias }, { data: dts }, { data: liqs }, { data: tars }] = await Promise.all([
         supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada, meta_devuelto, sal_devuelta, externo, tarifa_externa)').in('despacho_id', ids),
         supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids),
-        supabaseCL.from('liquidacion_despacho').select('id, despacho_id, transportista_id, total_pagar, standby, aprobada').in('despacho_id', ids),
+        supabaseCL.from('liquidacion_despacho').select('id, despacho_id, transportista_id, total_pagar, standby, bins_transportados, aprobada, transportistas(placa, chofer_nombre)').in('despacho_id', ids),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
       ])
       setDashGuias(guias || [])
@@ -535,6 +535,32 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
       })
       return result.sort((a, b) => a.fecha.localeCompare(b.fecha))
     })()
+    // Transporte por día → chofer → guías (el total del chofer = su Total a pagar real, cuadra con las liquidaciones)
+    const dtToTransp = {}
+    dashDTs.forEach(dt => { dtToTransp[dt.id] = dt.transportista_id })
+    const transportePorDia = desps.map(d => {
+      const liqsD = dashLiqs.filter(l => l.despacho_id === d.id)
+      const chofers = liqsD.map(l => {
+        const guiasCh = dashGuias.filter(g => g.despacho_id === d.id && dtToTransp[g.despacho_transportista_id] === l.transportista_id)
+        const binsCh = guiasCh.reduce((s, g) => s + (g.bins || 0), 0) || (l.bins_transportados || 0)
+        return {
+          nombre: l.transportistas?.chofer_nombre || '—',
+          placa: l.transportistas?.placa || '',
+          standby: parseFloat(l.standby) || 0,
+          total: parseFloat(l.total_pagar) || 0,
+          bins: binsCh,
+          guias: guiasCh.map(g => ({ numero: g.numero_guia, bins: g.bins || 0 })),
+        }
+      }).sort((a, b) => a.nombre.localeCompare(b.nombre))
+      return {
+        fecha: d.fecha, chofers,
+        binsDia: chofers.reduce((s, c) => s + c.bins, 0),
+        standByDia: chofers.reduce((s, c) => s + c.standby, 0),
+        totalDia: chofers.reduce((s, c) => s + c.total, 0),
+      }
+    }).filter(dia => dia.chofers.length > 0).sort((a, b) => a.fecha.localeCompare(b.fecha))
+    const totalStandByTransp = transportePorDia.reduce((s, d) => s + d.standByDia, 0)
+    const totalBinsTransp = transportePorDia.reduce((s, d) => s + d.binsDia, 0)
     const ingreso_bruto = desps.reduce((s, d) => {
       const guiasD = dashGuias.filter(g => g.despacho_id === d.id)
       const lbsD = guiasD.reduce((s2, g) => s2 + (g.lbs_recibidas || 0), 0)
@@ -582,6 +608,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
       cant, costos, precios: preciosMap,
       detalle, total_cm, total_av,
       guiasTransporte: guiasConTotal,
+      transportePorDia, totalStandByTransp, totalBinsTransp,
       maritimoDetalle, maritimo_cm, maritimo_pacific,
     }
   }
@@ -684,52 +711,56 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
     </tbody>
   </table>
   
-  <div class="sec">Transporte terrestre${transExp[dcClienteId] ? ' por guía' : ''}</div>
+  <div class="sec">Transporte terrestre${transExp[dcClienteId] ? ' por chofer' : ''}</div>
   <table>
     ${transExp[dcClienteId] ? `<thead>
       <tr style="background:#1e4d8c">
-        <th class="l" style="color:#fff">GUÍA #</th>
-        <th class="c" style="color:#fff">FECHA</th>
+        <th class="l" style="color:#fff">CHOFER · GUÍAS</th>
         <th class="r" style="color:#fff">BINS</th>
-        <th class="r" style="color:#fff">TRANSPORTE $</th>
-        <th class="r" style="color:#fff">%</th>
+        <th class="r" style="color:#fff;background:#0e7490">STAND BY</th>
+        <th class="r" style="color:#fff">TOTAL</th>
       </tr>
     </thead>` : ''}
     <tbody>
-      ${transExp[dcClienteId] ? dcData.guiasTransporte.map((g, i) => `
-      <tr class="${i % 2 !== 0 ? 'alt' : ''}">
-        <td style="font-weight:600;color:#0369a1">${g.numero_guia}</td>
-        <td class="c">${g.fecha}</td>
-        <td class="r">${fN(g.bins)}</td>
-        <td class="r" style="color:#dc2626;font-weight:500">$ ${fP(g.total_pagar)}</td>
-        <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((g.total_pagar / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
-      </tr>`).join('') : ''}
+      ${transExp[dcClienteId] ? dcData.transportePorDia.map(dia => `
+        <tr style="background:#dfeaf5"><td colspan="4" style="font-weight:600;color:#022847;font-size:9px">${dia.fecha}</td></tr>
+        ${dia.chofers.map(ch => `
+          <tr>
+            <td style="font-weight:600;color:#022847">${ch.nombre}${ch.placa ? ' · ' + ch.placa : ''}</td>
+            <td class="r">${fN(ch.bins)}</td>
+            <td class="r" style="color:#0e7490">${ch.standby ? '$ ' + fP(ch.standby) : '—'}</td>
+            <td class="r" style="color:#dc2626;font-weight:600">$ ${fP(ch.total)}</td>
+          </tr>
+          ${ch.guias.map(g => `<tr class="alt"><td style="padding-left:20px;color:#0369a1;font-size:9px">Guía ${g.numero}</td><td class="r" style="font-size:9px;color:#6b7280">${fN(g.bins)}</td><td></td><td></td></tr>`).join('')}
+        `).join('')}
+        <tr style="background:#eef4fa;font-weight:700">
+          <td class="r">Total del día</td>
+          <td class="r">${fN(dia.binsDia)}</td>
+          <td class="r" style="color:#0e7490">${dia.standByDia ? '$ ' + fP(dia.standByDia) : '—'}</td>
+          <td class="r">$ ${fP(dia.totalDia)}</td>
+        </tr>
+      `).join('') : ''}
       <tr class="sub">
         <td>TOTAL TRANSPORTE</td>
-        <td></td>
-        <td class="r">${fN(dcData.bins_total)}</td>
+        <td class="r">${fN(dcData.totalBinsTransp)}</td>
+        <td class="r" style="color:#0e7490">${dcData.totalStandByTransp ? '$ ' + fP(dcData.totalStandByTransp) : '—'}</td>
         <td class="r">$ ${fP(dcData.total_transporte)}</td>
-        <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((dcData.total_transporte / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
       </tr>
       <tr style="background:#f0f4f8">
         <td colspan="3" style="font-weight:600">UTILIDAD OPERATIVA</td>
         <td class="r" style="font-weight:700">$ ${fP(dcData.utilidad_operativa)}</td>
-        <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((dcData.utilidad_operativa / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
       </tr>
       <tr>
         <td colspan="3" style="color:#6b7280">Reverso gasto de Izaje</td>
         <td class="r">$ ${fP(parseFloat(reversoIzaje[dcClienteId] || 0))}</td>
-        <td class="r" style="color:#6b7280">${dcData.ingreso_bruto > 0 ? ((parseFloat(reversoIzaje[dcClienteId] || 0) / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
       </tr>
       <tr>
         <td colspan="3" style="color:#6b7280">Gastos Administrativos (${dcData.gastos_admin_pct}%)</td>
         <td class="r" style="color:#6b7280">$ ${fP(dcData.gastos_admin)}</td>
-        <td class="r" style="color:#6b7280">${dcData.gastos_admin_pct}%</td>
       </tr>
       <tr class="navy">
         <td colspan="3">UTILIDAD</td>
         <td class="r y">$ ${fP(dcData.utilidad)}</td>
-        <td class="r y">${dcData.ingreso_bruto > 0 ? ((dcData.utilidad / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}</td>
       </tr>
     </tbody>
   </table>
@@ -1728,48 +1759,59 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                     <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Transporte terrestre</div>
                     <button onClick={() => setTransExp(v => ({ ...v, [dcClienteId]: !v[dcClienteId] }))}
                       style={{ background: '#fff', border: '1px solid #cbd5e1', color: '#0369a1', fontSize: '11px', fontWeight: '600', padding: '4px 10px', borderRadius: '6px', cursor: 'pointer' }}>
-                      {transExp[dcClienteId] ? '▾ Ocultar detalle' : `▸ Ver detalle guía por guía (${dcData.guiasTransporte.length})`}
+                      {transExp[dcClienteId] ? '▾ Ocultar detalle' : '▸ Ver detalle por chofer y guías'}
                     </button>
                   </div>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
                     {transExp[dcClienteId] && (
                     <thead>
                       <tr style={{ background: '#1e4d8c' }}>
-                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'left', fontSize: '10px', fontWeight: '700' }}>GUÍA #</th>
-                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'center', fontSize: '10px', fontWeight: '700' }}>FECHA</th>
-                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>BINS / KAVETAS</th>
-                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>TRANSPORTE TERRESTRE $</th>
-                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>%</th>
+                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'left', fontSize: '10px', fontWeight: '700' }}>CHOFER · GUÍAS</th>
+                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>BINS</th>
+                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700', background: '#0e7490' }}>STAND BY</th>
+                        <th style={{ padding: '6px 10px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontSize: '10px', fontWeight: '700' }}>TOTAL</th>
                       </tr>
                     </thead>
                     )}
                     <tbody>
-                      {transExp[dcClienteId] && dcData.guiasTransporte.map((g, i) => (
-                        <tr key={i} style={{ background: i % 2 !== 0 ? '#f7f9fb' : '#fff' }}>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', fontWeight: '600', color: '#0369a1' }}>{g.numero_guia}</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'center' }}>{g.fecha}</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtN(g.bins)}</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626', fontWeight: '500', whiteSpace: 'nowrap' }}>$ {fmt(g.total_pagar)}</td>
-                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>
-                            {dcData.ingreso_bruto > 0 ? ((g.total_pagar / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
-                          </td>
-                        </tr>
+                      {transExp[dcClienteId] && dcData.transportePorDia.map((dia, di) => (
+                        <Fragment key={di}>
+                          <tr style={{ background: '#dfeaf5' }}><td colSpan={4} style={{ padding: '5px 10px', border: '1px solid #ccc', fontWeight: '600', color: '#022847', fontSize: '10px' }}>{dia.fecha}</td></tr>
+                          {dia.chofers.map((ch, ci) => (
+                            <Fragment key={ci}>
+                              <tr style={{ background: '#fff' }}>
+                                <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', fontWeight: '600', color: '#022847' }}>{ch.nombre}{ch.placa ? ` · ${ch.placa}` : ''}</td>
+                                <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right' }}>{fmtN(ch.bins)}</td>
+                                <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#0e7490', background: '#ecfeff', whiteSpace: 'nowrap' }}>{ch.standby ? `$ ${fmt(ch.standby)}` : '—'}</td>
+                                <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', color: '#dc2626', whiteSpace: 'nowrap' }}>$ {fmt(ch.total)}</td>
+                              </tr>
+                              {ch.guias.map((g, gi) => (
+                                <tr key={gi} style={{ background: '#f7f9fb' }}>
+                                  <td style={{ padding: '3px 10px 3px 26px', border: '1px solid #dde1e6', color: '#0369a1', fontSize: '10px' }}>Guía {g.numero}</td>
+                                  <td style={{ padding: '3px 10px', border: '1px solid #dde1e6', textAlign: 'right', fontSize: '10px', color: '#6b7280' }}>{fmtN(g.bins)}</td>
+                                  <td style={{ padding: '3px 10px', border: '1px solid #dde1e6' }} />
+                                  <td style={{ padding: '3px 10px', border: '1px solid #dde1e6' }} />
+                                </tr>
+                              ))}
+                            </Fragment>
+                          ))}
+                          <tr style={{ background: '#eef4fa', fontWeight: '700' }}>
+                            <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right', color: '#022847' }}>Total del día</td>
+                            <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtN(dia.binsDia)}</td>
+                            <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right', color: '#0e7490' }}>{dia.standByDia ? `$ ${fmt(dia.standByDia)}` : '—'}</td>
+                            <td style={{ padding: '5px 10px', border: '1px solid #ccc', textAlign: 'right' }}>$ {fmt(dia.totalDia)}</td>
+                          </tr>
+                        </Fragment>
                       ))}
                       <tr style={{ background: '#e8edf2', fontWeight: '700' }}>
                         <td style={{ padding: '6px 10px', border: '1px solid #ccc', fontWeight: '700' }}>TOTAL TRANSPORTE</td>
-                        <td style={{ padding: '6px 10px', border: '1px solid #ccc' }} />
-                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtN(dcData.bins_total)}</td>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right' }}>{fmtN(dcData.totalBinsTransp)}</td>
+                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', color: '#0e7490' }}>{dcData.totalStandByTransp ? `$ ${fmt(dcData.totalStandByTransp)}` : '—'}</td>
                         <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_transporte)}</td>
-                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', color: '#6b7280' }}>
-                          {dcData.ingreso_bruto > 0 ? ((dcData.total_transporte / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
-                        </td>
                       </tr>
                       <tr style={{ background: '#f0f4f8' }}>
                         <td colSpan={3} style={{ padding: '6px 10px', border: '1px solid #ccc', fontWeight: '600' }}>UTILIDAD OPERATIVA</td>
                         <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(dcData.utilidad_operativa)}</td>
-                        <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', color: '#6b7280' }}>
-                          {dcData.ingreso_bruto > 0 ? ((dcData.utilidad_operativa / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
-                        </td>
                       </tr>
                       <tr style={{ background: '#fff' }}>
                         <td colSpan={3} style={{ padding: '5px 10px', border: '1px solid #dde1e6', color: '#6b7280' }}>
@@ -1789,24 +1831,17 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                             }}
                             placeholder="0.00" />
                         </td>
-                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>
-                          {dcData.ingreso_bruto > 0 ? ((parseFloat(reversoIzaje[dcClienteId] || 0) / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
-                        </td>
                       </tr>
                       <tr style={{ background: '#fff' }}>
                         <td colSpan={3} style={{ padding: '5px 10px', border: '1px solid #dde1e6', color: '#6b7280' }}>
                           Gastos Administrativos ({dcData.gastos_admin_pct}%)
                         </td>
                         <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280', whiteSpace: 'nowrap' }}>$ {fmt(dcData.gastos_admin)}</td>
-                        <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280' }}>{dcData.gastos_admin_pct}%</td>
                       </tr>
                       <tr style={{ background: '#022847' }}>
                         <td colSpan={3} style={{ padding: '8px 10px', border: '1px solid #b0b8c4', fontWeight: '700', fontSize: '13px', color: '#fff' }}>UTILIDAD</td>
                         <td style={{ padding: '8px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', fontSize: '14px', color: '#fde047', whiteSpace: 'nowrap' }}>
                           $ {fmt(dcData.utilidad)}
-                        </td>
-                        <td style={{ padding: '8px 10px', border: '1px solid #b0b8c4', textAlign: 'right', fontWeight: '700', color: '#fde047' }}>
-                          {dcData.ingreso_bruto > 0 ? ((dcData.utilidad / dcData.ingreso_bruto) * 100).toFixed(2) + '%' : ''}
                         </td>
                       </tr>
                     </tbody>
