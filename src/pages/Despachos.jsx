@@ -6,7 +6,7 @@ import TablaDespachos from '../components/TablaDespachos'
 import CatalogosInline from '../components/CatalogosInline'
 import Materiales from './Materiales'
 
-export default function Despachos() {
+export default function Despachos({ modoMateriales = false }) {
   const { perfil, signOut } = useAuth()
   const navigate = useNavigate()
   const [aguajeActivo, setAguajeActivo] = useState(null)
@@ -112,7 +112,7 @@ export default function Despachos() {
             { id: 'aguajes', label: 'Aguajes' },
             { id: 'catalogos', label: 'Base de datos' },
             { id: 'materiales', label: '📦 Materiales' },
-          ].map(tab => (
+          ].filter(tab => !modoMateriales || tab.id === 'despachos' || tab.id === 'materiales').map(tab => (
             <button key={tab.id} onClick={() => setVista(tab.id)}
               style={{ padding: '8px 16px', borderRadius: '8px', border: '0.5px solid #e5e7eb', fontSize: '13px', cursor: 'pointer', fontWeight: vista === tab.id ? '500' : '400', background: vista === tab.id ? '#022847' : '#fff', color: vista === tab.id ? '#fff' : '#374151' }}>
               {tab.label}
@@ -142,7 +142,7 @@ export default function Despachos() {
                 Despachos — Aguaje {aguajeMostrado ? `#${aguajeMostrado.numero}` : ''}
                 {esCerrado && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#d97706' }}>Solo lectura</span>}
               </div>
-              {!esCerrado && aguajeMostrado && (
+              {!esCerrado && !modoMateriales && aguajeMostrado && (
                 <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeMostrado.id}`)}
                   style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
                   + Nuevo despacho
@@ -163,7 +163,7 @@ export default function Despachos() {
                 </button>
               </div>
             ) : (
-              <TablaDespachos aguajeId={aguajeMostrado.id} soloLectura={esCerrado} aguaje={aguajeMostrado} />
+              <TablaDespachos aguajeId={aguajeMostrado.id} soloLectura={modoMateriales ? true : esCerrado} modoMateriales={modoMateriales && !esCerrado} aguaje={aguajeMostrado} />
             )}
           </>
         )}
