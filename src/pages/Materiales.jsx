@@ -17,6 +17,13 @@ const CAMPOS = [
   { label: 'Sal (kg)',        key: 'sal_entregada',   dev: 'sal_devuelta' },
 ]
 
+// Cobro de devoluciones a las fincas: solo Bins y Sacos de hielo.
+const COBRO_CAMPOS = [
+  { label: 'Bins',            key: 'bins_total',  tarifa: 5 },
+  { label: 'Sacos de hielo',  key: 'sacos_hielo', tarifa: 0.80 },
+]
+const fmtUSD = n => '$ ' + (Math.round((n || 0) * 100) / 100).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const fmtN = n => (Math.round((n || 0) * 100) / 100).toLocaleString('es-EC')
 const fmtFecha = f => {
@@ -35,6 +42,7 @@ export default function Materiales({ embed = false }) {
   const [dts, setDts] = useState([])
   const [guias, setGuias] = useState([])
   const [filtroCliente, setFiltroCliente] = useState('')
+  const [filtroFinca, setFiltroFinca] = useState('')
   const [filtroMaterial, setFiltroMaterial] = useState('')
   const [colapsadas, setColapsadas] = useState({})
   const [loading, setLoading] = useState(true)
@@ -57,10 +65,11 @@ export default function Materiales({ embed = false }) {
   async function cargarAguaje(id) {
     setLoading(true)
     setFiltroCliente('')
+    setFiltroFinca('')
     setFiltroMaterial('')
     setColapsadas({})
     const { data: desps } = await supabaseCL.from('despachos')
-      .select('id, fecha, cliente_id, clientes(id, nombre)')
+      .select('id, fecha, cliente_id, clientes(id, nombre), fincas(id, nombre)')
       .eq('aguaje_id', id).order('fecha').limit(100000)
     setDespachos(desps || [])
     if (desps?.length) {
@@ -85,12 +94,20 @@ export default function Materiales({ embed = false }) {
     return Object.entries(m).sort((a, b) => a[1].localeCompare(b[1]))
   }, [despachos])
 
+  const fincasAguaje = useMemo(() => {
+    const m = {}
+    despachos.forEach(d => { if (d.fincas?.id) m[d.fincas.id] = d.fincas.nombre || d.fincas.id })
+    return Object.entries(m).sort((a, b) => a[1].localeCompare(b[1]))
+  }, [despachos])
+
   const despFiltrados = useMemo(
-    () => despachos.filter(d => !filtroCliente || d.cliente_id === filtroCliente),
-    [despachos, filtroCliente]
+    () => despachos.filter(d =>
+      (!filtroCliente || d.cliente_id === filtroCliente) &&
+      (!filtroFinca || d.fincas?.id === filtroFinca)),
+    [despachos, filtroCliente, filtroFinca]
   )
 
-  const { porFecha, finalRows } = useMemo(() => {
+  const { porFecha, finalRows, cobroFincas, cobroTotalGeneral } = useMemo(() => {
     // Pre-cálculo por despacho: plan (carro marítimo), desp (terrestre / guías para bins), dev (terrestre devueltos)
     const calc = {}
     despFiltrados.forEach(d => {
@@ -125,7 +142,40 @@ export default function Materiales({ embed = false }) {
     })
 
     const finalRows = CAMPOS.map(c => ({ key: c.key, label: c.label, ...totalFinal[c.key] })).filter(m => m.plan || m.desp || m.dev)
-    return { porFecha, finalRows }
+
+    // ── Cobro de devoluciones por finca (solo Bins y Sacos de hielo) ──
+    // Se atribuye por la finca del despacho. Se cobra únicamente lo devuelto.
+    const fMap = {}
+    despFiltrados.forEach(d => {
+      const fid = d.fincas?.id || '_sin'
+      if (!fMap[fid]) fMap[fid] = { id: fid, nombre: d.fincas?.nombre || 'Sin finca', fechas: {} }
+      const ff = fMap[fid].fechas
+      if (!ff[d.fecha]) ff[d.fecha] = {}
+      COBRO_CAMPOS.forEach(c => {
+        const v = calc[d.id][c.key]
+        const acc = ff[d.fecha][c.key] || (ff[d.fecha][c.key] = { plan: 0, desp: 0, dev: 0 })
+        acc.plan += v.plan; acc.desp += v.desp; acc.dev += v.dev
+      })
+    })
+    let cobroTotalGeneral = 0
+    const cobroFincas = Object.values(fMap).map(f => {
+      const fechas = Object.keys(f.fechas).sort()
+      let cobroFinca = 0, devBins = 0, devSacos = 0
+      const filas = fechas.map(fe => {
+        const mats = COBRO_CAMPOS.map(c => {
+          const v = f.fechas[fe][c.key] || { plan: 0, desp: 0, dev: 0 }
+          const cobro = v.dev * c.tarifa
+          if (c.key === 'bins_total') devBins += v.dev; else devSacos += v.dev
+          cobroFinca += cobro
+          return { key: c.key, label: c.label, tarifa: c.tarifa, plan: v.plan, desp: v.desp, dev: v.dev, cobro }
+        }).filter(m => m.plan || m.desp || m.dev)
+        return { fecha: fe, mats }
+      }).filter(fl => fl.mats.length)
+      cobroTotalGeneral += cobroFinca
+      return { ...f, filas, cobroFinca, devBins, devSacos }
+    }).filter(f => f.cobroFinca > 0).sort((a, b) => b.cobroFinca - a.cobroFinca)
+
+    return { porFecha, finalRows, cobroFincas, cobroTotalGeneral }
   }, [despFiltrados, dts, guias])
 
   const toggle = f => setColapsadas(p => ({ ...p, [f]: !p[f] }))
@@ -171,6 +221,14 @@ export default function Materiales({ embed = false }) {
               style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13, minWidth: 220, background: '#fff' }}>
               <option value="">Todos los clientes</option>
               {clientesAguaje.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={{ display: 'block', fontSize: 11, color: '#6b7280', marginBottom: 4 }}>Finca</label>
+            <select value={filtroFinca} onChange={e => setFiltroFinca(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13, minWidth: 200, background: '#fff' }}>
+              <option value="">Todas las fincas</option>
+              {fincasAguaje.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
             </select>
           </div>
           <div>
@@ -247,6 +305,58 @@ export default function Materiales({ embed = false }) {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* ── Subcard: Cobro de devoluciones por finca ── */}
+        {!loading && cobroFincas.length > 0 && (
+          <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden', marginTop: 22 }}>
+            <div style={{ background: '#0e7490', color: '#fff', padding: '11px 16px' }}>
+              <div style={{ fontSize: 15, fontWeight: 600 }}>Cobro de devoluciones por finca</div>
+              <div style={{ fontSize: 11.5, opacity: 0.9, marginTop: 2 }}>
+                Aguaje {aguajeSel?.numero} — {aguajeSel?.anio} · Se cobra solo lo devuelto · Bins {fmtUSD(5)} · Sacos de hielo {fmtUSD(0.80)}
+              </div>
+            </div>
+
+            {cobroFincas.map(f => (
+              <div key={f.id} style={{ borderTop: '1px solid #e5e7eb' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ecfeff', padding: '8px 16px' }}>
+                  <span style={{ fontSize: 13.5, fontWeight: 600, color: '#0e5566' }}>{f.nombre}</span>
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: '#0e7490' }}>{fmtUSD(f.cobroFinca)}</span>
+                </div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                  <thead>
+                    <tr style={{ background: '#f0fafc', color: '#0e5566' }}>
+                      <th style={{ textAlign: 'left', padding: '5px 16px', fontWeight: 500 }}>Fecha</th>
+                      <th style={{ textAlign: 'left', padding: '5px 12px', fontWeight: 500 }}>Material</th>
+                      <th style={{ textAlign: 'right', padding: '5px 12px', fontWeight: 500 }}>Planif.</th>
+                      <th style={{ textAlign: 'right', padding: '5px 12px', fontWeight: 500 }}>Despach.</th>
+                      <th style={{ textAlign: 'right', padding: '5px 12px', fontWeight: 500 }}>Devuelto</th>
+                      <th style={{ textAlign: 'right', padding: '5px 12px', fontWeight: 500 }}>Tarifa</th>
+                      <th style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 500 }}>A cobrar</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {f.filas.map(fl => fl.mats.map((m, i) => (
+                      <tr key={fl.fecha + m.key} style={{ borderTop: '0.5px solid #f0f0f0' }}>
+                        <td style={{ padding: '5px 16px', color: '#374151' }}>{i === 0 ? fmtFecha(fl.fecha) : ''}</td>
+                        <td style={{ padding: '5px 12px' }}>{m.label}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 12px', color: '#185FA5' }}>{m.plan ? fmtN(m.plan) : '·'}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 12px', color: '#022847' }}>{m.desp ? fmtN(m.desp) : '·'}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 12px', color: m.dev ? '#A32D2D' : '#c9ced4' }}>{m.dev ? fmtN(m.dev) : '—'}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 12px', color: '#6b7280' }}>{fmtUSD(m.tarifa)}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 600, color: m.cobro ? '#0e7490' : '#c9ced4' }}>{m.cobro ? fmtUSD(m.cobro) : '—'}</td>
+                      </tr>
+                    )))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#022847', color: '#fff', padding: '11px 16px' }}>
+              <span style={{ fontSize: 13.5, fontWeight: 600 }}>Σ  TOTAL A COBRAR{filtroFinca ? '' : ' — todas las fincas'}</span>
+              <span style={{ fontSize: 15, fontWeight: 700 }}>{fmtUSD(cobroTotalGeneral)}</span>
+            </div>
           </div>
         )}
       </div>
