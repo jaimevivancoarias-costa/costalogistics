@@ -26,7 +26,7 @@ const fmtFecha = f => {
   return `${DIAS[dt.getDay()]} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
 }
 
-export default function Materiales() {
+export default function Materiales({ embed = false }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [aguajes, setAguajes] = useState([])
@@ -139,16 +139,18 @@ export default function Materiales() {
   const cellV = dev => ({ textAlign: 'right', padding: '6px 16px', color: dev ? '#A32D2D' : '#c9ced4' })
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f6f7f9', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-      <div style={{ background: '#022847', height: 6 }} />
-      <div style={{ maxWidth: 760, margin: '0 auto', padding: '20px 24px' }}>
+    <div style={embed ? { fontFamily: 'system-ui, -apple-system, sans-serif' } : { minHeight: '100vh', background: '#f6f7f9', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      {!embed && <div style={{ background: '#022847', height: 6 }} />}
+      <div style={embed ? {} : { maxWidth: 760, margin: '0 auto', padding: '20px 24px' }}>
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
-          <button onClick={() => navigate('/')}
-            style={{ padding: '8px 14px', borderRadius: 8, border: '0.5px solid #e5e7eb', background: '#fff', fontSize: 13, cursor: 'pointer', color: '#374151' }}>
-            ← Volver
-          </button>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: '#022847', margin: 0 }}>Materiales</h1>
+          {!embed && (
+            <button onClick={() => navigate('/')}
+              style={{ padding: '8px 14px', borderRadius: 8, border: '0.5px solid #e5e7eb', background: '#fff', fontSize: 13, cursor: 'pointer', color: '#374151' }}>
+              ← Volver
+            </button>
+          )}
+          {!embed && <h1 style={{ fontSize: 20, fontWeight: 700, color: '#022847', margin: 0 }}>Materiales</h1>}
           <span style={{ fontSize: 13, color: '#6b7280' }}>por aguaje y fecha</span>
         </div>
 
