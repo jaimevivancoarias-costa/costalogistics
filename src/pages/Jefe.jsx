@@ -1166,7 +1166,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
             { id: 'tarifas', label: 'Tarifas' },
             { id: 'cata', label: 'Base de datos' },
             { id: 'dashboard', label: 'Dashboard', esLink: true, to: '/dashboard' },
-          ].filter(tab => !soloReportes || tab.id === 'liquidacion' || tab.id === 'detalle_costos' || tab.id === 'materiales').map(tab => (
+          ].filter(tab => !soloReportes || tab.id === 'liquidacion' || tab.id === 'detalle_costos' || (tab.id === 'materiales' && perfil?.rol !== 'materiales')).map(tab => (
             <button key={tab.id}
               onClick={() => {
                 if (tab.esLink) { navigate(`${tab.to}?aguaje=${aguajeMostrado?.id}`); return }
