@@ -13,7 +13,11 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
   const [tarifas, setTarifas] = useState([])
   const [clientes, setClientes] = useState([])
   const [loading, setLoading] = useState(true)
-  const [vista, setVista] = useState(soloReportes ? 'liquidacion' : 'despachos')
+  const [vista, setVista] = useState(() => {
+    if (!soloReportes) return 'despachos'
+    const v = new URLSearchParams(window.location.search).get('v')
+    return ['liquidacion', 'detalle_costos', 'materiales'].includes(v) ? v : 'liquidacion'
+  })
   const [editandoTarifa, setEditandoTarifa] = useState(null)
   const [tarifaValues, setTarifaValues] = useState({})
   const [notificaciones, setNotificaciones] = useState([])
