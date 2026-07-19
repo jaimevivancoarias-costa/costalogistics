@@ -93,7 +93,7 @@ export default function Despachos({ modoMateriales = false }) {
               {esCerrado && <span style={{ fontSize: '9px', background: '#EAF3DE', color: '#27500A', padding: '1px 5px', borderRadius: '8px' }}>cerrado</span>}
             </span>
           )}
-          {perfil?.ver_reportes && (
+          {perfil?.ver_reportes && !modoMateriales && (
             <button onClick={() => navigate('/reportes')}
               style={{ background: '#064979', border: 'none', color: '#fff', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>📄 Ver reportes</button>
           )}
@@ -112,8 +112,12 @@ export default function Despachos({ modoMateriales = false }) {
             { id: 'aguajes', label: 'Aguajes' },
             { id: 'catalogos', label: 'Base de datos' },
             { id: 'materiales', label: '📦 Materiales' },
-          ].filter(tab => !modoMateriales || tab.id === 'despachos' || tab.id === 'materiales').map(tab => (
-            <button key={tab.id} onClick={() => setVista(tab.id)}
+            { id: 'reportes', label: '📄 Reportes', link: true, soloVerReportes: true },
+          ].filter(tab => {
+            if (tab.soloVerReportes) return perfil?.ver_reportes
+            return !modoMateriales || tab.id === 'despachos' || tab.id === 'materiales'
+          }).map(tab => (
+            <button key={tab.id} onClick={() => tab.link ? navigate('/reportes') : setVista(tab.id)}
               style={{ padding: '8px 16px', borderRadius: '8px', border: '0.5px solid #e5e7eb', fontSize: '13px', cursor: 'pointer', fontWeight: vista === tab.id ? '500' : '400', background: vista === tab.id ? '#022847' : '#fff', color: vista === tab.id ? '#fff' : '#374151' }}>
               {tab.label}
             </button>
@@ -142,6 +146,23 @@ export default function Despachos({ modoMateriales = false }) {
                 Despachos — Aguaje {aguajeMostrado ? `#${aguajeMostrado.numero}` : ''}
                 {esCerrado && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#d97706' }}>Solo lectura</span>}
               </div>
+              {modoMateriales && todosAguajes.length > 0 && (
+                <select
+                  value={aguajeMostrado?.id || ''}
+                  onChange={e => {
+                    const ag = todosAguajes.find(a => a.id === e.target.value)
+                    if (!ag) return
+                    const isActivo = ag.estado === 'borrador' || ag.estado === 'reabierto'
+                    setAguajeViendo(isActivo ? null : ag)
+                    if (isActivo) setAguajeActivo(ag)
+                    cargarDespachos(ag.id)
+                  }}
+                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '13px', background: '#fff', cursor: 'pointer' }}>
+                  {todosAguajes.map(a => (
+                    <option key={a.id} value={a.id}>Aguaje #{a.numero} / {a.anio}{a.estado === 'borrador' || a.estado === 'reabierto' ? ' (activo)' : a.estado === 'cerrado' ? ' (cerrado)' : ''}</option>
+                  ))}
+                </select>
+              )}
               {!esCerrado && !modoMateriales && aguajeMostrado && (
                 <button onClick={() => navigate(`/nuevo-despacho?aguaje=${aguajeMostrado.id}`)}
                   style={{ background: '#0D6CB0', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
