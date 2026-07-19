@@ -23,6 +23,15 @@ const COBRO_CAMPOS = [
   { label: 'Sacos de hielo',  key: 'sacos_hielo', tarifa: 0.80 },
 ]
 const fmtUSD = n => '$ ' + (Math.round((n || 0) * 100) / 100).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const _r2 = n => Math.round((n || 0) * 100) / 100
+const _csvDL = (rows, name) => {
+  const csv = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url; a.download = name; a.click()
+  URL.revokeObjectURL(url)
+}
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const fmtN = n => (Math.round((n || 0) * 100) / 100).toLocaleString('es-EC')
@@ -45,6 +54,7 @@ export default function Materiales({ embed = false }) {
   const [filtroFinca, setFiltroFinca] = useState('')
   const [filtroMaterial, setFiltroMaterial] = useState('')
   const [colapsadas, setColapsadas] = useState({})
+  const [subvista, setSubvista] = useState('materiales')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => { cargarInicial() }, [])
@@ -107,7 +117,7 @@ export default function Materiales({ embed = false }) {
     [despachos, filtroCliente, filtroFinca]
   )
 
-  const { porFecha, finalRows, cobroFincas, cobroTotalGeneral } = useMemo(() => {
+  const { porFecha, finalRows, cobroFincas, cobroTotalGeneral, totBinsDev, totSacosDev } = useMemo(() => {
     // Pre-cálculo por despacho: plan (carro marítimo), desp (terrestre / guías para bins), dev (terrestre devueltos)
     const calc = {}
     despFiltrados.forEach(d => {
@@ -175,18 +185,89 @@ export default function Materiales({ embed = false }) {
       return { ...f, filas, cobroFinca, devBins, devSacos }
     }).filter(f => f.cobroFinca > 0).sort((a, b) => b.cobroFinca - a.cobroFinca)
 
-    return { porFecha, finalRows, cobroFincas, cobroTotalGeneral }
+    const totBinsDev = cobroFincas.reduce((s, f) => s + f.devBins, 0)
+    const totSacosDev = cobroFincas.reduce((s, f) => s + f.devSacos, 0)
+
+    return { porFecha, finalRows, cobroFincas, cobroTotalGeneral, totBinsDev, totSacosDev }
   }, [despFiltrados, dts, guias])
 
   const toggle = f => setColapsadas(p => ({ ...p, [f]: !p[f] }))
   const aguajeSel = aguajes.find(a => a.id === aguajeId)
   const nombreCliente = filtroCliente ? (clientesAguaje.find(c => c[0] === filtroCliente)?.[1] || '') : 'Todos los clientes'
+  const etiquetaAguaje = aguajeSel ? `Aguaje ${aguajeSel.numero} - ${aguajeSel.anio}` : 'aguaje'
+
+  // ── Exportaciones del cobro por finca ──
+  function exportarCobroExcel() {
+    const rows = [['Cobro de devoluciones por finca', etiquetaAguaje]]
+    rows.push(['Se cobra solo lo devuelto · Bins $5,00 · Sacos de hielo $0,80'])
+    rows.push([])
+    rows.push(['Finca', 'Fecha', 'Material', 'Planificado', 'Despachado', 'Devuelto', 'Tarifa', 'A cobrar'])
+    cobroFincas.forEach(f => {
+      f.filas.forEach(fl => fl.mats.forEach(m => {
+        rows.push([f.nombre, fmtFecha(fl.fecha), m.label, m.plan, m.desp, m.dev, _r2(m.tarifa), _r2(m.cobro)])
+      }))
+      rows.push([`${f.nombre} — Subtotal`, '', '', '', '', `${f.devBins} bins / ${f.devSacos} sacos`, '', _r2(f.cobroFinca)])
+      rows.push([])
+    })
+    rows.push(['TOTAL bins devueltos', '', '', '', '', totBinsDev, 5, _r2(totBinsDev * 5)])
+    rows.push(['TOTAL sacos de hielo devueltos', '', '', '', '', totSacosDev, 0.80, _r2(totSacosDev * 0.80)])
+    rows.push(['TOTAL GENERAL A COBRAR', '', '', '', '', '', '', _r2(cobroTotalGeneral)])
+    _csvDL(rows, `Cobro_devoluciones_${etiquetaAguaje.replace(/[^\w]+/g, '_')}.csv`)
+  }
+
+  function exportarCobroPDF() {
+    const filasHTML = cobroFincas.map(f => `
+      <tr class="fh"><td colspan="6">${f.nombre}</td><td class="r">${fmtUSD(f.cobroFinca)}</td></tr>
+      ${f.filas.map(fl => fl.mats.map((m, i) => `
+        <tr>
+          <td>${i === 0 ? fmtFecha(fl.fecha) : ''}</td>
+          <td>${m.label}</td>
+          <td class="r">${m.plan || '·'}</td>
+          <td class="r">${m.desp || '·'}</td>
+          <td class="r">${m.dev || '—'}</td>
+          <td class="r">${fmtUSD(m.tarifa)}</td>
+          <td class="r">${m.cobro ? fmtUSD(m.cobro) : '—'}</td>
+        </tr>`).join('')).join('')}
+      <tr class="sub"><td colspan="4">Subtotal ${f.nombre}</td><td class="r">${f.devBins} bins · ${f.devSacos} sacos</td><td></td><td class="r">${fmtUSD(f.cobroFinca)}</td></tr>
+    `).join('')
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cobro devoluciones ${etiquetaAguaje}</title>
+      <style>
+        body{font-family:Arial,sans-serif;color:#1a2733;margin:28px;font-size:12px}
+        h1{font-size:17px;color:#0e5566;margin:0 0 2px}
+        .sub2{color:#555;font-size:11px;margin:0 0 14px}
+        table{width:100%;border-collapse:collapse}
+        th{background:#0e7490;color:#fff;padding:6px 8px;text-align:left;font-size:11px}
+        th.r,td.r{text-align:right}
+        td{padding:5px 8px;border-bottom:0.5px solid #eee}
+        tr.fh td{background:#ecfeff;color:#0e5566;font-weight:bold;border-top:1px solid #b6e3ee}
+        tr.sub td{background:#f6fbfc;font-weight:bold;color:#0e5566}
+        tfoot td{padding:7px 8px;font-size:12px}
+        tfoot tr.t1 td{background:#eef4fa}
+        tfoot tr.tg td{background:#022847;color:#fff;font-weight:bold;font-size:13px}
+      </style></head><body>
+      <h1>Cobro de devoluciones por finca</h1>
+      <p class="sub2">${etiquetaAguaje} · Se cobra solo lo devuelto · Bins ${fmtUSD(5)} · Sacos de hielo ${fmtUSD(0.80)}</p>
+      <table>
+        <thead><tr><th>Fecha</th><th>Material</th><th class="r">Planif.</th><th class="r">Despach.</th><th class="r">Devuelto</th><th class="r">Tarifa</th><th class="r">A cobrar</th></tr></thead>
+        <tbody>${filasHTML}</tbody>
+        <tfoot>
+          <tr class="t1"><td colspan="4">Total bins devueltos</td><td class="r">${totBinsDev}</td><td class="r">${fmtUSD(5)}</td><td class="r">${fmtUSD(totBinsDev * 5)}</td></tr>
+          <tr class="t1"><td colspan="4">Total sacos de hielo devueltos</td><td class="r">${totSacosDev}</td><td class="r">${fmtUSD(0.80)}</td><td class="r">${fmtUSD(totSacosDev * 0.80)}</td></tr>
+          <tr class="tg"><td colspan="6">TOTAL GENERAL A COBRAR</td><td class="r">${fmtUSD(cobroTotalGeneral)}</td></tr>
+        </tfoot>
+      </table></body></html>`
+    const w = window.open('', '_blank')
+    if (!w) return
+    w.document.write(html); w.document.close(); w.focus()
+    setTimeout(() => w.print(), 300)
+  }
 
   // Estilos
-  const thNum = { textAlign: 'right', padding: '7px 12px', fontWeight: 500 }
-  const cellP = { textAlign: 'right', padding: '6px 12px', color: '#185FA5' }
-  const cellD = { textAlign: 'right', padding: '6px 12px', fontWeight: 500, color: '#022847' }
-  const cellV = dev => ({ textAlign: 'right', padding: '6px 16px', color: dev ? '#A32D2D' : '#c9ced4' })
+  const _bl = '0.5px solid #e4ebf2'
+  const thNum = { textAlign: 'right', padding: '7px 12px', fontWeight: 500, borderLeft: _bl }
+  const cellP = { textAlign: 'right', padding: '6px 12px', color: '#185FA5', borderLeft: _bl }
+  const cellD = { textAlign: 'right', padding: '6px 12px', fontWeight: 500, color: '#022847', borderLeft: _bl }
+  const cellV = dev => ({ textAlign: 'right', padding: '6px 16px', color: dev ? '#A32D2D' : '#c9ced4', borderLeft: _bl })
 
   return (
     <div style={embed ? { fontFamily: 'system-ui, -apple-system, sans-serif' } : { minHeight: '100vh', background: '#f6f7f9', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
@@ -201,7 +282,18 @@ export default function Materiales({ embed = false }) {
             </button>
           )}
           {!embed && <h1 style={{ fontSize: 20, fontWeight: 700, color: '#022847', margin: 0 }}>Materiales</h1>}
-          <span style={{ fontSize: 13, color: '#6b7280' }}>por aguaje y fecha</span>
+        </div>
+
+        {/* Sub-vistas: Materiales / Cobro por finca */}
+        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+          {[['materiales', 'Materiales'], ['cobro', 'Cobro por finca']].map(([id, label]) => (
+            <button key={id} onClick={() => setSubvista(id)}
+              style={{ padding: '8px 16px', borderRadius: 8, border: subvista === id ? '1px solid #0e7490' : '0.5px solid #e5e7eb',
+                background: subvista === id ? '#0e7490' : '#fff', color: subvista === id ? '#fff' : '#374151',
+                fontSize: 13, fontWeight: 500, cursor: 'pointer' }}>
+              {label}
+            </button>
+          ))}
         </div>
 
         {/* Filtros */}
@@ -241,7 +333,7 @@ export default function Materiales({ embed = false }) {
           </div>
         </div>
 
-        {loading ? (
+        {subvista === 'materiales' && (loading ? (
           <div style={{ padding: 60, textAlign: 'center', color: '#6b7280' }}>Cargando materiales…</div>
         ) : !finalRows.length ? (
           <div style={{ padding: 60, textAlign: 'center', color: '#6b7280', background: '#fff', borderRadius: 12, border: '1px solid #eee' }}>
@@ -252,7 +344,10 @@ export default function Materiales({ embed = false }) {
             <div style={{ background: '#022847', color: '#fff', padding: '11px 16px', fontSize: 15, fontWeight: 500 }}>
               {nombreCliente} · Aguaje {aguajeSel?.numero} — {aguajeSel?.anio}
             </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, tableLayout: 'fixed' }}>
+              <colgroup>
+                <col style={{ width: '40%' }} /><col style={{ width: '20%' }} /><col style={{ width: '20%' }} /><col style={{ width: '20%' }} />
+              </colgroup>
               <thead>
                 <tr style={{ background: '#eef4fa', color: '#0C447C' }}>
                   <th style={{ textAlign: 'left', padding: '7px 16px', fontWeight: 500 }}>Material</th>
@@ -306,15 +401,33 @@ export default function Materiales({ embed = false }) {
               </tbody>
             </table>
           </div>
-        )}
+        ))}
 
-        {/* ── Subcard: Cobro de devoluciones por finca ── */}
-        {!loading && cobroFincas.length > 0 && (
-          <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden', marginTop: 22 }}>
-            <div style={{ background: '#0e7490', color: '#fff', padding: '11px 16px' }}>
-              <div style={{ fontSize: 15, fontWeight: 600 }}>Cobro de devoluciones por finca</div>
-              <div style={{ fontSize: 11.5, opacity: 0.9, marginTop: 2 }}>
-                Aguaje {aguajeSel?.numero} — {aguajeSel?.anio} · Se cobra solo lo devuelto · Bins {fmtUSD(5)} · Sacos de hielo {fmtUSD(0.80)}
+        {/* ── Panel: Cobro de devoluciones por finca ── */}
+        {subvista === 'cobro' && (loading ? (
+          <div style={{ padding: 60, textAlign: 'center', color: '#6b7280' }}>Cargando…</div>
+        ) : cobroFincas.length === 0 ? (
+          <div style={{ padding: 60, textAlign: 'center', color: '#6b7280', background: '#fff', borderRadius: 12, border: '1px solid #eee' }}>
+            No hay devoluciones de bins ni sacos de hielo para cobrar en {aguajeSel ? `el aguaje ${aguajeSel.numero}` : 'este aguaje'}.
+          </div>
+        ) : (
+          <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden' }}>
+            <div style={{ background: '#0e7490', color: '#fff', padding: '11px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>Cobro de devoluciones por finca</div>
+                <div style={{ fontSize: 11.5, opacity: 0.9, marginTop: 2 }}>
+                  Aguaje {aguajeSel?.numero} — {aguajeSel?.anio} · Se cobra solo lo devuelto · Bins {fmtUSD(5)} · Sacos de hielo {fmtUSD(0.80)}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button onClick={exportarCobroExcel}
+                  style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #fff', background: 'rgba(255,255,255,0.12)', color: '#fff', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
+                  Exportar Excel
+                </button>
+                <button onClick={exportarCobroPDF}
+                  style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #fff', background: '#fff', color: '#0e5566', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
+                  Exportar PDF
+                </button>
               </div>
             </div>
 
@@ -324,7 +437,10 @@ export default function Materiales({ embed = false }) {
                   <span style={{ fontSize: 13.5, fontWeight: 600, color: '#0e5566' }}>{f.nombre}</span>
                   <span style={{ fontSize: 13.5, fontWeight: 700, color: '#0e7490' }}>{fmtUSD(f.cobroFinca)}</span>
                 </div>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, tableLayout: 'fixed' }}>
+                  <colgroup>
+                    <col style={{ width: '16%' }} /><col style={{ width: '24%' }} /><col style={{ width: '12%' }} /><col style={{ width: '12%' }} /><col style={{ width: '12%' }} /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} />
+                  </colgroup>
                   <thead>
                     <tr style={{ background: '#f0fafc', color: '#0e5566' }}>
                       <th style={{ textAlign: 'left', padding: '5px 16px', fontWeight: 500 }}>Fecha</th>
@@ -341,24 +457,41 @@ export default function Materiales({ embed = false }) {
                       <tr key={fl.fecha + m.key} style={{ borderTop: '0.5px solid #f0f0f0' }}>
                         <td style={{ padding: '5px 16px', color: '#374151' }}>{i === 0 ? fmtFecha(fl.fecha) : ''}</td>
                         <td style={{ padding: '5px 12px' }}>{m.label}</td>
-                        <td style={{ textAlign: 'right', padding: '5px 12px', color: '#185FA5' }}>{m.plan ? fmtN(m.plan) : '·'}</td>
-                        <td style={{ textAlign: 'right', padding: '5px 12px', color: '#022847' }}>{m.desp ? fmtN(m.desp) : '·'}</td>
-                        <td style={{ textAlign: 'right', padding: '5px 12px', color: m.dev ? '#A32D2D' : '#c9ced4' }}>{m.dev ? fmtN(m.dev) : '—'}</td>
-                        <td style={{ textAlign: 'right', padding: '5px 12px', color: '#6b7280' }}>{fmtUSD(m.tarifa)}</td>
-                        <td style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 600, color: m.cobro ? '#0e7490' : '#c9ced4' }}>{m.cobro ? fmtUSD(m.cobro) : '—'}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 12px', color: '#185FA5', borderLeft: _bl }}>{m.plan ? fmtN(m.plan) : '·'}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 12px', color: '#022847', borderLeft: _bl }}>{m.desp ? fmtN(m.desp) : '·'}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 12px', color: m.dev ? '#A32D2D' : '#c9ced4', borderLeft: _bl }}>{m.dev ? fmtN(m.dev) : '—'}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 12px', color: '#6b7280', borderLeft: _bl }}>{fmtUSD(m.tarifa)}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 600, color: m.cobro ? '#0e7490' : '#c9ced4', borderLeft: _bl }}>{m.cobro ? fmtUSD(m.cobro) : '—'}</td>
                       </tr>
                     )))}
+                    <tr style={{ background: '#f6fbfc', borderTop: '0.5px solid #cfe8ee' }}>
+                      <td colSpan={2} style={{ padding: '6px 16px', fontWeight: 600, color: '#0e5566' }}>Subtotal {f.nombre}</td>
+                      <td colSpan={3} style={{ textAlign: 'right', padding: '6px 12px', fontSize: 12, color: '#0e5566' }}>{f.devBins} bins · {f.devSacos} sacos</td>
+                      <td></td>
+                      <td style={{ textAlign: 'right', padding: '6px 16px', fontWeight: 700, color: '#0e7490' }}>{fmtUSD(f.cobroFinca)}</td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
             ))}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#022847', color: '#fff', padding: '11px 16px' }}>
-              <span style={{ fontSize: 13.5, fontWeight: 600 }}>Σ  TOTAL A COBRAR{filtroFinca ? '' : ' — todas las fincas'}</span>
-              <span style={{ fontSize: 15, fontWeight: 700 }}>{fmtUSD(cobroTotalGeneral)}</span>
+            {/* Totales generales */}
+            <div style={{ borderTop: '2px solid #022847' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', background: '#eef4fa', fontSize: 13 }}>
+                <span style={{ color: '#0C447C' }}>Total bins devueltos: <b>{fmtN(totBinsDev)}</b> × {fmtUSD(5)}</span>
+                <span style={{ fontWeight: 600, color: '#0C447C' }}>{fmtUSD(totBinsDev * 5)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', background: '#f4f8fc', fontSize: 13, borderTop: '0.5px solid #e5e7eb' }}>
+                <span style={{ color: '#0C447C' }}>Total sacos de hielo devueltos: <b>{fmtN(totSacosDev)}</b> × {fmtUSD(0.80)}</span>
+                <span style={{ fontWeight: 600, color: '#0C447C' }}>{fmtUSD(totSacosDev * 0.80)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#022847', color: '#fff', padding: '11px 16px' }}>
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>Σ  TOTAL GENERAL A COBRAR{filtroFinca ? '' : ' — todas las fincas'}</span>
+                <span style={{ fontSize: 16, fontWeight: 700 }}>{fmtUSD(cobroTotalGeneral)}</span>
+              </div>
             </div>
           </div>
-        )}
+        ))}
       </div>
     </div>
   )
