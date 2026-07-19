@@ -20,6 +20,7 @@ function RutaRol() {
   if (loading) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: '#6b7280' }}>Cargando...</div>
   if (perfil?.super_admin || perfil?.rol === 'jefe') return <Jefe />
   if (perfil?.rol === 'jefe_visor') return <Jefe soloLectura={true} />
+  if (perfil?.rol === 'materiales') return <Despachos modoMateriales={true} />
   if (perfil?.rol === 'supervisor') return <Despachos />
   return <Despachos />
 }
