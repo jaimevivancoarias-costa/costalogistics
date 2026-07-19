@@ -383,7 +383,7 @@ function NuevaGabarraInline({ onGuardado, onCancelar }) {
   )
 }
 
-function FormTransportista({ despacho, transportistaExistente = null, transportistas, fincas, onGuardado, onCancelar }) {
+function FormTransportista({ despacho, transportistaExistente = null, transportistas, fincas, onGuardado, onCancelar, modoMateriales = false }) {
   const [multiplicador, setMultiplicador] = useState(23)
   const [transportistasState, setTransportistasState] = useState(transportistas)
   const [loading, setLoading] = useState(false)
@@ -580,6 +580,16 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   function quitarGuiaBloque(idx, gi) { setBloques(prev => prev.map((b, i) => i !== idx ? b : { ...b, guias: b.guias.filter((_, x) => x !== gi) })) }
 
   async function guardar() {
+    if (modoMateriales && transportistaExistente) {
+      // Jesús (rol materiales): solo actualiza columnas de materiales/devoluciones
+      setLoading(true)
+      const { sacos_hielo_manual: _smhM, ...materialesDB } = materiales
+      const { error } = await supabaseCL.from('despacho_transportistas').update(materialesDB).eq('id', transportistaExistente.id)
+      setLoading(false)
+      if (error) { alert('No se pudo guardar: ' + error.message); return }
+      onGuardado()
+      return
+    }
     if (transportistaExistente) {
       if (guias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
       setLoading(true)
@@ -691,6 +701,13 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
 
       {transportistaExistente ? (
         <>
+          {modoMateriales && (
+            <div style={{ background: '#f0f4f8', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', fontSize: '12px', color: '#022847' }}>
+              Chofer: <strong>{transportistaExistente.transportistas?.chofer_nombre}</strong> · Placa: <strong>{transportistaExistente.transportistas?.placa}</strong> · Bins: <strong>{binsTotal}</strong>
+              <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '3px' }}>Solo puedes editar materiales y devoluciones.</div>
+            </div>
+          )}
+          {!modoMateriales && (<>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px', marginBottom: '14px' }}>
             <div>
               <label style={lblV}>Placa</label>
@@ -774,6 +791,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
             })()}
             <button onClick={agregarGuia} style={{ marginTop: '8px', background: 'none', border: '1px dashed #0369a1', color: '#0369a1', padding: '5px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Agregar guia</button>
           </div>
+          </>)}
 
           {renderMateriales(materiales, setMat, multiplicador, setMultiplicador)}
 
@@ -1328,7 +1346,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
   )
 }
 
-export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, expandirDespachoId, abrirLiquidacionId, onLiquidacionGuardada }) {
+export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, expandirDespachoId, abrirLiquidacionId, onLiquidacionGuardada, modoMateriales = false }) {
   const { perfil } = useAuth()
   const [despachos, setDespachos] = useState([])
   const [transportistasPorDespacho, setTransportistasPorDespacho] = useState({})
@@ -2539,7 +2557,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                     {dt.tipo === 'logistica_propia_chofer' ? (
                                       <FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas} datosExistentes={logisticaPropiaData[d.id] || null} choferesExistentes={dts.filter(x => x.tipo === 'logistica_propia_chofer')} onGuardado={() => { setEditandoTransp(null); cargarDespachos() }} onCancelar={() => setEditandoTransp(null)} />
                                     ) : (
-                                      <FormTransportista despacho={d} transportistaExistente={dt} transportistas={transportistas} fincas={fincas} onGuardado={() => { setEditandoTransp(null); cargarDespachos() }} onCancelar={() => setEditandoTransp(null)} />
+                                      <FormTransportista despacho={d} transportistaExistente={dt} transportistas={transportistas} fincas={fincas} modoMateriales={modoMateriales} onGuardado={() => { setEditandoTransp(null); cargarDespachos() }} onCancelar={() => setEditandoTransp(null)} />
                                     )}
                                   </div>
                                 ) : (
@@ -2562,10 +2580,12 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                           {[dt.transportistas?.chofer_cedula ? `CI ${dt.transportistas.chofer_cedula}` : null, dt.transportistas?.chofer_celular || null].filter(Boolean).join(' · ')}
                                         </div>
                                       </div>
-                                      {!soloLectura && (
+                                      {(!soloLectura || (modoMateriales && dt.tipo !== 'logistica_propia_chofer')) && (
                                         <div style={{ display: 'flex', gap: '6px' }} onClick={e => e.stopPropagation()}>
-                                          <button onClick={() => setEditandoTransp(dt.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Editar</button>
+                                          <button onClick={() => setEditandoTransp(dt.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>{modoMateriales ? 'Editar materiales' : 'Editar'}</button>
+                                          {!soloLectura && (
                                           <button onClick={async () => { if (!window.confirm(`Eliminar a ${dt.transportistas?.chofer_nombre}? Se borrarán sus guias.`)) return; await supabaseCL.from('guias').delete().eq('despacho_transportista_id', dt.id); await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', d.id).eq('transportista_id', dt.transportista_id); await supabaseCL.from('despacho_transportistas').delete().eq('id', dt.id); cargarDespachos() }} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>✕</button>
+                                          )}
                                         </div>
                                       )}
                                     </div>
