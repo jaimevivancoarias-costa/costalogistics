@@ -384,6 +384,7 @@ export default function Materiales({ embed = false }) {
                         </td>
                       </tr>
                       {abierto && rows.map(m => {
+                        const sinAire = m.key === 'fajas'
                         const aire = m.plan - m.desp - m.dev
                         return (
                         <tr key={fecha + m.key} style={{ borderTop: '0.5px solid #f0f0f0' }}>
@@ -391,7 +392,7 @@ export default function Materiales({ embed = false }) {
                           <td style={cellP}>{m.plan ? fmtN(m.plan) : '·'}</td>
                           <td style={cellD}>{m.desp ? fmtN(m.desp) : '·'}</td>
                           <td style={cellV(m.dev)}>{m.dev ? fmtN(m.dev) : '—'}</td>
-                          <td style={cellA(aire)}>{aire ? fmtN(aire) : '0'}</td>
+                          <td style={cellA(sinAire ? 0 : aire)}>{sinAire ? '—' : (aire ? fmtN(aire) : '0')}</td>
                         </tr>
                         )
                       })}
@@ -403,6 +404,7 @@ export default function Materiales({ embed = false }) {
                   <td colSpan={5} style={{ padding: '9px 16px', fontSize: 13, fontWeight: 500, color: '#fff' }}>Σ  TOTAL FINAL — {nombreCliente}</td>
                 </tr>
                 {finalRows.filter(m => !filtroMaterial || m.key === filtroMaterial).map(m => {
+                  const sinAire = m.key === 'fajas'
                   const aire = m.plan - m.desp - m.dev
                   return (
                   <tr key={'f' + m.key} style={{ background: '#f4f8fc', borderTop: '0.5px solid #e5e7eb' }}>
@@ -410,7 +412,7 @@ export default function Materiales({ embed = false }) {
                     <td style={{ ...cellP, padding: '8px 12px', fontWeight: 500 }}>{fmtN(m.plan)}</td>
                     <td style={{ ...cellD, padding: '8px 12px' }}>{fmtN(m.desp)}</td>
                     <td style={{ ...cellV(m.dev), padding: '8px 12px' }}>{m.dev ? fmtN(m.dev) : '—'}</td>
-                    <td style={{ ...cellA(aire), padding: '8px 16px' }}>{aire ? fmtN(aire) : '0'}</td>
+                    <td style={{ ...cellA(sinAire ? 0 : aire), padding: '8px 16px' }}>{sinAire ? '—' : (aire ? fmtN(aire) : '0')}</td>
                   </tr>
                   )
                 })}
@@ -436,10 +438,6 @@ export default function Materiales({ embed = false }) {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={() => exportarCobroExcel()}
-                  style={{ padding: '7px 13px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.5)', background: 'transparent', color: '#fff', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
-                  Excel general
-                </button>
                 <button onClick={() => exportarCobroPDF()}
                   style={{ padding: '7px 13px', borderRadius: 8, border: '1px solid #fff', background: '#fff', color: '#022847', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
                   PDF general
@@ -452,10 +450,6 @@ export default function Materiales({ embed = false }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#e8f0f8', padding: '8px 16px', gap: 10, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 13.5, fontWeight: 600, color: '#0C447C' }}>{f.nombre}</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <button onClick={() => exportarCobroExcel([f], f.nombre.replace(/[^\w]+/g, '_'))}
-                      style={{ padding: '4px 10px', borderRadius: 6, border: '0.5px solid #9db8d4', background: '#fff', color: '#0C447C', fontSize: 11.5, fontWeight: 500, cursor: 'pointer' }}>
-                      Excel
-                    </button>
                     <button onClick={() => exportarCobroPDF([f])}
                       style={{ padding: '4px 10px', borderRadius: 6, border: '0.5px solid #9db8d4', background: '#fff', color: '#0C447C', fontSize: 11.5, fontWeight: 500, cursor: 'pointer' }}>
                       PDF
