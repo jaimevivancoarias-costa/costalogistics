@@ -1,6 +1,7 @@
 import { useState, useEffect, Fragment } from 'react'
 import { supabase, supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import Materiales from './Materiales'
 import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
 import CatalogosInline from '../components/CatalogosInline'
@@ -1155,7 +1156,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
         <div className="tabs-row" style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
           {[
             { id: 'despachos', label: 'Despachos' },
-            { id: 'materiales', label: 'Materiales', esLink: true, to: '/materiales' },
+            { id: 'materiales', label: 'Materiales' },
             { id: 'liquidacion', label: 'Liquidación por cliente' },
             { id: 'detalle_costos', label: 'Detalle de costos' },
             { id: 'tarifas', label: 'Tarifas' },
@@ -1980,6 +1981,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
 
         {/* ── CATALOGOS ─────────────────────────────────────────────────────────── */}
         {vista === 'cata' && <CatalogosInline soloLectura={soloLectura} />}
+
+        {vista === 'materiales' && <Materiales embed />}
 
         {mostrandoHistorial && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 200, display: 'flex', justifyContent: 'flex-end' }}
