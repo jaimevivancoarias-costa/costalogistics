@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
 import CatalogosInline from '../components/CatalogosInline'
 
-export default function Jefe({ soloLectura = false, soloReportes = false }) {
+export default function Jefe({ soloLectura = false, soloReportes = false, modoMateriales = false }) {
   const { perfil, signOut } = useAuth()
   const navigate = useNavigate()
   const [aguajeActivo, setAguajeActivo] = useState(null)
@@ -1166,7 +1166,10 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
             { id: 'tarifas', label: 'Tarifas' },
             { id: 'cata', label: 'Base de datos' },
             { id: 'dashboard', label: 'Dashboard', esLink: true, to: '/dashboard' },
-          ].filter(tab => !soloReportes || tab.id === 'liquidacion' || tab.id === 'detalle_costos' || (tab.id === 'materiales' && perfil?.rol !== 'materiales')).map(tab => (
+          ].filter(tab => {
+            if (modoMateriales) return ['despachos', 'materiales', 'liquidacion', 'detalle_costos'].includes(tab.id)
+            return !soloReportes || tab.id === 'liquidacion' || tab.id === 'detalle_costos' || tab.id === 'materiales'
+          }).map(tab => (
             <button key={tab.id}
               onClick={() => {
                 if (tab.esLink) { navigate(`${tab.to}?aguaje=${aguajeMostrado?.id}`); return }
@@ -1205,7 +1208,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false }) {
                 </button>
               </div>
             )}
-            <TablaDespachos aguajeId={aguajeMostrado?.id} aguaje={aguajeMostrado} expandirDespachoId={notifDespachoId} abrirLiquidacionId={notifLiqDespachoId} onLiquidacionGuardada={() => cargarNotificaciones()} soloLectura={soloLectura || esSoloLectura} />
+            <TablaDespachos aguajeId={aguajeMostrado?.id} aguaje={aguajeMostrado} expandirDespachoId={notifDespachoId} abrirLiquidacionId={notifLiqDespachoId} onLiquidacionGuardada={() => cargarNotificaciones()} soloLectura={soloLectura || esSoloLectura} modoMateriales={modoMateriales && !esSoloLectura} />
           </>
         )}
 
