@@ -18,9 +18,10 @@ const CAMPOS = [
 ]
 
 // Cobro de devoluciones a las fincas: solo Bins y Sacos de hielo.
+// base: 'dev' = se cobra lo devuelto · 'aire' = se cobra lo no devuelto (planif − despach − devuelto)
 const COBRO_CAMPOS = [
-  { label: 'Bins',            key: 'bins_total',  tarifa: 5 },
-  { label: 'Sacos de hielo',  key: 'sacos_hielo', tarifa: 0.80 },
+  { label: 'Bins',            key: 'bins_total',  tarifa: 5,    base: 'dev' },
+  { label: 'Sacos de hielo',  key: 'sacos_hielo', tarifa: 0.80, base: 'aire' },
 ]
 const fmtUSD = n => '$ ' + (Math.round((n || 0) * 100) / 100).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const _r2 = n => Math.round((n || 0) * 100) / 100
@@ -174,10 +175,13 @@ export default function Materiales({ embed = false }) {
       const filas = fechas.map(fe => {
         const mats = COBRO_CAMPOS.map(c => {
           const v = f.fechas[fe][c.key] || { plan: 0, desp: 0, dev: 0 }
-          const cobro = v.dev * c.tarifa
-          if (c.key === 'bins_total') devBins += v.dev; else devSacos += v.dev
+          const aire = Math.max(0, v.plan - v.desp - v.dev)
+          // Bins: se cobra lo devuelto. Sacos de hielo: se cobra lo que quedó "al aire" (no devuelto).
+          const cobrable = c.base === 'aire' ? aire : v.dev
+          const cobro = cobrable * c.tarifa
+          if (c.key === 'bins_total') devBins += cobrable; else devSacos += cobrable
           cobroFinca += cobro
-          return { key: c.key, label: c.label, tarifa: c.tarifa, plan: v.plan, desp: v.desp, dev: v.dev, cobro }
+          return { key: c.key, label: c.label, tarifa: c.tarifa, plan: v.plan, desp: v.desp, dev: v.dev, aire, cobrable, cobro }
         }).filter(m => m.plan || m.desp || m.dev)
         return { fecha: fe, mats }
       }).filter(fl => fl.mats.length)
@@ -223,7 +227,7 @@ export default function Materiales({ embed = false }) {
     const ts = lista.reduce((s, f) => s + f.devSacos, 0)
     const tg = lista.reduce((s, f) => s + f.cobroFinca, 0)
     const filasHTML = lista.map(f => `
-      <tr class="fh"><td colspan="6">${f.nombre}</td><td class="r">${fmtUSD(f.cobroFinca)}</td></tr>
+      <tr class="fh"><td colspan="7">${f.nombre}</td><td class="r">${fmtUSD(f.cobroFinca)}</td></tr>
       ${f.filas.map(fl => fl.mats.map((m, i) => `
         <tr>
           <td>${i === 0 ? fmtFecha(fl.fecha) : ''}</td>
@@ -231,10 +235,11 @@ export default function Materiales({ embed = false }) {
           <td class="r">${m.plan || '·'}</td>
           <td class="r">${m.desp || '·'}</td>
           <td class="r">${m.dev || '—'}</td>
+          <td class="r">${m.aire || '0'}</td>
           <td class="r">${fmtUSD(m.tarifa)}</td>
           <td class="r">${m.cobro ? fmtUSD(m.cobro) : '—'}</td>
         </tr>`).join('')).join('')}
-      <tr class="sub"><td colspan="4">Subtotal ${f.nombre}</td><td class="r">${f.devBins} bins · ${f.devSacos} sacos</td><td></td><td class="r">${fmtUSD(f.cobroFinca)}</td></tr>
+      <tr class="sub"><td colspan="4">Subtotal ${f.nombre}</td><td class="r" colspan="2">${f.devBins} bins dev · ${f.devSacos} sacos al aire</td><td></td><td class="r">${fmtUSD(f.cobroFinca)}</td></tr>
     `).join('')
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cobro devoluciones ${etiquetaAguaje}</title>
       <style>
@@ -252,14 +257,14 @@ export default function Materiales({ embed = false }) {
         tfoot tr.tg td{background:#022847;color:#fff;font-weight:bold;font-size:13px}
       </style></head><body>
       <h1>Cobro de devoluciones por finca</h1>
-      <p class="sub2">${etiquetaAguaje} · Se cobra solo lo devuelto · Bins ${fmtUSD(5)} · Sacos de hielo ${fmtUSD(0.80)}</p>
+      <p class="sub2">${etiquetaAguaje} · Bins: lo devuelto × ${fmtUSD(5)} · Sacos de hielo: lo no devuelto (al aire) × ${fmtUSD(0.80)}</p>
       <table>
-        <thead><tr><th>Fecha</th><th>Material</th><th class="r">Planif.</th><th class="r">Despach.</th><th class="r">Devuelto</th><th class="r">Tarifa</th><th class="r">A cobrar</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Material</th><th class="r">Planif.</th><th class="r">Despach.</th><th class="r">Devuelto</th><th class="r">Al aire</th><th class="r">Tarifa</th><th class="r">A cobrar</th></tr></thead>
         <tbody>${filasHTML}</tbody>
         <tfoot>
-          <tr class="t1"><td colspan="4">Total bins devueltos</td><td class="r">${tb}</td><td class="r">${fmtUSD(5)}</td><td class="r">${fmtUSD(tb * 5)}</td></tr>
-          <tr class="t1"><td colspan="4">Total sacos de hielo devueltos</td><td class="r">${ts}</td><td class="r">${fmtUSD(0.80)}</td><td class="r">${fmtUSD(ts * 0.80)}</td></tr>
-          <tr class="tg"><td colspan="6">TOTAL GENERAL A COBRAR</td><td class="r">${fmtUSD(tg)}</td></tr>
+          <tr class="t1"><td colspan="5">Total bins devueltos</td><td class="r">${tb}</td><td class="r">${fmtUSD(5)}</td><td class="r">${fmtUSD(tb * 5)}</td></tr>
+          <tr class="t1"><td colspan="5">Total sacos de hielo al aire (no devueltos)</td><td class="r">${ts}</td><td class="r">${fmtUSD(0.80)}</td><td class="r">${fmtUSD(ts * 0.80)}</td></tr>
+          <tr class="tg"><td colspan="7">TOTAL GENERAL A COBRAR</td><td class="r">${fmtUSD(tg)}</td></tr>
         </tfoot>
       </table></body></html>`
     const w = window.open('', '_blank')
@@ -434,7 +439,7 @@ export default function Materiales({ embed = false }) {
               <div>
                 <div style={{ fontSize: 15, fontWeight: 600 }}>Cobro de devoluciones por finca</div>
                 <div style={{ fontSize: 11.5, opacity: 0.85, marginTop: 3 }}>
-                  {etiquetaAguaje} · Se cobra solo lo devuelto · Bins {fmtUSD(5)} · Sacos de hielo {fmtUSD(0.80)}
+                  {etiquetaAguaje} · Bins: lo devuelto × {fmtUSD(5)} · Sacos de hielo: lo no devuelto (al aire) × {fmtUSD(0.80)}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
@@ -459,7 +464,7 @@ export default function Materiales({ embed = false }) {
                 </div>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, tableLayout: 'fixed' }}>
                   <colgroup>
-                    <col style={{ width: '16%' }} /><col style={{ width: '24%' }} /><col style={{ width: '12%' }} /><col style={{ width: '12%' }} /><col style={{ width: '12%' }} /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} />
+                    <col style={{ width: '14%' }} /><col style={{ width: '20%' }} /><col style={{ width: '11%' }} /><col style={{ width: '11%' }} /><col style={{ width: '11%' }} /><col style={{ width: '11%' }} /><col style={{ width: '9%' }} /><col style={{ width: '13%' }} />
                   </colgroup>
                   <thead>
                     <tr style={{ background: '#eff4f9', color: '#0C447C' }}>
@@ -468,25 +473,30 @@ export default function Materiales({ embed = false }) {
                       <th style={{ textAlign: 'right', padding: '5px 12px', fontWeight: 500 }}>Planif.</th>
                       <th style={{ textAlign: 'right', padding: '5px 12px', fontWeight: 500 }}>Despach.</th>
                       <th style={{ textAlign: 'right', padding: '5px 12px', fontWeight: 500 }}>Devuelto</th>
+                      <th style={{ textAlign: 'right', padding: '5px 12px', fontWeight: 500 }}>Al aire</th>
                       <th style={{ textAlign: 'right', padding: '5px 12px', fontWeight: 500 }}>Tarifa</th>
                       <th style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 500 }}>A cobrar</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {f.filas.map(fl => fl.mats.map((m, i) => (
+                    {f.filas.map(fl => fl.mats.map((m, i) => {
+                      const drvDev = m.base === 'dev', drvAire = m.base === 'aire'
+                      return (
                       <tr key={fl.fecha + m.key} style={{ borderTop: '0.5px solid #f0f2f5' }}>
                         <td style={{ padding: '5px 16px', color: '#374151' }}>{i === 0 ? fmtFecha(fl.fecha) : ''}</td>
                         <td style={{ padding: '5px 12px' }}>{m.label}</td>
                         <td style={{ textAlign: 'right', padding: '5px 12px', color: '#185FA5', borderLeft: _bl }}>{m.plan ? fmtN(m.plan) : '·'}</td>
                         <td style={{ textAlign: 'right', padding: '5px 12px', color: '#022847', borderLeft: _bl }}>{m.desp ? fmtN(m.desp) : '·'}</td>
-                        <td style={{ textAlign: 'right', padding: '5px 12px', color: m.dev ? '#A32D2D' : '#c9ced4', borderLeft: _bl }}>{m.dev ? fmtN(m.dev) : '—'}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 12px', color: m.dev ? '#A32D2D' : '#c9ced4', borderLeft: _bl, fontWeight: drvDev ? 600 : 400, background: drvDev ? '#fdf4f4' : 'transparent' }}>{m.dev ? fmtN(m.dev) : '—'}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 12px', color: m.aire ? '#B45309' : '#c9ced4', borderLeft: _bl, fontWeight: drvAire ? 600 : 400, background: drvAire ? '#fdf6ec' : 'transparent' }}>{m.aire ? fmtN(m.aire) : '0'}</td>
                         <td style={{ textAlign: 'right', padding: '5px 12px', color: '#6b7280', borderLeft: _bl }}>{fmtUSD(m.tarifa)}</td>
                         <td style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 600, color: m.cobro ? '#0C447C' : '#c9ced4', borderLeft: _bl }}>{m.cobro ? fmtUSD(m.cobro) : '—'}</td>
                       </tr>
-                    )))}
+                      )
+                    }))}
                     <tr style={{ background: '#f4f8fc', borderTop: '0.5px solid #d3e2f0' }}>
                       <td colSpan={2} style={{ padding: '6px 16px', fontWeight: 600, color: '#0C447C' }}>Subtotal {f.nombre}</td>
-                      <td colSpan={3} style={{ textAlign: 'right', padding: '6px 12px', fontSize: 12, color: '#0C447C' }}>{f.devBins} bins · {f.devSacos} sacos</td>
+                      <td colSpan={4} style={{ textAlign: 'right', padding: '6px 12px', fontSize: 12, color: '#0C447C' }}>{f.devBins} bins dev. · {f.devSacos} sacos al aire</td>
                       <td></td>
                       <td style={{ textAlign: 'right', padding: '6px 16px', fontWeight: 700, color: '#022847' }}>{fmtUSD(f.cobroFinca)}</td>
                     </tr>
@@ -502,7 +512,7 @@ export default function Materiales({ embed = false }) {
                 <span style={{ fontWeight: 600, color: '#0C447C' }}>{fmtUSD(totBinsDev * 5)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', background: '#f4f8fc', fontSize: 13, borderTop: '0.5px solid #e5e7eb' }}>
-                <span style={{ color: '#0C447C' }}>Total sacos de hielo devueltos: <b>{fmtN(totSacosDev)}</b> × {fmtUSD(0.80)}</span>
+                <span style={{ color: '#0C447C' }}>Total sacos de hielo al aire (no devueltos): <b>{fmtN(totSacosDev)}</b> × {fmtUSD(0.80)}</span>
                 <span style={{ fontWeight: 600, color: '#0C447C' }}>{fmtUSD(totSacosDev * 0.80)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#022847', color: '#fff', padding: '11px 16px' }}>
