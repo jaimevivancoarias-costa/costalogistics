@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
 import CatalogosInline from '../components/CatalogosInline'
+import Materiales from './Materiales'
 
 export default function Despachos() {
   const { perfil, signOut } = useAuth()
@@ -110,9 +111,9 @@ export default function Despachos() {
             { id: 'despachos', label: 'Despachos' },
             { id: 'aguajes', label: 'Aguajes' },
             { id: 'catalogos', label: 'Base de datos' },
-            { id: 'materiales', label: '📦 Materiales', link: true },
+            { id: 'materiales', label: '📦 Materiales' },
           ].map(tab => (
-            <button key={tab.id} onClick={() => tab.link ? navigate(`/materiales?aguaje=${aguajeMostrado?.id || ''}`) : setVista(tab.id)}
+            <button key={tab.id} onClick={() => setVista(tab.id)}
               style={{ padding: '8px 16px', borderRadius: '8px', border: '0.5px solid #e5e7eb', fontSize: '13px', cursor: 'pointer', fontWeight: vista === tab.id ? '500' : '400', background: vista === tab.id ? '#022847' : '#fff', color: vista === tab.id ? '#fff' : '#374151' }}>
               {tab.label}
             </button>
@@ -262,6 +263,9 @@ export default function Despachos() {
 
         {/* ── CATALOGOS ─────────────────────────────────────────────────────── */}
         {vista === 'catalogos' && <CatalogosInline />}
+
+        {/* ── MATERIALES ────────────────────────────────────────────────────── */}
+        {vista === 'materiales' && <Materiales embed />}
       </div>
     </div>
   )
