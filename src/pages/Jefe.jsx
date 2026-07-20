@@ -1067,7 +1067,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; padding: 20px 24px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    @media print { body { padding: 10px 14px; } @page { margin: 1cm; size: A4 landscape; } }
+    @media print { body { padding: 10px 14px; } @page { margin: 1cm; size: A4 portrait; } }
   </style>
   </head><body>${hoja1}${hoja1b}${hoja2}</body></html>`)
     w.document.close()
