@@ -49,7 +49,24 @@ export function AuthProvider({ children }) {
       else { setPerfil(null); setLoading(false) }
     })
 
-    return () => subscription.unsubscribe()
+    // Al volver a la pestaña (Diego la deja abierta horas), renovamos el token si está por vencer.
+    // Así evitamos el 403 intermitente de /auth/v1/user por token expirado.
+    const onVisible = async () => {
+      if (document.visibilityState !== 'visible' || window.__clSignOut) return
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return
+      const faltaMs = (session.expires_at * 1000) - Date.now()
+      if (faltaMs < 5 * 60 * 1000) {
+        const { error } = await supabase.auth.refreshSession()
+        if (error && !window.__clSignOut) volverAlHub()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      subscription.unsubscribe()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [])
 
   // Redirige al hub por una sesión fresca, con candado para no entrar en bucle infinito
