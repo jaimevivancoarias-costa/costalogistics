@@ -189,9 +189,10 @@ export default function NuevoDespacho() {
 
   useEffect(() => { cargarCatalogos() }, [])
 
-  // Sync lbs auto cuando cambian fincas (si el usuario no lo ha editado manualmente)
+  // Al cambiar las fincas (agregar/quitar/editar), el total vuelve a sincronizarse con el "Total calculado".
+  // Se limpia cualquier override manual; si quieres otro número lo escribes de nuevo y se respeta hasta el próximo cambio.
   useEffect(() => {
-    if (form.lbs_programadas === '') return // dejar que se calcule solo
+    setForm(f => ({ ...f, lbs_programadas: '', bins_programados: '' }))
   }, [fincasList])
 
   async function cargarCatalogos() {
