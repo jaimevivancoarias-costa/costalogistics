@@ -31,6 +31,9 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
   const [aguajeSeleccionado, setAguajeSeleccionado] = useState(null)
   const [todosAguajesAnio, setTodosAguajesAnio] = useState([])
   const [liqViendo, setLiqViendo] = useState(false)
+  const [liqFechasSel, setLiqFechasSel] = useState(null) // null = todas las fechas (general)
+  const [liqDesde, setLiqDesde] = useState('')
+  const [liqHasta, setLiqHasta] = useState('')
   const [dcClienteId, setDcClienteId] = useState('')
   const [dcViendo, setDcViendo] = useState(false)
   const [precios, setPrecios] = useState([])
@@ -832,7 +835,42 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
   const inp = { width: '100%', padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '13px', background: '#fff', color: '#111827' }
   const lbl = { display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '3px', fontWeight: '500' }
 
-  const liqData = liqViendo && liqClienteId ? computarLiquidacion(liqClienteId) : null
+  // Corte por fechas: filtra las filas del cliente y recalcula totales y marítimo, sin tocar lo guardado.
+  function filtrarLiqPorFechas(full, fechasSet) {
+    const filas = full.filas.filter(f => fechasSet.has(f.fecha))
+    const totales = {
+      lbs_prog: filas.reduce((s, f) => s + f.lbs_prog, 0),
+      lbs_recib: filas.reduce((s, f) => s + f.lbs_recib, 0),
+      dif: filas.reduce((s, f) => s + f.dif, 0),
+      meta: filas.reduce((s, f) => s + f.meta, 0),
+      sal: filas.reduce((s, f) => s + f.sal, 0),
+      total_t: filas.reduce((s, f) => s + f.total_t, 0),
+      total_m: filas.reduce((s, f) => s + f.total_m, 0),
+      stand_by: filas.reduce((s, f) => s + (f.stand_by || 0), 0),
+      izaje: 0, reverso_izaje: 0,
+    }
+    const despIds = new Set(filas.map(f => f.despachoId))
+    const maritimoDetalle = []
+    if (full.tarifa_m > 0) {
+      dashGuias.filter(g => despIds.has(g.despacho_id)).forEach(g => {
+        const lbs = g.lbs_recibidas || 0
+        if (!lbs) return
+        const zona = g.fincas?.zona === 'Puna' ? 'Puna' : 'Jambeli'
+        const finca = g.fincas?.nombre || 'Sin finca'
+        const ex = maritimoDetalle.find(x => x.zona === zona && x.finca === finca)
+        if (ex) { ex.lbs += lbs; ex.total += lbs * full.tarifa_m }
+        else maritimoDetalle.push({ zona, finca, lbs, total: lbs * full.tarifa_m })
+      })
+      maritimoDetalle.sort((a, b) => a.zona.localeCompare(b.zona) || a.finca.localeCompare(b.finca))
+    }
+    return { ...full, filas, totales, maritimoDetalle }
+  }
+
+  const liqDataFull = liqViendo && liqClienteId ? computarLiquidacion(liqClienteId) : null
+  const liqFechasDisp = liqDataFull ? [...new Set(liqDataFull.filas.map(f => f.fecha))].sort() : []
+  const liqFechasActivas = liqDataFull ? ((liqFechasSel && liqFechasSel.size) ? liqFechasDisp.filter(f => liqFechasSel.has(f)) : liqFechasDisp) : []
+  const liqHayCorte = !!liqDataFull && liqFechasActivas.length > 0 && liqFechasActivas.length < liqFechasDisp.length
+  const liqData = liqDataFull ? (liqHayCorte ? filtrarLiqPorFechas(liqDataFull, new Set(liqFechasActivas)) : liqDataFull) : null
   const dcData = dcViendo && dcClienteId ? computarDetalleCostos(dcClienteId) : null
   const liqJambeliRows = liqData?.maritimoDetalle?.filter(z => z.zona === 'Jambeli') || []
   const liqPunaRows = liqData?.maritimoDetalle?.filter(z => z.zona === 'Puna') || []
@@ -844,7 +882,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     if (!liqData) return
     const fL = n => (n || 0).toLocaleString('es-EC')
     const fP = n => (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  
+    const corteTxt = liqHayCorte ? liqFechasActivas.map(f => { const p = f.split('T')[0].split('-'); return `${p[2]}/${p[1]}` }).join(', ') : ''
+
     // HOJA 1 — RESUMEN
     const hoja1 = `
       <div style=\"page-break-after:always\">
@@ -857,6 +896,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
             <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Liquidación Logística</div>
             <div style="font-size:20px;font-weight:700;color:#022847">${liqData.cliente?.nombre}</div>
             <div style="font-size:12px;color:#6b7280;margin-top:2px">Aguaje #${aguajeParaReportes?.numero} / ${aguajeParaReportes?.anio || new Date().getFullYear()}</div>
+            ${corteTxt ? `<div style="font-size:12px;color:#b45309;margin-top:3px;font-weight:700">Corte de fechas: ${corteTxt}</div>` : ''}
           </div>
           <div style="text-align:right">
             <div style="font-size:11px;color:#9ca3af;margin-bottom:4px">Tarifa terrestre</div>
@@ -1235,7 +1275,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
               </div>
               <div style={{ flex: 1, minWidth: '200px' }}>
                 <label style={lbl}>Seleccionar cliente</label>
-                <select style={inp} value={liqClienteId} onChange={e => { setLiqClienteId(e.target.value); setLiqViendo(false) }}>
+                <select style={inp} value={liqClienteId} onChange={e => { setLiqClienteId(e.target.value); setLiqViendo(false); setLiqFechasSel(null); setLiqDesde(''); setLiqHasta('') }}>
                   <option value="">Seleccionar cliente...</option>
                   {clientes.filter(c => dashDespachos.some(d => d.cliente_id === c.id && d.aguaje_id === (aguajeSeleccionado?.id || aguajeActivo?.id))).map(c => (
                     <option key={c.id} value={c.id}>{c.nombre}</option>
@@ -1261,6 +1301,54 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                 </button>
               )}
             </div>
+            {liqViendo && liqDataFull && liqFechasDisp.length > 1 && (() => {
+              const ddmm = f => { const p = f.split('T')[0].split('-'); return `${p[2]}/${p[1]}` }
+              const setRango = (desde, hasta) => {
+                setLiqDesde(desde); setLiqHasta(hasta)
+                if (desde && hasta) {
+                  const lo = desde <= hasta ? desde : hasta, hi = desde <= hasta ? hasta : desde
+                  setLiqFechasSel(new Set(liqFechasDisp.filter(f => f >= lo && f <= hi)))
+                }
+              }
+              const toggleFecha = fe => {
+                const base = new Set(liqFechasActivas)
+                if (base.has(fe)) base.delete(fe); else base.add(fe)
+                setLiqFechasSel(base)
+              }
+              return (
+                <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#022847' }}>Corte por fechas</span>
+                    <span style={{ fontSize: '11px', color: '#6b7280' }}>Desde</span>
+                    <select value={liqDesde} onChange={e => setRango(e.target.value, liqHasta)} style={{ padding: '6px 10px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px' }}>
+                      <option value="">—</option>
+                      {liqFechasDisp.map(f => <option key={f} value={f}>{ddmm(f)}</option>)}
+                    </select>
+                    <span style={{ fontSize: '11px', color: '#6b7280' }}>Hasta</span>
+                    <select value={liqHasta} onChange={e => setRango(liqDesde, e.target.value)} style={{ padding: '6px 10px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px' }}>
+                      <option value="">—</option>
+                      {liqFechasDisp.map(f => <option key={f} value={f}>{ddmm(f)}</option>)}
+                    </select>
+                    <button onClick={() => { setLiqFechasSel(null); setLiqDesde(''); setLiqHasta('') }}
+                      style={{ padding: '6px 12px', border: '1px solid #0D6CB0', background: liqHayCorte ? '#fff' : '#0D6CB0', color: liqHayCorte ? '#0D6CB0' : '#fff', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: 500 }}>
+                      Todos
+                    </button>
+                    {liqHayCorte && <span style={{ fontSize: '11px', color: '#0D6CB0', fontWeight: 600 }}>Mostrando {liqFechasActivas.length} de {liqFechasDisp.length} días</span>}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
+                    {liqFechasDisp.map(f => {
+                      const on = liqFechasActivas.includes(f)
+                      return (
+                        <button key={f} onClick={() => toggleFecha(f)}
+                          style={{ padding: '4px 12px', borderRadius: '20px', border: `1px solid ${on ? '#022847' : '#d1d5db'}`, background: on ? '#022847' : '#fff', color: on ? '#fff' : '#6b7280', fontSize: '12px', cursor: 'pointer', fontWeight: 500 }}>
+                          {ddmm(f)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })()}
             {liqViendo && liqData && liqData.tarifa_t === 0 && (
               <div style={{ background: '#fef2f2', border: '0.5px solid #fca5a5', borderRadius: '10px', padding: '14px 18px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
