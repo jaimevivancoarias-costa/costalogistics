@@ -341,10 +341,12 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     const filas = desps.map(d => {
       const guiasD = dashGuias.filter(g => g.despacho_id === d.id)
       const dtsD = dashDTs.filter(dt => dt.despacho_id === d.id)
+      // Solo lo DESPACHADO (terrestre) — no el planificado de los carros marítimos.
+      const dtsTerr = dtsD.filter(dt => dt.tipo === 'terrestre')
       const lbs_recib = guiasD.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
       const lbs_prog = d.lbs_programadas || 0
-      const meta = dtsD.reduce((s, dt) => s + (dt.meta_entregado || 0), 0)
-      const sal = dtsD.reduce((s, dt) => s + (dt.sal_entregada || 0), 0)
+      const meta = dtsTerr.reduce((s, dt) => s + (dt.meta_entregado || 0), 0)
+      const sal = dtsTerr.reduce((s, dt) => s + (dt.sal_entregada || 0), 0)
       const tieneOverrideT = d.tarifa_terrestre_override !== null && d.tarifa_terrestre_override !== undefined
       const tieneOverrideM = d.tarifa_maritima_override !== null && d.tarifa_maritima_override !== undefined
       const tarifa_t_fila = tieneOverrideT ? parseFloat(d.tarifa_terrestre_override) : tarifa_t
