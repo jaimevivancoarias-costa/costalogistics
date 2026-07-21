@@ -421,7 +421,11 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   ].filter(Boolean)
 
   function recomputeMateriales(materiales, binsTotal, mult) {
-    return { ...materiales, sacos_hielo: materiales.sacos_hielo_manual ? materiales.sacos_hielo : binsTotal * mult, sellos_cable: materiales.sellos_plastico > 0 ? 0 : binsTotal * 4 }
+    return {
+      ...materiales,
+      sacos_hielo: materiales.sacos_hielo_manual ? materiales.sacos_hielo : binsTotal * mult,
+      sellos_cable: materiales.sellos_cable_manual ? materiales.sellos_cable : (materiales.sellos_plastico > 0 ? 0 : binsTotal * 4),
+    }
   }
 
   function fincaPiscinaDefault(ultimaGuia, guiasPrevias) {
@@ -438,6 +442,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const [choferCelular, setChoferCelular] = useState(transportistaExistente?.transportistas?.chofer_celular || '')
   const [materiales, setMateriales] = useState({
     sacos_hielo_manual: !!transportistaExistente,
+    sellos_cable_manual: !!transportistaExistente,
     sacos_hielo: transportistaExistente?.sacos_hielo || 0, sellos_cable: transportistaExistente?.sellos_cable || 0,
     sellos_plastico: transportistaExistente?.sellos_plastico || 0, sello_botella: transportistaExistente?.sello_botella || 0,
     fajas: transportistaExistente?.fajas || 0, kavetas_caladas: transportistaExistente?.kavetas_caladas || 0,
@@ -510,7 +515,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     return {
       key: `${Date.now()}-${Math.random()}`,
       transportistaId: '', choferNombreDespacho: '', choferCedula: '', choferCelular: '', mostrandoNuevaPlaca: false,
-      materiales: { sacos_hielo: 0, sellos_cable: 0, sellos_plastico: 0, sello_botella: 0, fajas: 0, kavetas_caladas: 0, kavetas_conicas: 0, meta_entregado: 0, meta_devuelto: 0, sal_entregada: 0, sal_devuelta: 0, bins_devueltos: 0, kavetas_caladas_devueltas: 0, kavetas_conicas_devueltas: 0, sellos_cable_devueltos: 0, sellos_plastico_devueltos: 0, sellos_botella_devueltos: 0, fajas_devueltas: 0, sacos_hielo_devueltos: 0, observacion: '' },
+      materiales: { sacos_hielo_manual: false, sellos_cable_manual: false, sacos_hielo: 0, sellos_cable: 0, sellos_plastico: 0, sello_botella: 0, fajas: 0, kavetas_caladas: 0, kavetas_conicas: 0, meta_entregado: 0, meta_devuelto: 0, sal_entregada: 0, sal_devuelta: 0, bins_devueltos: 0, kavetas_caladas_devueltas: 0, kavetas_conicas_devueltas: 0, sellos_cable_devueltos: 0, sellos_plastico_devueltos: 0, sellos_botella_devueltos: 0, fajas_devueltas: 0, sacos_hielo_devueltos: 0, observacion: '' },
       guias: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', origen_externo: despacho.destino_externo || '', piscinas_externo: despacho.piscinas_externo || '', lbs_programadas: '', lbs_recibidas: '', bins: '' }],
     }
   }
@@ -583,7 +588,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     if (modoMateriales && transportistaExistente) {
       // Jesús (rol materiales): solo actualiza columnas de materiales/devoluciones
       setLoading(true)
-      const { sacos_hielo_manual: _smhM, ...materialesDB } = materiales
+      const { sacos_hielo_manual: _smhM, sellos_cable_manual: _scmM, ...materialesDB } = materiales
       const { error } = await supabaseCL.from('despacho_transportistas').update(materialesDB).eq('id', transportistaExistente.id)
       setLoading(false)
       if (error) { alert('No se pudo guardar: ' + error.message); return }
@@ -593,7 +598,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     if (transportistaExistente) {
       if (guias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
       setLoading(true)
-      const { sacos_hielo_manual: _smhE, ...materialesDB } = materiales
+      const { sacos_hielo_manual: _smhE, sellos_cable_manual: _scmE, ...materialesDB } = materiales
       await supabaseCL.from('despacho_transportistas').update({ ...materialesDB, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null }).eq('id', transportistaExistente.id)
       await supabaseCL.from('transportistas').update({ chofer_cedula: choferCedula || null, chofer_celular: choferCelular || null }).eq('id', transportistaExistente.transportista_id)
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
@@ -631,7 +636,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     setLoading(true)
     for (const b of bloques) {
       const binsTotalBloque = b.guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
-      const { sacos_hielo_manual: _smhB, ...bMaterialesDB } = b.materiales
+      const { sacos_hielo_manual: _smhB, sellos_cable_manual: _scmB, ...bMaterialesDB } = b.materiales
       const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: b.transportistaId, tipo: 'terrestre', ...bMaterialesDB, bins_total: binsTotalBloque, chofer_nombre_despacho: b.choferNombreDespacho || null }).select().single()
       await supabaseCL.from('transportistas').update({ chofer_cedula: b.choferCedula || null, chofer_celular: b.choferCelular || null }).eq('id', b.transportistaId)
       await supabaseCL.from('guias').insert(b.guias.map(g => ({
@@ -661,7 +666,13 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const lblG = { ...lbl, color: '#3B6D11' }
   const lblR = { ...lbl, color: '#dc2626' }
 
-  function renderMateriales(mat, onSet, mult, onMult) {
+  function renderMateriales(mat, onSet, mult, onMult, binsForm = 0) {
+    const toggleAM = (esManual, onAuto, onManual) => (
+      <span style={{ display: 'inline-flex', border: '1px solid #cbd5e1', borderRadius: '6px', overflow: 'hidden' }}>
+        <button type="button" onClick={onAuto} style={{ padding: '1px 7px', fontSize: '9px', border: 'none', cursor: 'pointer', fontWeight: '600', background: !esManual ? '#022847' : '#fff', color: !esManual ? '#fff' : '#64748b' }}>Auto</button>
+        <button type="button" onClick={onManual} style={{ padding: '1px 7px', fontSize: '9px', border: 'none', cursor: 'pointer', fontWeight: '600', background: esManual ? '#022847' : '#fff', color: esManual ? '#fff' : '#64748b' }}>Manual</button>
+      </span>
+    )
     return (
       <div style={{ background: '#EAF3DE', borderRadius: '8px', padding: '12px', marginBottom: '12px' }}>
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase' }}>Materiales usados</div>
@@ -671,8 +682,26 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           <button onClick={() => onMult(23)} style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: mult === 23 ? '#022847' : '#e5e7eb', color: mult === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-          <div><label style={lblG}>Sacos hielo</label><input type="number" inputMode="numeric" style={inp} value={mat.sacos_hielo} onChange={e => { onSet('sacos_hielo', e.target.value); onSet('sacos_hielo_manual', true) }} /></div>
-          <div><label style={lblG}>Sellos cable</label><input type="number" inputMode="numeric" style={inp} value={mat.sellos_cable} onChange={e => { onSet('sellos_cable', e.target.value); if (parseInt(e.target.value) > 0) onSet('sellos_plastico', 0) }} /></div>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+              <label style={{ ...lblG, marginBottom: 0 }}>Sacos hielo</label>
+              {toggleAM(!!mat.sacos_hielo_manual,
+                () => { onSet('sacos_hielo_manual', false); onSet('sacos_hielo', (binsForm || 0) * mult) },
+                () => onSet('sacos_hielo_manual', true))}
+            </div>
+            <input type="number" inputMode="numeric" style={{ ...inp, background: mat.sacos_hielo_manual ? '#fff' : '#eef2f6' }} value={mat.sacos_hielo} disabled={!mat.sacos_hielo_manual}
+              onChange={e => { onSet('sacos_hielo', e.target.value); onSet('sacos_hielo_manual', true) }} />
+          </div>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+              <label style={{ ...lblG, marginBottom: 0 }}>Sellos cable</label>
+              {toggleAM(!!mat.sellos_cable_manual,
+                () => { onSet('sellos_cable_manual', false); onSet('sellos_cable', (binsForm || 0) * 4) },
+                () => onSet('sellos_cable_manual', true))}
+            </div>
+            <input type="number" inputMode="numeric" style={{ ...inp, background: mat.sellos_cable_manual ? '#fff' : '#eef2f6' }} value={mat.sellos_cable} disabled={!mat.sellos_cable_manual}
+              onChange={e => { onSet('sellos_cable', e.target.value); onSet('sellos_cable_manual', true); if (parseInt(e.target.value) > 0) onSet('sellos_plastico', 0) }} />
+          </div>
           <div><label style={lblG}>Sellos plastico</label><input type="number" inputMode="numeric" style={inp} value={mat.sellos_plastico} onChange={e => { onSet('sellos_plastico', e.target.value); if (parseInt(e.target.value) > 0) onSet('sellos_cable', 0) }} /></div>
           <div><label style={lblG}>Sellos botella</label><input type="number" inputMode="numeric" style={inp} value={mat.sello_botella} onChange={e => onSet('sello_botella', e.target.value)} /></div>
           <div><label style={lblG}>Fajas</label><input type="number" inputMode="numeric" style={inp} value={mat.fajas} onChange={e => onSet('fajas', e.target.value)} /></div>
@@ -793,7 +822,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           </div>
           </>)}
 
-          {renderMateriales(materiales, setMat, multiplicador, setMultiplicador)}
+          {renderMateriales(materiales, setMat, multiplicador, setMultiplicador, binsTotal)}
 
           <EditSeccion titulo="Devoluciones" color="#dc2626">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
@@ -938,7 +967,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                   <button onClick={() => agregarGuiaBloque(idx)} style={{ marginTop: '8px', background: 'none', border: '1px dashed #0369a1', color: '#0369a1', padding: '5px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Agregar guia</button>
                 </div>
 
-                {renderMateriales(b.materiales, (f, v) => setBloqueMat(idx, f, v), multiplicador, (m) => setBloqueMultiplicador(idx, m))}
+                {renderMateriales(b.materiales, (f, v) => setBloqueMat(idx, f, v), multiplicador, (m) => setBloqueMultiplicador(idx, m), b.guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0))}
 
                 <EditSeccion titulo="Devoluciones" color="#dc2626">
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
