@@ -2390,3 +2390,60 @@ ${(rc.por_cliente||[]).sort((a,b)=>b.lbs_recib-a.lbs_recib).map((c,i)=>{const p=
                     placeholder="Observaciones del aguaje..."
                     style={{ width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '12px', resize: 'vertical', fontFamily: 'inherit' }} />
                 </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button onClick={() => { setPasoGestor('lista'); setResumenCierre(null); setValidaciones(null) }}
+                    style={{ flex: 1, background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '10px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
+                  <button onClick={confirmarCierre} disabled={cargandoCierre}
+                    style={{ flex: 2, background: cargandoCierre ? '#9ca3af' : '#dc2626', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontSize: '13px', cursor: cargandoCierre ? 'not-allowed' : 'pointer', fontWeight: '600' }}>
+                    {cargandoCierre ? 'Cerrando...' : '🔒 Confirmar cierre'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {pasoGestor === 'nuevo' && (
+          <div>
+            {resumenCierre && (
+              <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '10px', padding: '14px', marginBottom: '20px' }}>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#15803d' }}>✅ Aguaje #{resumenCierre.aguaje?.numero} cerrado</div>
+                <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>El PDF se abrió para imprimir.</div>
+              </div>
+            )}
+            <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '20px' }}>
+              <div style={{ fontSize: '14px', fontWeight: '600', color: '#022847', marginBottom: '16px' }}>Crear nuevo aguaje</div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }}>Número de aguaje</label>
+                <input type="number" value={nuevoNumero} onChange={e => setNuevoNumero(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '18px', fontWeight: '700', color: '#022847' }} />
+              </div>
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }}>Año</label>
+                <div style={{ padding: '10px 12px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '16px', fontWeight: '600', color: '#374151' }}>{new Date().getFullYear()}</div>
+              </div>
+              {resumenCierre && (
+                <div style={{ background: '#f0f9ff', borderRadius: '8px', padding: '10px 12px', marginBottom: '16px', fontSize: '11px', color: '#0C447C' }}>
+                  💡 Las tarifas del aguaje #{resumenCierre.aguaje?.numero} se copiarán automáticamente.
+                </div>
+              )}
+              <button onClick={crearNuevoAguaje} disabled={cargandoCierre || !nuevoNumero}
+                style={{ width: '100%', background: cargandoCierre || !nuevoNumero ? '#9ca3af' : '#0D6CB0', color: '#fff', border: 'none', padding: '12px', borderRadius: '8px', fontSize: '14px', cursor: 'pointer', fontWeight: '600' }}>
+                {cargandoCierre ? 'Creando...' : `🚀 Crear aguaje #${nuevoNumero}`}
+              </button>
+            </div>
+            {!resumenCierre && (
+              <button onClick={() => setPasoGestor('lista')} style={{ width: '100%', background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '9px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', marginTop: '12px' }}>← Volver</button>
+            )}
+          </div>
+        )}
+
+      </div>
+    </div>
+  </div>
+)}
+
+      </div>
+    </div>
+  )
+}
