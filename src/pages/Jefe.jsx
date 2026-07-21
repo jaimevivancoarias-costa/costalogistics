@@ -108,7 +108,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     if (desps?.length) {
       const ids = desps.map(d => d.id)
       const [{ data: guias }, { data: dts }, { data: liqs }, { data: tars }] = await Promise.all([
-        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada, meta_devuelto, sal_devuelta, externo, tarifa_externa)').in('despacho_id', ids),
+        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada, meta_devuelto, sal_devuelta, externo, tarifa_externa, es_logistica_cliente)').in('despacho_id', ids),
         supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids),
         supabaseCL.from('liquidacion_despacho').select('id, despacho_id, transportista_id, total_pagar, standby, bins_transportados, aprobada, transportistas(placa, chofer_nombre)').in('despacho_id', ids),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
@@ -341,8 +341,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     const filas = desps.map(d => {
       const guiasD = dashGuias.filter(g => g.despacho_id === d.id)
       const dtsD = dashDTs.filter(dt => dt.despacho_id === d.id)
-      // Solo lo DESPACHADO (terrestre) — no el planificado de los carros marítimos.
-      const dtsTerr = dtsD.filter(dt => dt.tipo === 'terrestre')
+      // Solo lo DESPACHADO (terrestre) — no el planificado de los carros marítimos ni la logística cliente.
+      const dtsTerr = dtsD.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente)
       const lbs_recib = guiasD.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
       const lbs_prog = d.lbs_programadas || 0
       const meta = dtsTerr.reduce((s, dt) => s + (dt.meta_entregado || 0), 0)
@@ -363,7 +363,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       const liqsDesp = dashLiqs.filter(l => l.despacho_id === d.id)
       const standByPorDt = {}   // dtId -> monto efectivo
       const standByRawDt = {}   // dtId -> valor para el input (override si existe, si no el de la liquidación)
-      dashDTs.filter(dt => dt.despacho_id === d.id && dt.tipo === 'terrestre').forEach(dt => {
+      dashDTs.filter(dt => dt.despacho_id === d.id && dt.tipo === 'terrestre' && !dt.es_logistica_cliente).forEach(dt => {
         const liqStandby = liqsDesp.find(l => l.transportista_id === dt.transportista_id)?.standby || 0
         const tieneOverride = dt.standby_cliente !== null && dt.standby_cliente !== undefined
         standByPorDt[dt.id] = tieneOverride ? parseFloat(dt.standby_cliente) : liqStandby
@@ -373,17 +373,21 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       const guias = guiasD.map(g => {
         const dtId = g.despacho_transportista_id
         const esPrimera = guiasPorDT[dtId]?.[0] === g.id
+        const esLogCliente = !!g.despacho_transportistas?.es_logistica_cliente
         const metaDT = (g.despacho_transportistas?.meta_entregado || 0)
         const salDT = (g.despacho_transportistas?.sal_entregada || 0)
         const esExterno = !!g.despacho_transportistas?.externo
-        const tarifaLinea = esExterno
+        // Logística cliente: solo control, no se cobra (tarifa 0, sin stand by, sin meta/sal).
+        const tarifaLinea = esLogCliente ? 0 : (esExterno
           ? (g.despacho_transportistas?.tarifa_externa != null ? parseFloat(g.despacho_transportistas.tarifa_externa) : 0)
-          : tarifa_t_fila
+          : tarifa_t_fila)
+        const sbPlaca = esLogCliente ? 0 : (esPrimera ? (standByPorDt[dtId] || 0) : 0)
         return {
           numero_guia: g.numero_guia,
           placa: g.despacho_transportistas?.transportistas?.placa || '',
           dtId,
           externo: esExterno,
+          logCliente: esLogCliente,
           tarifa_linea: tarifaLinea,
           tarifaExternaRaw: g.despacho_transportistas?.tarifa_externa ?? '',
           finca: g.fincas?.nombre || '',
@@ -391,13 +395,13 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
           lbs_prog: g.lbs_programadas || 0,
           lbs_recib: g.lbs_recibidas || 0,
           dif: (g.lbs_recibidas || 0) - (g.lbs_programadas || 0),
-          meta: esPrimera ? metaDT : 0,
-          sal: esPrimera ? salDT : 0,
+          meta: (esPrimera && !esLogCliente) ? metaDT : 0,
+          sal: (esPrimera && !esLogCliente) ? salDT : 0,
           total: (g.lbs_recibidas || 0) * tarifaLinea,
           esPrimeraPlaca: esPrimera,
-          standByPlaca: esPrimera ? (standByPorDt[dtId] || 0) : 0,
+          standByPlaca: sbPlaca,
           standByRaw: standByRawDt[dtId] ?? '',
-          totalConStandBy: (g.lbs_recibidas || 0) * tarifaLinea + (esPrimera ? (standByPorDt[dtId] || 0) : 0),
+          totalConStandBy: (g.lbs_recibidas || 0) * tarifaLinea + sbPlaca,
         }
       })
       const metaEnGuias = guias.reduce((s, g) => s + (g.meta || 0), 0)
@@ -487,7 +491,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     const desps = dashDespachos.filter(d => d.cliente_id === clienteId && d.aguaje_id === aguajeId && (!fechasSet || fechasSet.has(d.fecha))).sort((a, b) => a.fecha.localeCompare(b.fecha))
     const despIds = desps.map(d => d.id)
     const lbs_programadas = desps.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
-    const dts = dashDTs.filter(dt => despIds.includes(dt.despacho_id) && dt.tipo === 'terrestre')
+    const dts = dashDTs.filter(dt => despIds.includes(dt.despacho_id) && dt.tipo === 'terrestre' && !dt.es_logistica_cliente)
     const dtsTodosTipos = dashDTs.filter(dt => despIds.includes(dt.despacho_id))
     const guiasCliente = dashGuias.filter(g => despIds.includes(g.despacho_id))
     const lbs_recibidas = guiasCliente.reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
@@ -1550,10 +1554,12 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'center', fontWeight: '600', color: '#0369a1' }}>{g.numero_guia}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'center' }}>
                               <div>{g.placa}</div>
-                              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', color: g.externo ? '#b45309' : '#9ca3af', cursor: 'pointer', marginTop: '2px' }}>
-                                <input type="checkbox" checked={!!g.externo} onChange={e => toggleExterno(g.dtId, e.target.checked)} style={{ margin: 0 }} />
-                                Externo
-                              </label>
+                              {g.logCliente
+                                ? <div style={{ fontSize: '8px', color: '#0e7490', fontWeight: '700', marginTop: '2px', letterSpacing: '0.03em' }}>LOG. CLIENTE · $0</div>
+                                : <label style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', color: g.externo ? '#b45309' : '#9ca3af', cursor: 'pointer', marginTop: '2px' }}>
+                                    <input type="checkbox" checked={!!g.externo} onChange={e => toggleExterno(g.dtId, e.target.checked)} style={{ margin: 0 }} />
+                                    Externo
+                                  </label>}
                             </td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'center' }}>{liqData.cliente?.nombre}</td>
                             <td style={{ padding: '4px 8px', border: '1px solid #dde1e6', textAlign: 'left' }}>{g.finca}{g.piscina ? ` Pisc. ${g.piscina}` : ''}</td>
