@@ -36,6 +36,9 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
   const [liqHasta, setLiqHasta] = useState('')
   const [dcClienteId, setDcClienteId] = useState('')
   const [dcViendo, setDcViendo] = useState(false)
+  const [dcFechasSel, setDcFechasSel] = useState(null) // null = todas
+  const [dcDesde, setDcDesde] = useState('')
+  const [dcHasta, setDcHasta] = useState('')
   const [precios, setPrecios] = useState([])
   const [editandoPrecios, setEditandoPrecios] = useState(false)
   const [preciosEdit, setPreciosEdit] = useState({})
@@ -473,13 +476,13 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
   }
 
   // ─── COMPUTAR DETALLE DE COSTOS ──────────────────────────────────────────────
-  function computarDetalleCostos(clienteId) {
+  function computarDetalleCostos(clienteId, fechasSet = null) {
     const cliente = clientes.find(c => c.id === clienteId)
     const tarifa = dashTarifas.find(t => t.cliente_id === clienteId)
     const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
     const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
     const aguajeId = aguajeSeleccionado?.id || aguajeActivo?.id
-    const desps = dashDespachos.filter(d => d.cliente_id === clienteId && d.aguaje_id === aguajeId).sort((a, b) => a.fecha.localeCompare(b.fecha))
+    const desps = dashDespachos.filter(d => d.cliente_id === clienteId && d.aguaje_id === aguajeId && (!fechasSet || fechasSet.has(d.fecha))).sort((a, b) => a.fecha.localeCompare(b.fecha))
     const despIds = desps.map(d => d.id)
     const lbs_programadas = desps.reduce((s, d) => s + (d.lbs_programadas || 0), 0)
     const dts = dashDTs.filter(dt => despIds.includes(dt.despacho_id) && dt.tipo === 'terrestre')
@@ -627,6 +630,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     const fP = n => (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     const fL = n => (n || 0).toLocaleString('es-EC')
     const fN = n => (n || 0).toLocaleString()
+    const corteTxt = dcHayCorte ? dcFechasActivas.map(f => { const p = f.split('T')[0].split('-'); return `${p[2]}/${p[1]}` }).join(', ') : ''
   
     const filasM = [
       { label: 'Sacos de Hielo', tarifa: dcData.precios.sacos_hielo, cant: dcData.cant.sacos_hielo, total: dcData.costos.sacos_hielo },
@@ -666,6 +670,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px">Detalle de Costos — Servicio de Logística</div>
       <div style="font-size:17px;font-weight:700;color:#022847">${dcData.cliente?.nombre}</div>
       <div style="font-size:11px;color:#6b7280;margin-top:2px">Aguaje #${aguajeParaReportes?.numero} / ${aguajeParaReportes?.anio || new Date().getFullYear()}</div>
+      ${corteTxt ? `<div style="font-size:11px;color:#b45309;margin-top:3px;font-weight:700">Corte de fechas: ${corteTxt}</div>` : ''}
     </div>
     <div style="text-align:right">
       <div style="font-size:10px;color:#9ca3af;margin-bottom:2px">Tarifa terrestre</div>
@@ -871,7 +876,11 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
   const liqFechasActivas = liqDataFull ? ((liqFechasSel && liqFechasSel.size) ? liqFechasDisp.filter(f => liqFechasSel.has(f)) : liqFechasDisp) : []
   const liqHayCorte = !!liqDataFull && liqFechasActivas.length > 0 && liqFechasActivas.length < liqFechasDisp.length
   const liqData = liqDataFull ? (liqHayCorte ? filtrarLiqPorFechas(liqDataFull, new Set(liqFechasActivas)) : liqDataFull) : null
-  const dcData = dcViendo && dcClienteId ? computarDetalleCostos(dcClienteId) : null
+  const dcAguajeId = aguajeSeleccionado?.id || aguajeActivo?.id
+  const dcFechasDisp = dcViendo && dcClienteId ? [...new Set(dashDespachos.filter(d => d.cliente_id === dcClienteId && d.aguaje_id === dcAguajeId).map(d => d.fecha))].sort() : []
+  const dcFechasActivas = dcFechasDisp.length ? ((dcFechasSel && dcFechasSel.size) ? dcFechasDisp.filter(f => dcFechasSel.has(f)) : dcFechasDisp) : []
+  const dcHayCorte = dcFechasDisp.length > 0 && dcFechasActivas.length > 0 && dcFechasActivas.length < dcFechasDisp.length
+  const dcData = dcViendo && dcClienteId ? computarDetalleCostos(dcClienteId, dcHayCorte ? new Set(dcFechasActivas) : null) : null
   const liqJambeliRows = liqData?.maritimoDetalle?.filter(z => z.zona === 'Jambeli') || []
   const liqPunaRows = liqData?.maritimoDetalle?.filter(z => z.zona === 'Puna') || []
   const liqTotalCM = liqJambeliRows.reduce((s, z) => s + z.total, 0)
@@ -1661,7 +1670,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
             </div>
             <div style={{ flex: 1, minWidth: '200px' }}>
               <label style={lbl}>Seleccionar cliente</label>
-                <select style={inp} value={dcClienteId} onChange={e => { setDcClienteId(e.target.value); setDcViendo(false) }}>
+                <select style={inp} value={dcClienteId} onChange={e => { setDcClienteId(e.target.value); setDcViendo(false); setDcFechasSel(null); setDcDesde(''); setDcHasta('') }}>
                   <option value="">Seleccionar cliente...</option>
                   {clientes.filter(c => dashDespachos.some(d => d.cliente_id === c.id && d.aguaje_id === (aguajeSeleccionado?.id || aguajeActivo?.id))).map(c => (
                     <option key={c.id} value={c.id}>{c.nombre}</option>
@@ -1683,6 +1692,54 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                 ⚙ Precios unitarios
               </button>}
             </div>
+            {dcViendo && dcFechasDisp.length > 1 && (() => {
+              const ddmm = f => { const p = f.split('T')[0].split('-'); return `${p[2]}/${p[1]}` }
+              const setRango = (desde, hasta) => {
+                setDcDesde(desde); setDcHasta(hasta)
+                if (desde && hasta) {
+                  const lo = desde <= hasta ? desde : hasta, hi = desde <= hasta ? hasta : desde
+                  setDcFechasSel(new Set(dcFechasDisp.filter(f => f >= lo && f <= hi)))
+                }
+              }
+              const toggleFecha = fe => {
+                const base = new Set(dcFechasActivas)
+                if (base.has(fe)) base.delete(fe); else base.add(fe)
+                setDcFechasSel(base)
+              }
+              return (
+                <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#022847' }}>Corte por fechas</span>
+                    <span style={{ fontSize: '11px', color: '#6b7280' }}>Desde</span>
+                    <select value={dcDesde} onChange={e => setRango(e.target.value, dcHasta)} style={{ padding: '6px 10px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px' }}>
+                      <option value="">—</option>
+                      {dcFechasDisp.map(f => <option key={f} value={f}>{ddmm(f)}</option>)}
+                    </select>
+                    <span style={{ fontSize: '11px', color: '#6b7280' }}>Hasta</span>
+                    <select value={dcHasta} onChange={e => setRango(dcDesde, e.target.value)} style={{ padding: '6px 10px', border: '1px solid #d1d5db', borderRadius: '7px', fontSize: '12px' }}>
+                      <option value="">—</option>
+                      {dcFechasDisp.map(f => <option key={f} value={f}>{ddmm(f)}</option>)}
+                    </select>
+                    <button onClick={() => { setDcFechasSel(null); setDcDesde(''); setDcHasta('') }}
+                      style={{ padding: '6px 12px', border: '1px solid #0D6CB0', background: dcHayCorte ? '#fff' : '#0D6CB0', color: dcHayCorte ? '#0D6CB0' : '#fff', borderRadius: '7px', fontSize: '12px', cursor: 'pointer', fontWeight: 500 }}>
+                      Todos
+                    </button>
+                    {dcHayCorte && <span style={{ fontSize: '11px', color: '#0D6CB0', fontWeight: 600 }}>Mostrando {dcFechasActivas.length} de {dcFechasDisp.length} días</span>}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
+                    {dcFechasDisp.map(f => {
+                      const on = dcFechasActivas.includes(f)
+                      return (
+                        <button key={f} onClick={() => toggleFecha(f)}
+                          style={{ padding: '4px 12px', borderRadius: '20px', border: `1px solid ${on ? '#022847' : '#d1d5db'}`, background: on ? '#022847' : '#fff', color: on ? '#fff' : '#6b7280', fontSize: '12px', cursor: 'pointer', fontWeight: 500 }}>
+                          {ddmm(f)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })()}
             {dcViendo && dcData && dcData.tarifa_t === 0 && (
               <div style={{ background: '#fef2f2', border: '0.5px solid #fca5a5', borderRadius: '10px', padding: '14px 18px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -2333,60 +2390,3 @@ ${(rc.por_cliente||[]).sort((a,b)=>b.lbs_recib-a.lbs_recib).map((c,i)=>{const p=
                     placeholder="Observaciones del aguaje..."
                     style={{ width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '12px', resize: 'vertical', fontFamily: 'inherit' }} />
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button onClick={() => { setPasoGestor('lista'); setResumenCierre(null); setValidaciones(null) }}
-                    style={{ flex: 1, background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '10px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>Cancelar</button>
-                  <button onClick={confirmarCierre} disabled={cargandoCierre}
-                    style={{ flex: 2, background: cargandoCierre ? '#9ca3af' : '#dc2626', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontSize: '13px', cursor: cargandoCierre ? 'not-allowed' : 'pointer', fontWeight: '600' }}>
-                    {cargandoCierre ? 'Cerrando...' : '🔒 Confirmar cierre'}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {pasoGestor === 'nuevo' && (
-          <div>
-            {resumenCierre && (
-              <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '10px', padding: '14px', marginBottom: '20px' }}>
-                <div style={{ fontSize: '13px', fontWeight: '700', color: '#15803d' }}>✅ Aguaje #{resumenCierre.aguaje?.numero} cerrado</div>
-                <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>El PDF se abrió para imprimir.</div>
-              </div>
-            )}
-            <div style={{ background: '#fff', borderRadius: '12px', border: '0.5px solid #e5e7eb', padding: '20px' }}>
-              <div style={{ fontSize: '14px', fontWeight: '600', color: '#022847', marginBottom: '16px' }}>Crear nuevo aguaje</div>
-              <div style={{ marginBottom: '12px' }}>
-                <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }}>Número de aguaje</label>
-                <input type="number" value={nuevoNumero} onChange={e => setNuevoNumero(e.target.value)}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '18px', fontWeight: '700', color: '#022847' }} />
-              </div>
-              <div style={{ marginBottom: '16px' }}>
-                <label style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginBottom: '4px', fontWeight: '500' }}>Año</label>
-                <div style={{ padding: '10px 12px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '16px', fontWeight: '600', color: '#374151' }}>{new Date().getFullYear()}</div>
-              </div>
-              {resumenCierre && (
-                <div style={{ background: '#f0f9ff', borderRadius: '8px', padding: '10px 12px', marginBottom: '16px', fontSize: '11px', color: '#0C447C' }}>
-                  💡 Las tarifas del aguaje #{resumenCierre.aguaje?.numero} se copiarán automáticamente.
-                </div>
-              )}
-              <button onClick={crearNuevoAguaje} disabled={cargandoCierre || !nuevoNumero}
-                style={{ width: '100%', background: cargandoCierre || !nuevoNumero ? '#9ca3af' : '#0D6CB0', color: '#fff', border: 'none', padding: '12px', borderRadius: '8px', fontSize: '14px', cursor: 'pointer', fontWeight: '600' }}>
-                {cargandoCierre ? 'Creando...' : `🚀 Crear aguaje #${nuevoNumero}`}
-              </button>
-            </div>
-            {!resumenCierre && (
-              <button onClick={() => setPasoGestor('lista')} style={{ width: '100%', background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '9px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', marginTop: '12px' }}>← Volver</button>
-            )}
-          </div>
-        )}
-
-      </div>
-    </div>
-  </div>
-)}
-
-      </div>
-    </div>
-  )
-}
