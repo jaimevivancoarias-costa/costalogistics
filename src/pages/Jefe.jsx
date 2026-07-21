@@ -940,7 +940,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                 <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right">${f.sal || '—'}</td>
                 <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap;color:#0e7490">${f.stand_by ? '$ ' + fP(f.stand_by) : '—'}</td>
                 <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap">$ ${f.tarifa_t.toFixed(4)}</td>
-                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(f.total_t)}</td>
+                <td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(f.total_t + (f.stand_by || 0))}</td>
                 ${liqData.tarifa_m > 0 ? `<td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;white-space:nowrap">$ ${f.tarifa_m.toFixed(4)}</td><td style="padding:5px 8px;border:1px solid #dde1e6;text-align:right;font-weight:600;white-space:nowrap">$ ${fP(f.total_m)}</td>` : ''}
               </tr>
             `).join('')}
@@ -953,7 +953,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
               <td style="padding:6px 8px;border:1px solid #ccc;text-align:right">${liqData.totales.sal || '—'}</td>
               <td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap;color:#0e7490">$ ${fP(liqData.totales.stand_by)}</td>
               <td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${liqData.tarifa_t.toFixed(4)}</td>
-              <td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${fP(liqData.totales.total_t)}</td>
+              <td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${fP(liqData.totales.total_t + liqData.totales.stand_by)}</td>
               ${liqData.tarifa_m > 0 ? `<td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${liqData.tarifa_m.toFixed(4)}</td><td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">$ ${fP(liqData.totales.total_m)}</td>` : ''}
             </tr>
           </tbody>
@@ -973,9 +973,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
           <div style="color:#B5D4F4;font-size:13px;font-weight:700">TOTAL ${liqData.cliente?.nombre?.toUpperCase()} — AGUAJE #${aguajeParaReportes?.numero}</div>
           <div style="display:flex;gap:32px">
             <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Lbs recibidas</div><div style="font-size:16px;font-weight:700;color:#fff">${fL(liqData.totales.lbs_recib)}</div></div>
-            <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Logística terrestre</div><div style="font-size:18px;font-weight:700;color:#fff;white-space:nowrap">$ ${fP(liqData.totales.total_t)}</div></div>
+            <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Logística terrestre${liqData.totales.stand_by > 0 ? ' (incl. stand by)' : ''}</div><div style="font-size:18px;font-weight:700;color:#fff;white-space:nowrap">$ ${fP(liqData.totales.total_t + liqData.totales.stand_by)}</div></div>
             ${liqData.tarifa_m > 0 ? `<div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Transporte marítimo</div><div style="font-size:18px;font-weight:700;color:#fff;white-space:nowrap">$ ${fP(liqData.totales.total_m)}</div></div>` : ''}
-            ${liqData.totales.stand_by > 0 ? `<div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Stand by</div><div style="font-size:18px;font-weight:700;color:#fff;white-space:nowrap">$ ${fP(liqData.totales.stand_by)}</div></div>` : ''}
             <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">TOTAL GENERAL</div><div style="font-size:20px;font-weight:700;color:#fde047;white-space:nowrap">$ ${fP(liqData.totales.total_t + liqData.totales.total_m + liqData.totales.stand_by)}</div></div>
           </div>
         </div>
@@ -1418,7 +1417,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                                 style={{ width: '70px', textAlign: 'right', border: f.tarifaOverride ? '1px solid #ca8a04' : '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
                             ) : `$ ${f.tarifa_t.toFixed(4)}`}
                           </td>
-                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(f.total_t)}</td>
+                          <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '600', whiteSpace: 'nowrap' }}>$ {fmt(f.total_t + (f.stand_by || 0))}</td>
                           {liqData.tarifa_m > 0 && <>
                             <td style={{ padding: '5px 8px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap', background: f.tarifaMOverride ? '#fef9c3' : 'transparent' }}>
                               {!soloLectura ? (
@@ -1440,7 +1439,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                         <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right' }}>{liqData.totales.sal || '—'}</td>
                         <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap', color: '#0e7490' }}>$ {fmt(liqData.totales.stand_by)}</td>
                         <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {liqData.tarifa_t.toFixed(4)}</td>
-                        <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.total_t)}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.total_t + liqData.totales.stand_by)}</td>
                         {liqData.tarifa_m > 0 && <>
                           <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {liqData.tarifa_m.toFixed(4)}</td>
                           <td style={{ padding: '6px 8px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.total_m)}</td>
