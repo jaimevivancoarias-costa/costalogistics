@@ -701,11 +701,11 @@ export default function NuevoDespacho() {
                               </div>
                               <div>
                                 <label style={lbl}>Lbs programadas</label>
-                                <input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setCarro(maritimo.finca_id, gi, ci, 'lbs_programadas', e.target.value); setCarro(maritimo.finca_id, gi, ci, 'bins', b); setCarro(maritimo.finca_id, gi, ci, 'sacos_hielo', b * multiplicador); setCarro(maritimo.finca_id, gi, ci, 'sellos_cable', b * 4); setCarro(maritimo.finca_id, gi, ci, 'sellos_plastico', 0) }} placeholder="0" />
+                                <input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setCarro(maritimo.finca_id, gi, ci, 'lbs_programadas', e.target.value); setCarro(maritimo.finca_id, gi, ci, 'bins', b); if (!carro.sacos_hielo_manual) setCarro(maritimo.finca_id, gi, ci, 'sacos_hielo', b * multiplicador); if (!carro.sellos_cable_manual) setCarro(maritimo.finca_id, gi, ci, 'sellos_cable', b * 4); setCarro(maritimo.finca_id, gi, ci, 'sellos_plastico', 0) }} placeholder="0" />
                               </div>
                               <div>
                                 <label style={lbl}>Bins (auto)</label>
-                                <input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setCarro(maritimo.finca_id, gi, ci, 'bins', e.target.value); setCarro(maritimo.finca_id, gi, ci, 'sacos_hielo', b * multiplicador); setCarro(maritimo.finca_id, gi, ci, 'sellos_cable', b * 4); setCarro(maritimo.finca_id, gi, ci, 'sellos_plastico', 0) }} placeholder="0" />
+                                <input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setCarro(maritimo.finca_id, gi, ci, 'bins', e.target.value); if (!carro.sacos_hielo_manual) setCarro(maritimo.finca_id, gi, ci, 'sacos_hielo', b * multiplicador); if (!carro.sellos_cable_manual) setCarro(maritimo.finca_id, gi, ci, 'sellos_cable', b * 4); setCarro(maritimo.finca_id, gi, ci, 'sellos_plastico', 0) }} placeholder="0" />
                               </div>
                             </div>
                             {/* Materiales */}
@@ -722,12 +722,26 @@ export default function NuevoDespacho() {
                                   { label: 'Kavetas conicas', field: 'kavetas_conicas' },
                                   { label: 'Metabisulfito (kg)', field: 'meta_entregado' },
                                   { label: 'Sal (kg)', field: 'sal_entregada' },
-                                ].map(({ label, field }) => (
+                                ].map(({ label, field }) => {
+                                  const esAuto = field === 'sacos_hielo' || field === 'sellos_cable'
+                                  const manual = carro[field + '_manual']
+                                  const bins = parseInt(carro.bins) || 0
+                                  return (
                                   <div key={field}>
-                                    <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>{label}</label>
-                                    <input type="number" style={inp} value={carro[field] || ''} onChange={e => setCarro(maritimo.finca_id, gi, ci, field, e.target.value)} placeholder="0" />
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px', minHeight: '15px' }}>
+                                      <label style={{ fontSize: '10px', color: '#3B6D11', fontWeight: '500' }}>{label}</label>
+                                      {esAuto && (
+                                        <span style={{ display: 'inline-flex', border: '1px solid #cbd5e1', borderRadius: '5px', overflow: 'hidden' }}>
+                                          <button type="button" onClick={() => { setCarro(maritimo.finca_id, gi, ci, field + '_manual', false); setCarro(maritimo.finca_id, gi, ci, field, field === 'sacos_hielo' ? bins * multiplicador : bins * 4) }} style={{ padding: '0 5px', fontSize: '8px', border: 'none', cursor: 'pointer', fontWeight: '600', background: !manual ? '#022847' : '#fff', color: !manual ? '#fff' : '#64748b' }}>Auto</button>
+                                          <button type="button" onClick={() => setCarro(maritimo.finca_id, gi, ci, field + '_manual', true)} style={{ padding: '0 5px', fontSize: '8px', border: 'none', cursor: 'pointer', fontWeight: '600', background: manual ? '#022847' : '#fff', color: manual ? '#fff' : '#64748b' }}>Manual</button>
+                                        </span>
+                                      )}
+                                    </div>
+                                    <input type="number" style={{ ...inp, background: (esAuto && !manual) ? '#eef2f6' : '#fff' }} value={carro[field] || ''} disabled={esAuto && !manual}
+                                      onChange={e => { setCarro(maritimo.finca_id, gi, ci, field, e.target.value); if (esAuto) setCarro(maritimo.finca_id, gi, ci, field + '_manual', true) }} placeholder="0" />
                                   </div>
-                                ))}
+                                  )
+                                })}
                               </div>
                               <div style={{ marginTop: '8px' }}>
                                 <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>Observacion</label>
