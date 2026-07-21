@@ -452,6 +452,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   }
 
   // ---------- Modo edicion (un transportista existente) ----------
+  const [esLogisticaCliente, setEsLogisticaCliente] = useState(!!transportistaExistente?.es_logistica_cliente)
   const [choferNombreDespacho, setChoferNombreDespacho] = useState(transportistaExistente?.chofer_nombre_despacho || '')
   const [choferCedula, setChoferCedula] = useState(transportistaExistente?.transportistas?.chofer_cedula || '')
   const [choferCelular, setChoferCelular] = useState(transportistaExistente?.transportistas?.chofer_celular || '')
@@ -614,7 +615,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       if (guias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
       setLoading(true)
       const { sacos_hielo_manual: _smhE, sellos_cable_manual: _scmE, ...materialesDB } = materiales
-      await supabaseCL.from('despacho_transportistas').update({ ...materialesDB, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null }).eq('id', transportistaExistente.id)
+      await supabaseCL.from('despacho_transportistas').update({ ...materialesDB, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null, es_logistica_cliente: esLogisticaCliente }).eq('id', transportistaExistente.id)
       await supabaseCL.from('transportistas').update({ chofer_cedula: choferCedula || null, chofer_celular: choferCelular || null }).eq('id', transportistaExistente.transportista_id)
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
       const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).single()
@@ -752,6 +753,13 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
             </div>
           )}
           {!modoMateriales && (<>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', background: esLogisticaCliente ? '#ecfeff' : '#f9fafb', border: `1px solid ${esLogisticaCliente ? '#0e7490' : '#e5e7eb'}`, borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', cursor: 'pointer' }}>
+            <input type="checkbox" checked={esLogisticaCliente} onChange={e => setEsLogisticaCliente(e.target.checked)} style={{ margin: 0 }} />
+            <div>
+              <div style={{ fontSize: '12px', fontWeight: '600', color: '#0e5566' }}>Es logística cliente (transporte del cliente)</div>
+              <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '1px' }}>Solo control (chofer, guía, lbs). No suma materiales, no se cobra en liquidación ni detalle.</div>
+            </div>
+          </label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px', marginBottom: '14px' }}>
             <div>
               <label style={lblV}>Placa</label>
@@ -1883,7 +1891,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     const fmt = n => `$${(n || 0).toFixed(2)}`
     const liqAprobada = liqs.filter(l => l.aprobada)
     const hayLiqAprobada = liqAprobada.length > 0
-    const lbsRecibidasTotalGeneral = dts.filter(dt => dt.tipo === 'terrestre').flatMap(dt => dt.guias || []).reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
+    const lbsRecibidasTotalGeneral = dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).flatMap(dt => dt.guias || []).reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
 
     const matText = (obj) => {
       const items = [
@@ -1895,7 +1903,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       return items.length ? items.map(([l, v]) => `${l} ${v}`).join(' · ') : ''
     }
 
-    const guiasHTML = dts.filter(dt => dt.tipo === 'terrestre').map(dt => {
+    const guiasHTML = dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).map(dt => {
       const guias = dt.guias || []
       const binsTotal = guias.reduce((s, g) => s + (g.bins || 0), 0)
       return `
@@ -2009,7 +2017,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Fecha</div><div style="font-size:13px;font-weight:600;color:#111827">${d.fecha}</div></div>
       <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Lbs programadas</div><div style="font-size:13px;font-weight:600;color:#111827">${(d.lbs_programadas || 0).toLocaleString()}</div></div>
       <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Lbs recibidas</div><div style="font-size:13px;font-weight:600;color:#15803d">${lbsRecibidasTotalGeneral.toLocaleString()}</div></div>
-      <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Transportistas</div><div style="font-size:13px;font-weight:600;color:#111827">${dts.filter(dt => dt.tipo === 'terrestre').length}</div></div>
+      <div><div style="font-size:9px;color:#c1c5cb;margin-bottom:3px">Transportistas</div><div style="font-size:13px;font-weight:600;color:#111827">${dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).length}</div></div>
     </div>
   </div>
 
@@ -2618,6 +2626,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                             return lbsRecibidasDt > 0 && <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{lbsRecibidasDt.toLocaleString()} lbs</span>
                                           })()}
                                           {dt.tipo === 'logistica_propia_chofer' && <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>Externo</span>}
+                                          {dt.es_logistica_cliente && <span style={{ background: '#ecfeff', color: '#0e5566', fontSize: '10px', padding: '2px 8px', borderRadius: '20px', fontWeight: '600' }}>Logística cliente</span>}
                                         </div>
                                         <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px', marginLeft: '18px' }}>
                                           {[dt.transportistas?.chofer_cedula ? `CI ${dt.transportistas.chofer_cedula}` : null, dt.transportistas?.chofer_celular || null].filter(Boolean).join(' · ')}
@@ -2711,7 +2720,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                           {(() => {
                             const carrosMaritimos = (carrosMaritimosPorDespacho[d.id] || [])
                             const hayMaritimo = carrosMaritimos.length > 0
-                            const hayTerrestre = dts.filter(dt => dt.tipo === 'terrestre').length > 0
+                            const hayTerrestre = dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).length > 0
                             if (!hayMaritimo || !hayTerrestre) return null
                             const campos = [
                               { label: 'Bins', mKey: 'bins_total', tKey: 'bins_total', soloInfo: false },
@@ -2741,19 +2750,19 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                             campos.forEach(c => {
                               if (c.mKey === 'bins_total') {
                                 planificado[c.mKey] = carrosMaritimos.reduce((s, x) => s + (parseInt(x.bins_total) || 0), 0)
-                                despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre').flatMap(dt => dt.guias || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+                                despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).flatMap(dt => dt.guias || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
                               } else {
                                 planificado[c.mKey] = carrosMaritimos.reduce((s, x) => s + (parseInt(x[c.mKey]) || 0), 0)
-                                despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre').reduce((s, x) => s + (parseInt(x[c.tKey]) || 0), 0)
+                                despachado[c.tKey] = dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).reduce((s, x) => s + (parseInt(x[c.tKey]) || 0), 0)
                               }
                             })
                             const devuelto = {}
                             campos.forEach(c => {
                               if (c.mKey === 'bins_total') {
-                                devuelto[c.mKey] = dts.filter(dt => dt.tipo === 'terrestre').reduce((s, x) => s + (parseInt(x.bins_devueltos) || 0), 0)
+                                devuelto[c.mKey] = dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).reduce((s, x) => s + (parseInt(x.bins_devueltos) || 0), 0)
                               } else {
                                 const devKey = DEVOLUCION_MAP[c.tKey]
-                                devuelto[c.mKey] = devKey ? dts.filter(dt => dt.tipo === 'terrestre').reduce((s, x) => s + (parseInt(x[devKey]) || 0), 0) : 0
+                                devuelto[c.mKey] = devKey ? dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).reduce((s, x) => s + (parseInt(x[devKey]) || 0), 0) : 0
                               }
                             })
                             const filas = campos.filter(c => planificado[c.mKey] > 0 || despachado[c.tKey] > 0 || devuelto[c.mKey] > 0).map(c => ({
@@ -2800,7 +2809,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                           })()}
                           {mostrandoLogisticaPropia === d.id && (<FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas} datosExistentes={logisticaPropiaData[d.id] || null} choferesExistentes={dts.filter(dt => dt.tipo === 'logistica_propia_chofer')} onGuardado={() => { setMostrandoLogisticaPropia(null); cargarDespachos() }} onCancelar={() => setMostrandoLogisticaPropia(null)} />)}
 
-                          {dts.filter(dt => dt.tipo === 'terrestre').length > 0 && (
+                          {dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).length > 0 && (
                             <div id={`despacho-liq-${d.id}`} style={{ borderTop: '0.5px solid #e5e7eb', paddingTop: '16px', marginTop: '16px' }}>
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                                 <div style={{ fontSize: '12px', fontWeight: '600', color: '#713f12', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -2808,7 +2817,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                   {todasAprobadas && <span style={{ marginLeft: '8px', background: '#EAF3DE', color: '#27500A', fontSize: '10px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span>}
                                 </div>
                                 <div style={{ display: 'flex', gap: '6px' }}>
-                                  {dts.filter(dt => dt.tipo === 'terrestre').length > 0 && (
+                                  {dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).length > 0 && (
                                     <button onClick={() => generarPDFTerrestre(d, dts, liqs, aguaje)}
                                       style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>
                                       🖨 Imprimir terrestre
@@ -2818,7 +2827,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 </div>
                               </div>
                               {mostrandoLiq === d.id ? (
-                                <FormLiquidacionDespacho despacho={d} transportistasDespacho={dts.filter(dt => dt.tipo === 'terrestre')} onGuardado={() => { setMostrandoLiq(null); cargarDespachos(); onLiquidacionGuardada?.() }} onCancelar={() => setMostrandoLiq(null)} />
+                                <FormLiquidacionDespacho despacho={d} transportistasDespacho={dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente)} onGuardado={() => { setMostrandoLiq(null); cargarDespachos(); onLiquidacionGuardada?.() }} onCancelar={() => setMostrandoLiq(null)} />
                               ) : liqs.length > 0 ? (
                                 <div>
                                   {liqs.map((l, i) => (
