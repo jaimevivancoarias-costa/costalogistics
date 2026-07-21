@@ -572,13 +572,11 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     }).filter(dia => dia.chofers.length > 0).sort((a, b) => a.fecha.localeCompare(b.fecha))
     const totalStandByTransp = transportePorDia.reduce((s, d) => s + d.standByDia, 0)
     const totalBinsTransp = transportePorDia.reduce((s, d) => s + d.binsDia, 0)
-    const ingreso_bruto = desps.reduce((s, d) => {
-      const guiasD = dashGuias.filter(g => g.despacho_id === d.id)
-      const lbsD = guiasD.reduce((s2, g) => s2 + (g.lbs_recibidas || 0), 0)
-      const tieneOverrideT = d.tarifa_terrestre_override !== null && d.tarifa_terrestre_override !== undefined
-      const tarifaEfectiva = tieneOverrideT ? parseFloat(d.tarifa_terrestre_override) : tarifa_t
-      return s + lbsD * tarifaEfectiva
-    }, 0)
+    // Ingreso bruto = mismo valor de "Logística terrestre" de la liquidación por cliente
+    // (guía por guía, respetando tarifas externas + stand by cobrado al cliente), para que cuadren exactos.
+    const _liqCalc = computarLiquidacion(clienteId)
+    const _liqCut = fechasSet ? filtrarLiqPorFechas(_liqCalc, fechasSet) : _liqCalc
+    const ingreso_bruto = _liqCut.totales.total_t + _liqCut.totales.stand_by
     const gastos_admin = ingreso_bruto * pctAdmin
     const utilidad_operativa = ingreso_bruto - total_materiales_con_izaje - total_transporte
     // El 1% de gastos administrativos se resta ANTES de repartir 50/50
@@ -692,7 +690,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     <div style="background:#022847;border-radius:8px;padding:10px 14px">
       <div style="font-size:9px;color:#B5D4F4;text-transform:uppercase;margin-bottom:4px">Ingreso bruto</div>
       <div style="font-size:18px;font-weight:700;color:#fff">$ ${fP(dcData.ingreso_bruto)}</div>
-      <div style="font-size:10px;color:#B5D4F4;margin-top:3px">${fL(dcData.lbs_recibidas)} lbs × $ ${dcData.tarifa_t.toFixed(4)}</div>
+      <div style="font-size:10px;color:#B5D4F4;margin-top:3px">= Logística terrestre de la liquidación</div>
     </div>
   </div>
   
@@ -1813,7 +1811,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                   <div style={{ background: '#022847', borderRadius: '10px', padding: '14px 18px' }}>
                     <div style={{ fontSize: '10px', color: '#B5D4F4', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>Ingreso bruto</div>
                     <div style={{ fontSize: '22px', fontWeight: '700', color: '#fff' }}>$ {fmt(dcData.ingreso_bruto)}</div>
-                    <div style={{ fontSize: '11px', color: '#B5D4F4', marginTop: '4px' }}>{fmtLbs(dcData.lbs_recibidas)} lbs × $ {dcData.tarifa_t.toFixed(4)}</div>
+                    <div style={{ fontSize: '11px', color: '#B5D4F4', marginTop: '4px' }}>= Logística terrestre de la liquidación</div>
                   </div>
                 </div>
                 <div style={{ marginBottom: '24px' }}>
