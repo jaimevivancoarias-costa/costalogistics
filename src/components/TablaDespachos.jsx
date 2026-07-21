@@ -2585,8 +2585,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                               {!soloLectura && mostrandoFormTransp !== d.id && (
                                 <div style={{ display: 'flex', gap: '8px' }}>
                                   <button onClick={() => { setMostrandoFormTransp(d.id); setEditandoTransp(null) }} style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>+ Agregar transportista</button>
-                                  {d.estado !== 'finalizado' && (<button onClick={() => setMostrandoLogisticaPropia(d.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>🚚 Logística cliente</button>)}
-                                  {d.estado === 'finalizado' && !dts.filter(dt => dt.tipo === 'terrestre').length && (<button onClick={() => setMostrandoLogisticaPropia(d.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>Editar logística cliente</button>)}
+                                  <button onClick={() => setMostrandoLogisticaPropia(d.id)} style={{ background: 'none', border: '1px solid #d1d5db', color: '#6b7280', padding: '6px 14px', borderRadius: '7px', fontSize: '12px', cursor: 'pointer' }}>{logisticaPropiaData[d.id] ? 'Editar logística cliente' : '🚚 Logística cliente'}</button>
                                 </div>
                               )}
                             </div>
