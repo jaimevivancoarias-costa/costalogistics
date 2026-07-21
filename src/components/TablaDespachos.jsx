@@ -95,6 +95,7 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
           sacos_hielo: c.sacos_hielo || '',
           sacos_hielo_manual: true,
           sellos_cable: c.sellos_cable || '',
+          sellos_cable_manual: true,
           sellos_plastico: c.sellos_plastico || '',
           sello_botella: c.sello_botella || '',
           fajas: c.fajas || '',
@@ -245,8 +246,8 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
                 : <SearchSelect options={piscinasPorFinca[carro.finca_id] || []} value={carro.piscina_id || ''} onChange={v => setCarro(ci, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
               }
             </div>
-            <div><label style={lbl}>Lbs programadas</label><input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setCarro(ci, 'lbs_programadas', e.target.value); setCarro(ci, 'bins', b); if (!carro.sacos_hielo_manual) setCarro(ci, 'sacos_hielo', b * multiplicador); setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
-            <div><label style={lbl}>Bins (auto)</label><input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setCarro(ci, 'bins', e.target.value); if (!carro.sacos_hielo_manual) setCarro(ci, 'sacos_hielo', b * multiplicador); setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
+            <div><label style={lbl}>Lbs programadas</label><input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setCarro(ci, 'lbs_programadas', e.target.value); setCarro(ci, 'bins', b); if (!carro.sacos_hielo_manual) setCarro(ci, 'sacos_hielo', b * multiplicador); if (!carro.sellos_cable_manual) setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
+            <div><label style={lbl}>Bins (auto)</label><input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setCarro(ci, 'bins', e.target.value); if (!carro.sacos_hielo_manual) setCarro(ci, 'sacos_hielo', b * multiplicador); if (!carro.sellos_cable_manual) setCarro(ci, 'sellos_cable', b * 4); setCarro(ci, 'sellos_plastico', 0) }} placeholder="0" /></div>
           </div>
           <div style={{ background: '#EAF3DE', borderRadius: '6px', padding: '10px' }}>
             <div style={{ fontSize: '10px', fontWeight: '600', color: '#27500A', textTransform: 'uppercase', marginBottom: '8px' }}>Materiales</div>
@@ -261,12 +262,26 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
                 { label: 'Kavetas cónicas', field: 'kavetas_conicas' },
                 { label: 'Metabisulfito (kg)', field: 'meta_entregado' },
                 { label: 'Sal (kg)', field: 'sal_entregada' },
-              ].map(({ label, field }) => (
+              ].map(({ label, field }) => {
+                const esAuto = field === 'sacos_hielo' || field === 'sellos_cable'
+                const manual = carro[field + '_manual']
+                const bins = parseInt(carro.bins) || 0
+                return (
                 <div key={field}>
-                  <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>{label}</label>
-                  <input type="number" style={inp} value={carro[field] || ''} onChange={e => { setCarro(ci, field, e.target.value); if (field === 'sacos_hielo') setCarro(ci, 'sacos_hielo_manual', true) }} placeholder="0" />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px', minHeight: '15px' }}>
+                    <label style={{ fontSize: '10px', color: '#3B6D11', fontWeight: '500' }}>{label}</label>
+                    {esAuto && (
+                      <span style={{ display: 'inline-flex', border: '1px solid #cbd5e1', borderRadius: '5px', overflow: 'hidden' }}>
+                        <button type="button" onClick={() => { setCarro(ci, field + '_manual', false); setCarro(ci, field, field === 'sacos_hielo' ? bins * multiplicador : bins * 4) }} style={{ padding: '0 5px', fontSize: '8px', border: 'none', cursor: 'pointer', fontWeight: '600', background: !manual ? '#022847' : '#fff', color: !manual ? '#fff' : '#64748b' }}>Auto</button>
+                        <button type="button" onClick={() => setCarro(ci, field + '_manual', true)} style={{ padding: '0 5px', fontSize: '8px', border: 'none', cursor: 'pointer', fontWeight: '600', background: manual ? '#022847' : '#fff', color: manual ? '#fff' : '#64748b' }}>Manual</button>
+                      </span>
+                    )}
+                  </div>
+                  <input type="number" style={{ ...inp, background: (esAuto && !manual) ? '#eef2f6' : '#fff' }} value={carro[field] || ''} disabled={esAuto && !manual}
+                    onChange={e => { setCarro(ci, field, e.target.value); if (esAuto) setCarro(ci, field + '_manual', true) }} placeholder="0" />
                 </div>
-              ))}
+                )
+              })}
               <div style={{ gridColumn: 'span 4' }}>
                 <label style={{ display: 'block', fontSize: '10px', color: '#3B6D11', marginBottom: '2px', fontWeight: '500' }}>Observacion</label>
                 <input type="text" style={inp} value={carro.observacion || ''} onChange={e => setCarro(ci, 'observacion', e.target.value)} placeholder="Notas del carro..." />
