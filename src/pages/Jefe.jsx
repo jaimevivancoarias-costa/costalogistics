@@ -634,7 +634,9 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     const fP = n => (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     const fL = n => (n || 0).toLocaleString('es-EC')
     const fN = n => (n || 0).toLocaleString()
-    const corteTxt = dcHayCorte ? dcFechasActivas.map(f => { const p = f.split('T')[0].split('-'); return `${p[2]}/${p[1]}` }).join(', ') : ''
+    const _ddmm = f => { const p = f.split('T')[0].split('-'); return `${p[2]}/${p[1]}` }
+    const rangoTxt = dcFechasActivas.length ? (dcFechasActivas[0] === dcFechasActivas[dcFechasActivas.length - 1] ? `Fecha: ${_ddmm(dcFechasActivas[0])}` : `Del ${_ddmm(dcFechasActivas[0])} al ${_ddmm(dcFechasActivas[dcFechasActivas.length - 1])}`) : ''
+    const corteTxt = dcHayCorte ? dcFechasActivas.map(_ddmm).join(', ') : ''
   
     const filasM = [
       { label: 'Sacos de Hielo', tarifa: dcData.precios.sacos_hielo, cant: dcData.cant.sacos_hielo, total: dcData.costos.sacos_hielo },
@@ -674,7 +676,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px">Detalle de Costos — Servicio de Logística</div>
       <div style="font-size:17px;font-weight:700;color:#022847">${dcData.cliente?.nombre}</div>
       <div style="font-size:11px;color:#6b7280;margin-top:2px">Aguaje #${aguajeParaReportes?.numero} / ${aguajeParaReportes?.anio || new Date().getFullYear()}</div>
-      ${corteTxt ? `<div style="font-size:11px;color:#b45309;margin-top:3px;font-weight:700">Corte de fechas: ${corteTxt}</div>` : ''}
+      ${rangoTxt ? `<div style="font-size:11px;color:#0C447C;margin-top:3px;font-weight:700">${rangoTxt}</div>` : ''}
+      ${corteTxt ? `<div style="font-size:10px;color:#b45309;margin-top:2px">Corte: ${corteTxt}</div>` : ''}
     </div>
     <div style="text-align:right">
       <div style="font-size:10px;color:#9ca3af;margin-bottom:2px">Tarifa terrestre</div>
@@ -1792,6 +1795,11 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                     <div style={{ fontSize: '11px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Servicio de Logística</div>
                     <div style={{ fontSize: '18px', fontWeight: '700', color: '#022847' }}>{dcData.cliente?.nombre}</div>
                     <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>Aguaje #{aguajeMostrado?.numero}</div>
+                    {dcFechasActivas.length > 0 && (() => {
+                      const ddmm = f => { const p = f.split('T')[0].split('-'); return `${p[2]}/${p[1]}` }
+                      const a = dcFechasActivas[0], b = dcFechasActivas[dcFechasActivas.length - 1]
+                      return <div style={{ fontSize: '12px', color: '#0C447C', marginTop: '3px', fontWeight: 600 }}>{a === b ? `Fecha: ${ddmm(a)}` : `Del ${ddmm(a)} al ${ddmm(b)}`}</div>
+                    })()}
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontSize: '11px', color: '#9ca3af', marginBottom: '4px' }}>Tarifa terrestre</div>
