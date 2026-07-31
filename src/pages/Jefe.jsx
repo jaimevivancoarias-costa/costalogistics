@@ -627,6 +627,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       detalle, total_cm, total_av,
       guiasTransporte: guiasConTotal,
       transportePorDia, totalStandByTransp, totalBinsTransp,
+      total_transporte_liquidado: liqsCliente.reduce((s, l) => s + (parseFloat(l.total_pagar) || 0), 0),
       maritimoDetalle, maritimo_cm, maritimo_pacific,
     }
   }
@@ -769,6 +770,10 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
         <td class="r" style="color:#0e7490">${dcData.totalStandByTransp ? '$ ' + fP(dcData.totalStandByTransp) : '—'}</td>
         <td class="r">$ ${fP(dcData.total_transporte)}</td>
       </tr>
+      ${Math.abs(dcData.total_transporte_liquidado - dcData.total_transporte) > 0.005 ? `<tr>
+        <td colspan="3" style="color:#6b7280;font-style:italic;font-size:9px">Referencia — Pagado al transportista (liquidación completa, incl. viáticos/trasbordos/bins devueltos)</td>
+        <td class="r" style="color:#6b7280;font-size:10px">$ ${fP(dcData.total_transporte_liquidado)}</td>
+      </tr>` : ''}
       <tr style="background:#f0f4f8">
         <td colspan="3" style="font-weight:600">UTILIDAD OPERATIVA</td>
         <td class="r" style="font-weight:700">$ ${fP(dcData.utilidad_operativa)}</td>
@@ -1978,6 +1983,12 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                         <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', color: '#0e7490' }}>{dcData.totalStandByTransp ? `$ ${fmt(dcData.totalStandByTransp)}` : '—'}</td>
                         <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(dcData.total_transporte)}</td>
                       </tr>
+                      {Math.abs(dcData.total_transporte_liquidado - dcData.total_transporte) > 0.005 && (
+                        <tr style={{ background: '#fff' }}>
+                          <td colSpan={3} style={{ padding: '5px 10px', border: '1px solid #dde1e6', color: '#6b7280', fontStyle: 'italic', fontSize: '10px' }}>Referencia — Pagado al transportista (liquidación completa, incl. viáticos/trasbordos/bins devueltos)</td>
+                          <td style={{ padding: '5px 10px', border: '1px solid #dde1e6', textAlign: 'right', color: '#6b7280', whiteSpace: 'nowrap', fontSize: '11px' }}>$ {fmt(dcData.total_transporte_liquidado)}</td>
+                        </tr>
+                      )}
                       <tr style={{ background: '#f0f4f8' }}>
                         <td colSpan={3} style={{ padding: '6px 10px', border: '1px solid #ccc', fontWeight: '600' }}>UTILIDAD OPERATIVA</td>
                         <td style={{ padding: '6px 10px', border: '1px solid #ccc', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(dcData.utilidad_operativa)}</td>
