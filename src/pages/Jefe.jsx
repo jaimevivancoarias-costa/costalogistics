@@ -110,7 +110,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       const [{ data: guias }, { data: dts }, { data: liqs }, { data: tars }] = await Promise.all([
         supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada, meta_devuelto, sal_devuelta, externo, tarifa_externa, es_logistica_cliente)').in('despacho_id', ids),
         supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids),
-        supabaseCL.from('liquidacion_despacho').select('id, despacho_id, transportista_id, total_pagar, standby, bins_transportados, aprobada, transportistas(placa, chofer_nombre)').in('despacho_id', ids),
+        supabaseCL.from('liquidacion_despacho').select('id, despacho_id, transportista_id, total_pagar, standby, bins_transportados, bins_adicionales, tarifa_bin, aprobada, transportistas(placa, chofer_nombre)').in('despacho_id', ids),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
       ])
       setDashGuias(guias || [])
@@ -537,13 +537,16 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     const reverso_izaje_val = parseFloat(reversoIzaje[clienteId] || 0)
     const total_materiales_con_izaje = total_materiales + izaje_total
     const liqsCliente = dashLiqs.filter(l => despIds.includes(l.despacho_id))
-    const total_transporte = liqsCliente.reduce((s, l) => s + (l.total_pagar || 0), 0)
+    // En el Detalle de costos el transporte = solo bins × tarifa + stand by
+    // (sin trasbordos, viáticos ni descuento por bins devueltos).
+    const valorTransporte = l => ((parseFloat(l.bins_transportados) || 0) + (parseFloat(l.bins_adicionales) || 0)) * (l.tarifa_bin != null ? parseFloat(l.tarifa_bin) : 28.84) + (parseFloat(l.standby) || 0)
+    const total_transporte = liqsCliente.reduce((s, l) => s + valorTransporte(l), 0)
     const guiasConTotal = (() => {
       const result = []
       desps.forEach(d => {
         const guiasDesp = dashGuias.filter(g => g.despacho_id === d.id)
         const liqDesp = dashLiqs.filter(l => l.despacho_id === d.id)
-        const totalLiqDesp = liqDesp.reduce((s, l) => s + (l.total_pagar || 0), 0)
+        const totalLiqDesp = liqDesp.reduce((s, l) => s + valorTransporte(l), 0)
         const totalBinsDesp = guiasDesp.reduce((s, g) => s + (g.bins || 0), 0)
         guiasDesp.forEach(g => {
           const proporcion = totalBinsDesp > 0 ? (g.bins || 0) / totalBinsDesp : 1 / (guiasDesp.length || 1)
@@ -552,7 +555,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       })
       return result.sort((a, b) => a.fecha.localeCompare(b.fecha))
     })()
-    // Transporte por día → chofer → guías (el total del chofer = su Total a pagar real, cuadra con las liquidaciones)
+    // Transporte por día → chofer → guías (total del chofer = bins × tarifa + stand by, sin trasbordo/viático/bins devueltos)
     const dtToTransp = {}
     dashDTs.forEach(dt => { dtToTransp[dt.id] = dt.transportista_id })
     const transportePorDia = desps.map(d => {
@@ -564,7 +567,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
           nombre: l.transportistas?.chofer_nombre || '—',
           placa: l.transportistas?.placa || '',
           standby: parseFloat(l.standby) || 0,
-          total: parseFloat(l.total_pagar) || 0,
+          total: valorTransporte(l),
           bins: binsCh,
           guias: guiasCh.map(g => ({ numero: g.numero_guia, bins: g.bins || 0 })),
         }
