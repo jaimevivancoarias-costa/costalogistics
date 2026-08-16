@@ -278,28 +278,42 @@ export default function Materiales({ embed = false }) {
     const cli = filtroCliente ? (clientesAguaje.find(c => c[0] === filtroCliente)?.[1] || '') : 'Todos los clientes'
     const fechas = invData.rows.map(r => r.fecha)
     const rango = fechas.length ? `${ddmm(fechas[0])} — ${ddmm(fechas[fechas.length - 1])}` : ''
-    const th = (t, cs) => `<th${cs ? ` colspan="${cs}"` : ''}>${t}</th>`
-    const filas = invData.rows.map(r => `<tr>
-      <td>${ddmm(r.fecha)}</td><td>${r.cliente}</td><td>${r.finca}</td>
-      <td class="r">${fmtN(r.lbs_prog)}</td><td class="r">${fmtN(r.lbs_recib)}</td><td class="r">${fmtN(r.dif)}</td>
-      ${matCols.map(c => { const m = r.mats[c.key]; return `<td class="r">${m.desp}</td><td class="r">${m.dev || 0}</td><td class="r">${m.dan || 0}</td><td class="r">${m.util}</td>` }).join('')}
+    const th = (t, cs, st) => `<th${cs ? ` colspan="${cs}"` : ''}${st ? ` style="${st}"` : ''}>${t}</th>`
+    const gb = i => i % 2 ? '#0b5566' : '#0e7490'
+    const matHdr = matCols.map((c, i) => th(c.label.toUpperCase(), 4, `background:${gb(i)};border-left:2px solid #fff`)).join('')
+    const matSub = matCols.map((c, i) => ['Desp.', 'Devu.', 'Dañad.', 'Util.'].map((h, j) => `<th style="background:${gb(i)}${j === 0 ? ';border-left:2px solid #fff' : ''}">${h}</th>`).join('')).join('')
+    const filas = invData.rows.map((r, ri) => `<tr class="${ri % 2 ? 'alt' : ''}">
+      <td>${ddmm(r.fecha)}</td><td>${r.cliente}</td><td class="fi">${r.finca}</td>
+      <td class="r lb">${fmtN(r.lbs_prog)}</td><td class="r">${fmtN(r.lbs_recib)}</td><td class="r" style="color:${r.dif < 0 ? '#b91c1c' : '#15803d'}">${fmtN(r.dif)}</td>
+      ${matCols.map(c => { const m = r.mats[c.key]; return `<td class="r g">${m.desp || ''}</td><td class="r" style="color:${m.dev ? '#b91c1c' : '#bbb'}">${m.dev || 0}</td><td class="r" style="color:${m.dan ? '#b45309' : '#bbb'}">${m.dan || 0}</td><td class="r u">${m.util}</td>` }).join('')}
     </tr>`).join('')
-    const totm = matCols.map(c => { const m = invData.tot.mats[c.key]; return `<td class="r">${m.desp}</td><td class="r">${m.dev}</td><td class="r">${m.dan}</td><td class="r">${m.util}</td>` }).join('')
-    const cuadre = matCols.map(c => { const m = invData.tot.mats[c.key]; const ini = inicialPorMat[c.key] || 0; return `<tr><td>${c.label}</td><td class="r">${fmtN(ini)}</td><td class="r">${m.desp}</td><td class="r">${m.dan}</td><td class="r">${m.dev}</td><td class="r">${m.util}</td><td class="r"><b>${fmtN(ini - m.util)}</b></td></tr>` }).join('')
+    const totm = matCols.map(c => { const m = invData.tot.mats[c.key]; return `<td class="r g">${m.desp}</td><td class="r">${m.dev}</td><td class="r">${m.dan}</td><td class="r u2">${m.util}</td>` }).join('')
+    const inicialHTML = matCols.map(c => `<tr><td>${c.label}</td><td class="r"><b>${fmtN(inicialPorMat[c.key] || 0)}</b></td></tr>`).join('')
+    const cuadre = matCols.map(c => { const m = invData.tot.mats[c.key]; const ini = inicialPorMat[c.key] || 0; const saldo = ini - m.util; return `<tr><td><b>${c.label}</b></td><td class="r" style="color:#185FA5">${fmtN(m.plan)}</td><td class="r">${fmtN(ini)}</td><td class="r">${m.desp}</td><td class="r" style="color:#b45309">${m.dan}</td><td class="r" style="color:#b91c1c">${m.dev}</td><td class="r"><b>${m.util}</b></td><td class="r" style="font-weight:bold;color:${saldo < 0 ? '#b91c1c' : saldo > 0 ? '#15803d' : '#555'}">${fmtN(saldo)}</td></tr>` }).join('')
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Control de Sellos</title>
-      <style>body{font-family:Arial,sans-serif;color:#111;margin:20px;font-size:10px}h1{font-size:15px;color:#022847;margin:0 0 2px}.s{color:#5b6b7b;font-size:10px;margin:0 0 12px}.sec{font-size:11px;font-weight:bold;color:#022847;margin:16px 0 6px}
-      table{width:100%;border-collapse:collapse}th{background:#022847;color:#fff;padding:4px 6px;font-size:9px}
-      td{padding:3px 6px;border-bottom:0.5px solid #eee}.r{text-align:right}tfoot td{background:#064979;color:#fff;font-weight:bold}
+      <style>body{font-family:Arial,Helvetica,sans-serif;color:#1a2733;margin:22px;font-size:10px}
+      h1{font-size:16px;color:#022847;margin:0 0 2px}.s{color:#5b6b7b;font-size:10px;margin:0 0 14px}
+      .sec{font-size:11px;font-weight:bold;color:#022847;text-transform:uppercase;letter-spacing:.04em;margin:18px 0 6px;border-left:3px solid #0e7490;padding-left:8px}
+      table{width:100%;border-collapse:collapse}
+      th{background:#022847;color:#fff;padding:5px 6px;font-size:9px;font-weight:600}
+      td{padding:4px 6px;border-bottom:0.5px solid #eef2f6}.r{text-align:right}.fi{color:#555}
+      tr.alt td{background:#f7f9fb}td.g{border-left:1.5px solid #dfe6ee}td.lb{border-left:1.5px solid #dfe6ee;color:#185FA5}
+      td.u{font-weight:bold;color:#0C447C;background:#eef4fa}tr.alt td.u{background:#e6eef8}
+      tfoot td{background:#064979;color:#fff;font-weight:bold;font-size:10px}tfoot td.u2{background:#0C447C}
+      .mini{width:auto}.mini th,.mini td{padding:4px 14px}
       @media print{@page{size:A4 landscape;margin:1cm}}</style></head><body>
       <h1>Control de Sellos — ${cli}</h1><p class="s">Aguaje #${ag?.numero} / ${ag?.anio}${rango ? ` · ${rango}` : ''}</p>
+      <div class="sec">Inventario inicial (aguaje)</div>
+      <table class="mini"><thead><tr><th>Material</th><th>Inicial + reposiciones</th></tr></thead><tbody>${inicialHTML}</tbody></table>
+      <div class="sec">Detalle por despacho</div>
       <table><thead>
-        <tr>${th('DESPACHO', 3)}${th('LIBRAS', 3)}${matCols.map(c => th(c.label.toUpperCase(), 4)).join('')}</tr>
-        <tr>${['Fecha', 'Cliente', 'Finca', 'Prog.', 'Recib.', 'Dif.'].map(h => th(h)).join('')}${matCols.map(() => ['Desp.', 'Devu.', 'Dañad.', 'Util.'].map(h => th(h)).join('')).join('')}</tr>
+        <tr>${th('DESPACHO', 3)}${th('LIBRAS', 3, 'border-left:2px solid #fff')}${matHdr}</tr>
+        <tr>${['Fecha', 'Cliente', 'Finca'].map(h => th(h)).join('')}${['Prog.', 'Recib.', 'Dif.'].map((h, j) => `<th${j === 0 ? ' style="border-left:2px solid #fff"' : ''}>${h}</th>`).join('')}${matSub}</tr>
       </thead><tbody>${filas}</tbody>
       <tfoot><tr><td colspan="3">TOTAL</td><td class="r">${fmtN(invData.tot.lbs_prog)}</td><td class="r">${fmtN(invData.tot.lbs_recib)}</td><td class="r">${fmtN(invData.tot.dif)}</td>${totm}</tr></tfoot>
       </table>
-      <div class="sec">CUADRE DE SELLOS (Saldo = Inicial − Utilizado)</div>
-      <table><thead><tr>${['Material', 'Inicial', 'Despachado', 'Dañados', 'Devuelto', 'Utilizado', 'Saldo'].map(h => th(h)).join('')}</tr></thead><tbody>${cuadre}</tbody></table>
+      <div class="sec">Cuadre de sellos · Saldo = Inicial − Utilizado</div>
+      <table><thead><tr>${['Material', 'Planificado', 'Inicial', 'Despachado', 'Dañados', 'Devuelto', 'Utilizado', 'Saldo'].map(h => th(h)).join('')}</tr></thead><tbody>${cuadre}</tbody></table>
       </body></html>`
     const w = window.open('', '_blank'); if (!w) return
     w.document.write(html); w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
@@ -733,14 +747,14 @@ export default function Materiales({ embed = false }) {
                   <tr style={{ background: '#022847', color: '#fff' }}>
                     <th colSpan={3} style={{ padding: '6px 8px', textAlign: 'left', fontSize: 10, fontWeight: 500 }}>DESPACHO</th>
                     <th colSpan={3} style={{ padding: '6px 8px', textAlign: 'center', fontSize: 10, fontWeight: 500, borderLeft: '1px solid #1e4d8c' }}>LIBRAS</th>
-                    {matCols.map(c => <th key={c.key} colSpan={4} style={{ padding: '6px 8px', textAlign: 'center', fontSize: 10, fontWeight: 500, borderLeft: '1px solid #1e4d8c', background: '#0e7490' }}>{c.label.toUpperCase()}</th>)}
+                    {matCols.map((c, gi) => <th key={c.key} colSpan={4} style={{ padding: '6px 8px', textAlign: 'center', fontSize: 10, fontWeight: 500, borderLeft: '2px solid #fff', background: gi % 2 ? '#0b5566' : '#0e7490' }}>{c.label.toUpperCase()}</th>)}
                   </tr>
                   <tr style={{ background: '#eef4fa', color: '#0C447C', fontSize: 9.5 }}>
                     <th style={{ padding: '5px 8px', textAlign: 'left', fontWeight: 600 }}>Fecha</th>
                     <th style={{ padding: '5px 8px', textAlign: 'left', fontWeight: 600 }}>Cliente</th>
                     <th style={{ padding: '5px 8px', textAlign: 'left', fontWeight: 600 }}>Finca</th>
                     <th style={{ ...cNum, fontWeight: 600, borderLeft: bl }}>Prog.</th><th style={{ ...cNum, fontWeight: 600 }}>Recib.</th><th style={{ ...cNum, fontWeight: 600 }}>Dif.</th>
-                    {matCols.map(c => <Fragment key={c.key}><th style={{ ...cNum, fontWeight: 600, borderLeft: bl }}>Desp.</th><th style={{ ...cNum, fontWeight: 600 }}>Devuel.</th><th style={{ ...cNum, fontWeight: 600, color: '#b45309' }}>Dañad.</th><th style={{ ...cNum, fontWeight: 600 }}>Utiliz.</th></Fragment>)}
+                    {matCols.map(c => <Fragment key={c.key}><th style={{ ...cNum, fontWeight: 600, borderLeft: '1.5px solid #d3e0ea' }}>Desp.</th><th style={{ ...cNum, fontWeight: 600 }}>Devuel.</th><th style={{ ...cNum, fontWeight: 600, color: '#b45309' }}>Dañad.</th><th style={{ ...cNum, fontWeight: 600, background: '#e6eef8' }}>Utiliz.</th></Fragment>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -750,7 +764,7 @@ export default function Materiales({ embed = false }) {
                       <td style={{ padding: '5px 8px' }}>{r.cliente}</td>
                       <td style={{ padding: '5px 8px' }}>{r.finca}</td>
                       <td style={{ ...cNum, color: '#185FA5', borderLeft: bl }}>{fmtN(r.lbs_prog)}</td><td style={cNum}>{fmtN(r.lbs_recib)}</td><td style={{ ...cNum, color: r.dif < 0 ? '#A32D2D' : '#15803d' }}>{r.dif > 0 ? '+' : ''}{fmtN(r.dif)}</td>
-                      {matCols.map(c => { const m = r.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: bl }}>{m.desp}</td><td style={{ ...cNum, color: m.dev ? '#A32D2D' : '#c9ced4' }}>{m.dev || 0}</td><td style={{ ...cNum, color: m.dan ? '#b45309' : '#c9ced4' }}>{m.dan || 0}</td><td style={{ ...cNum, fontWeight: 600, color: '#0C447C' }}>{m.util}</td></Fragment> })}
+                      {matCols.map(c => { const m = r.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '1.5px solid #d3e0ea' }}>{m.desp || ''}</td><td style={{ ...cNum, color: m.dev ? '#A32D2D' : '#d1d5db' }}>{m.dev || 0}</td><td style={{ ...cNum, color: m.dan ? '#b45309' : '#d1d5db' }}>{m.dan || 0}</td><td style={{ ...cNum, fontWeight: 600, color: '#0C447C', background: i % 2 ? '#eaf1f9' : '#f2f6fb' }}>{m.util}</td></Fragment> })}
                     </tr>
                   ))}
                 </tbody>
@@ -758,7 +772,7 @@ export default function Materiales({ embed = false }) {
                   <tr style={{ background: '#064979', color: '#fff', fontWeight: 700 }}>
                     <td colSpan={3} style={{ padding: '7px 8px' }}>TOTAL</td>
                     <td style={{ ...cNum, borderLeft: '1px solid #1e4d8c' }}>{fmtN(inv.tot.lbs_prog)}</td><td style={cNum}>{fmtN(inv.tot.lbs_recib)}</td><td style={{ ...cNum, color: '#F09595' }}>{fmtN(inv.tot.dif)}</td>
-                    {matCols.map(c => { const m = inv.tot.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '1px solid #1e4d8c' }}>{m.desp}</td><td style={cNum}>{m.dev}</td><td style={cNum}>{m.dan}</td><td style={cNum}>{m.util}</td></Fragment> })}
+                    {matCols.map(c => { const m = inv.tot.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '2px solid #1e4d8c' }}>{m.desp}</td><td style={cNum}>{m.dev}</td><td style={cNum}>{m.dan}</td><td style={{ ...cNum, background: '#0C447C' }}>{m.util}</td></Fragment> })}
                   </tr>
                 </tfoot>
               </table>
