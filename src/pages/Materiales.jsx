@@ -229,23 +229,25 @@ export default function Materiales({ embed = false }) {
     const rows = desps.map(d => {
       const gs = guias.filter(g => g.despacho_id === d.id)
       const terr = dts.filter(x => x.despacho_id === d.id && x.tipo === 'terrestre')
+      const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
       const lbs_prog = gs.reduce((s, g) => s + (parseFloat(g.lbs_programadas) || 0), 0)
       const lbs_recib = gs.reduce((s, g) => s + (parseFloat(g.lbs_recibidas) || 0), 0)
       const mats = {}
       matSel.forEach(k => {
         const c = SELLOS_CAMPOS.find(x => x.key === k)
+        const plan = carros.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
         const desp = terr.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
         const dev = terr.reduce((s, x) => s + (parseInt(x[c.dev]) || 0), 0)
         const dan = terr.reduce((s, x) => s + (parseInt(x[c.dan]) || 0), 0)
-        mats[k] = { desp, dev, dan, util: desp + dan - dev }
+        mats[k] = { plan, desp, dev, dan, util: desp + dan - dev }
       })
       return { id: d.id, fecha: d.fecha, cliente: d.clientes?.nombre || '', finca: d.fincas?.nombre || '', lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, mats }
     })
     const tot = { lbs_prog: 0, lbs_recib: 0, mats: {} }
-    matSel.forEach(k => tot.mats[k] = { desp: 0, dev: 0, dan: 0, util: 0 })
+    matSel.forEach(k => tot.mats[k] = { plan: 0, desp: 0, dev: 0, dan: 0, util: 0 })
     rows.forEach(r => {
       tot.lbs_prog += r.lbs_prog; tot.lbs_recib += r.lbs_recib
-      matSel.forEach(k => { const m = r.mats[k]; tot.mats[k].desp += m.desp; tot.mats[k].dev += m.dev; tot.mats[k].dan += m.dan; tot.mats[k].util += m.util })
+      matSel.forEach(k => { const m = r.mats[k]; tot.mats[k].plan += m.plan; tot.mats[k].desp += m.desp; tot.mats[k].dev += m.dev; tot.mats[k].dan += m.dan; tot.mats[k].util += m.util })
     })
     tot.dif = tot.lbs_recib - tot.lbs_prog
     return { rows, tot }
@@ -443,6 +445,7 @@ export default function Materiales({ embed = false }) {
               {fincasAguaje.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
             </select>
           </div>
+          {subvista !== 'inventario' && (
           <div>
             <label style={{ display: 'block', fontSize: 11, color: '#6b7280', marginBottom: 4 }}>Material</label>
             <select value={filtroMaterial} onChange={e => setFiltroMaterial(e.target.value)}
@@ -451,6 +454,7 @@ export default function Materiales({ embed = false }) {
               {finalRows.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
             </select>
           </div>
+          )}
         </div>
 
         {subvista === 'materiales' && (loading ? (
@@ -677,6 +681,38 @@ export default function Materiales({ embed = false }) {
               <button onClick={() => exportarInventarioPDF(inv, matCols, ddmm)} style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: '#022847', color: '#fff', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>🖨 Imprimir PDF</button>
             </div>
 
+            {/* Inventario inicial + reposiciones (al inicio) */}
+            <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden', marginBottom: 14 }}>
+              <div style={{ background: '#0e7490', color: '#fff', padding: '9px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>Inventario inicial + reposiciones</div>
+                  <div style={{ fontSize: 11, opacity: 0.9 }}>Cantidad entregada al inicio del aguaje (y reposiciones). De aquí se resta lo utilizado.</div>
+                </div>
+                <span style={{ fontSize: 11.5, background: 'rgba(255,255,255,0.18)', border: '1px solid rgba(255,255,255,0.5)', padding: '3px 10px', borderRadius: 20, fontWeight: 600 }}>Aguaje {aguajeSel?.numero} — {aguajeSel?.anio}</span>
+              </div>
+              {matCols.map(c => {
+                const total = inicialPorMat[c.key] || 0
+                const misEntradas = entradas.filter(e => e.material_key === c.key)
+                return (
+                  <div key={c.key} style={{ borderTop: '0.5px solid #e5e7eb', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: '#0C447C', minWidth: 120 }}>{c.label}</span>
+                    <span style={{ fontSize: 13 }}>Total: <b>{fmtN(total)}</b></span>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: 1 }}>
+                      {misEntradas.map(e => (
+                        <span key={e.id} style={{ fontSize: 11.5, background: '#eef4fa', color: '#0C447C', padding: '3px 8px', borderRadius: 20, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          +{fmtN(e.cantidad)}
+                          <button onClick={() => quitarEntrada(e.id)} style={{ border: 'none', background: 'none', color: '#0C447C', cursor: 'pointer', fontSize: 12, padding: 0, lineHeight: 1 }}>×</button>
+                        </span>
+                      ))}
+                    </div>
+                    <input type="number" value={nuevaEntrada[c.key] ?? ''} onChange={e => setNuevaEntrada(p => ({ ...p, [c.key]: e.target.value }))} placeholder="cantidad"
+                      style={{ width: 90, border: '1px solid #9db8d4', borderRadius: 6, padding: '5px 8px', fontSize: 12 }} />
+                    <button onClick={() => agregarEntrada(c.key)} style={{ padding: '5px 12px', borderRadius: 6, border: 'none', background: '#022847', color: '#fff', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>+ Agregar</button>
+                  </div>
+                )
+              })}
+            </div>
+
             {/* Resumen lbs */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 14 }}>
               {[['Lbs programadas', inv.tot.lbs_prog, '#022847'], ['Lbs recibidas', inv.tot.lbs_recib, '#022847'], ['Diferencia', inv.tot.dif, inv.tot.dif < 0 ? '#A32D2D' : '#15803d']].map(([lbl, val, col]) => (
@@ -728,35 +764,6 @@ export default function Materiales({ embed = false }) {
               </table>
             </div>
 
-            {/* Inventario inicial + reposiciones */}
-            <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden', marginBottom: 16 }}>
-              <div style={{ background: '#0e7490', color: '#fff', padding: '9px 16px' }}>
-                <div style={{ fontSize: 13.5, fontWeight: 600 }}>Inventario inicial + reposiciones</div>
-                <div style={{ fontSize: 11, opacity: 0.9 }}>Cantidad entregada al inicio del aguaje (y reposiciones). De aquí se resta lo utilizado.</div>
-              </div>
-              {matCols.map(c => {
-                const total = inicialPorMat[c.key] || 0
-                const misEntradas = entradas.filter(e => e.material_key === c.key)
-                return (
-                  <div key={c.key} style={{ borderTop: '0.5px solid #e5e7eb', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: '#0C447C', minWidth: 120 }}>{c.label}</span>
-                    <span style={{ fontSize: 13 }}>Total: <b>{fmtN(total)}</b></span>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: 1 }}>
-                      {misEntradas.map(e => (
-                        <span key={e.id} style={{ fontSize: 11.5, background: '#eef4fa', color: '#0C447C', padding: '3px 8px', borderRadius: 20, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                          +{fmtN(e.cantidad)}
-                          <button onClick={() => quitarEntrada(e.id)} style={{ border: 'none', background: 'none', color: '#0C447C', cursor: 'pointer', fontSize: 12, padding: 0, lineHeight: 1 }}>×</button>
-                        </span>
-                      ))}
-                    </div>
-                    <input type="number" value={nuevaEntrada[c.key] ?? ''} onChange={e => setNuevaEntrada(p => ({ ...p, [c.key]: e.target.value }))} placeholder="cantidad"
-                      style={{ width: 90, border: '1px solid #9db8d4', borderRadius: 6, padding: '5px 8px', fontSize: 12 }} />
-                    <button onClick={() => agregarEntrada(c.key)} style={{ padding: '5px 12px', borderRadius: 6, border: 'none', background: '#022847', color: '#fff', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>+ Agregar</button>
-                  </div>
-                )
-              })}
-            </div>
-
             {/* Cuadre de sellos */}
             <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden' }}>
               <div style={{ background: '#022847', color: '#fff', padding: '9px 16px' }}>
@@ -766,6 +773,7 @@ export default function Materiales({ embed = false }) {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead><tr style={{ background: '#eef4fa', color: '#0C447C' }}>
                   <th style={{ textAlign: 'left', padding: '6px 16px', fontWeight: 500 }}>Material</th>
+                  <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Planificado</th>
                   <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Inicial</th>
                   <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Despachado</th>
                   <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Dañados</th>
@@ -781,6 +789,7 @@ export default function Materiales({ embed = false }) {
                     return (
                       <tr key={c.key} style={{ borderTop: '0.5px solid #f0f2f5' }}>
                         <td style={{ padding: '8px 16px', fontWeight: 500 }}>{c.label}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 12px', color: '#185FA5' }}>{fmtN(m.plan)}</td>
                         <td style={{ textAlign: 'right', padding: '8px 12px' }}>{fmtN(ini)}</td>
                         <td style={{ textAlign: 'right', padding: '8px 12px', color: '#022847' }}>{fmtN(m.desp)}</td>
                         <td style={{ textAlign: 'right', padding: '8px 12px', color: m.dan ? '#b45309' : '#c9ced4' }}>{fmtN(m.dan)}</td>
