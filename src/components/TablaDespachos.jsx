@@ -471,7 +471,12 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     sellos_plastico_devueltos: transportistaExistente?.sellos_plastico_devueltos || 0,
     sellos_botella_devueltos: transportistaExistente?.sellos_botella_devueltos || 0,
     fajas_devueltas: transportistaExistente?.fajas_devueltas || 0,
-    sacos_hielo_devueltos: transportistaExistente?.sacos_hielo_devueltos || 0, observacion: transportistaExistente?.observacion || '',
+    sacos_hielo_devueltos: transportistaExistente?.sacos_hielo_devueltos || 0,
+    sellos_cable_danados: transportistaExistente?.sellos_cable_danados || 0,
+    sellos_plastico_danados: transportistaExistente?.sellos_plastico_danados || 0,
+    sellos_botella_danados: transportistaExistente?.sellos_botella_danados || 0,
+    fajas_danadas: transportistaExistente?.fajas_danadas || 0,
+    observacion: transportistaExistente?.observacion || '',
   })
   const [guias, setGuias] = useState(
     transportistaExistente?.guias?.length > 0
@@ -531,7 +536,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     return {
       key: `${Date.now()}-${Math.random()}`,
       transportistaId: '', choferNombreDespacho: '', choferCedula: '', choferCelular: '', mostrandoNuevaPlaca: false,
-      materiales: { sacos_hielo_manual: false, sellos_cable_manual: false, sacos_hielo: 0, sellos_cable: 0, sellos_plastico: 0, sello_botella: 0, fajas: 0, kavetas_caladas: 0, kavetas_conicas: 0, meta_entregado: 0, meta_devuelto: 0, sal_entregada: 0, sal_devuelta: 0, bins_devueltos: 0, kavetas_caladas_devueltas: 0, kavetas_conicas_devueltas: 0, sellos_cable_devueltos: 0, sellos_plastico_devueltos: 0, sellos_botella_devueltos: 0, fajas_devueltas: 0, sacos_hielo_devueltos: 0, observacion: '' },
+      materiales: { sacos_hielo_manual: false, sellos_cable_manual: false, sacos_hielo: 0, sellos_cable: 0, sellos_plastico: 0, sello_botella: 0, fajas: 0, kavetas_caladas: 0, kavetas_conicas: 0, meta_entregado: 0, meta_devuelto: 0, sal_entregada: 0, sal_devuelta: 0, bins_devueltos: 0, kavetas_caladas_devueltas: 0, kavetas_conicas_devueltas: 0, sellos_cable_devueltos: 0, sellos_plastico_devueltos: 0, sellos_botella_devueltos: 0, fajas_devueltas: 0, sacos_hielo_devueltos: 0, sellos_cable_danados: 0, sellos_plastico_danados: 0, sellos_botella_danados: 0, fajas_danadas: 0, observacion: '' },
       guias: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', origen_externo: despacho.destino_externo || '', piscinas_externo: despacho.piscinas_externo || '', lbs_programadas: '', lbs_recibidas: '', bins: '' }],
     }
   }
@@ -861,6 +866,14 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
               <div><label style={lblR}>Sal devuelta (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.sal_devuelta} onChange={e => setMat('sal_devuelta', e.target.value)} /></div>
             </div>
           </EditSeccion>
+          <EditSeccion titulo="Sellos dañados" color="#b45309">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+              <div><label style={{ ...lblR, color: '#b45309' }}>Sellos cable dañados</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_cable_danados} onChange={e => setMat('sellos_cable_danados', e.target.value)} /></div>
+              <div><label style={{ ...lblR, color: '#b45309' }}>Sellos plástico dañados</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_plastico_danados} onChange={e => setMat('sellos_plastico_danados', e.target.value)} /></div>
+              <div><label style={{ ...lblR, color: '#b45309' }}>Sellos botella dañados</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_botella_danados} onChange={e => setMat('sellos_botella_danados', e.target.value)} /></div>
+              <div><label style={{ ...lblR, color: '#b45309' }}>Fajas dañadas</label><input type="number" inputMode="numeric" style={inp} value={materiales.fajas_danadas} onChange={e => setMat('fajas_danadas', e.target.value)} /></div>
+            </div>
+          </EditSeccion>
           <div style={{ marginBottom: '12px' }}>
             <label style={lbl}>Observacion</label>
             <textarea style={{ ...inp, height: '60px', resize: 'vertical', width: '100%' }} value={materiales.observacion} onChange={e => setMat('observacion', e.target.value)} />
@@ -1004,6 +1017,15 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                     <div><label style={lblR}>Sacos hielo dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sacos_hielo_devueltos} onChange={e => setBloqueMat(idx, 'sacos_hielo_devueltos', e.target.value)} /></div>
                     <div><label style={lblR}>Metabisulfito dev. (kg)</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.meta_devuelto} onChange={e => setBloqueMat(idx, 'meta_devuelto', e.target.value)} /></div>
                     <div><label style={lblR}>Sal devuelta (kg)</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sal_devuelta} onChange={e => setBloqueMat(idx, 'sal_devuelta', e.target.value)} /></div>
+                  </div>
+                </EditSeccion>
+
+                <EditSeccion titulo="Sellos dañados" color="#b45309">
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+                    <div><label style={{ ...lblR, color: '#b45309' }}>Sellos cable dañados</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_cable_danados} onChange={e => setBloqueMat(idx, 'sellos_cable_danados', e.target.value)} /></div>
+                    <div><label style={{ ...lblR, color: '#b45309' }}>Sellos plástico dañados</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_plastico_danados} onChange={e => setBloqueMat(idx, 'sellos_plastico_danados', e.target.value)} /></div>
+                    <div><label style={{ ...lblR, color: '#b45309' }}>Sellos botella dañados</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_botella_danados} onChange={e => setBloqueMat(idx, 'sellos_botella_danados', e.target.value)} /></div>
+                    <div><label style={{ ...lblR, color: '#b45309' }}>Fajas dañadas</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.fajas_danadas} onChange={e => setBloqueMat(idx, 'fajas_danadas', e.target.value)} /></div>
                   </div>
                 </EditSeccion>
 
