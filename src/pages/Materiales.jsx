@@ -73,6 +73,7 @@ export default function Materiales({ embed = false }) {
   const [invFechasSel, setInvFechasSel] = useState(null)
   const [entradas, setEntradas] = useState([]) // { id, material_key, cantidad, nota }
   const [nuevaEntrada, setNuevaEntrada] = useState({}) // material_key -> cantidad
+  const [fisico, setFisico] = useState({}) // material_key -> cantidad (conteo físico del aguaje)
 
   useEffect(() => { cargarInicial() }, [])
   useEffect(() => { if (aguajeId) cargarAguaje(aguajeId) }, [aguajeId])
@@ -98,6 +99,8 @@ export default function Materiales({ embed = false }) {
     setInvDesde(''); setInvHasta(''); setInvFechasSel(null)
     supabaseCL.from('sellos_entradas').select('id, material_key, cantidad, nota').eq('aguaje_id', id).order('creado_at')
       .then(({ data }) => setEntradas(data || []))
+    supabaseCL.from('sellos_fisico').select('material_key, cantidad').eq('aguaje_id', id)
+      .then(({ data }) => { const m = {}; (data || []).forEach(r => { m[r.material_key] = r.cantidad }); setFisico(m) })
     const { data: desps } = await supabaseCL.from('despachos')
       .select('id, fecha, cliente_id, clientes(id, nombre), fincas(id, nombre)')
       .eq('aguaje_id', id).order('fecha').limit(100000)
@@ -239,8 +242,8 @@ export default function Materiales({ embed = false }) {
         const desp = terr.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
         const dev = terr.reduce((s, x) => s + (parseInt(x[c.dev]) || 0), 0)
         const dan = terr.reduce((s, x) => s + (parseInt(x[c.dan]) || 0), 0)
-        // Opción B: lo planificado es lo utilizado (los devueltos regresan al inventario; los dañados quedan consumidos).
-        mats[k] = { plan, desp, dev, dan, util: plan }
+        // Utilizado = lo que no vuelve = Despachado − Devuelto + Dañados (los devueltos reingresan; los dañados suman).
+        mats[k] = { plan, desp, dev, dan, util: desp - dev + dan }
       })
       return { id: d.id, fecha: d.fecha, cliente: d.clientes?.nombre || '', finca: d.fincas?.nombre || '', lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, mats }
     })
@@ -273,6 +276,14 @@ export default function Materiales({ embed = false }) {
     await supabaseCL.from('sellos_entradas').delete().eq('id', id)
     setEntradas(prev => prev.filter(e => e.id !== id))
   }
+  async function guardarFisico(materialKey, valor) {
+    const cantidad = parseFloat(valor) || 0
+    setFisico(p => ({ ...p, [materialKey]: cantidad }))
+    await supabaseCL.from('sellos_fisico').upsert(
+      { aguaje_id: aguajeId, material_key: materialKey, cantidad },
+      { onConflict: 'aguaje_id,material_key' }
+    )
+  }
 
   function exportarInventarioPDF(invData, matCols, ddmm) {
     const ag = aguajes.find(a => a.id === aguajeId)
@@ -282,15 +293,15 @@ export default function Materiales({ embed = false }) {
     const th = (t, cs, st) => `<th${cs ? ` colspan="${cs}"` : ''}${st ? ` style="${st}"` : ''}>${t}</th>`
     const gb = i => i % 2 ? '#0b5566' : '#0e7490'
     const matHdr = matCols.map((c, i) => th(c.label.toUpperCase(), 4, `background:${gb(i)};border-left:2px solid #fff`)).join('')
-    const matSub = matCols.map((c, i) => ['Planif.', 'Devu.', 'Dañad.', 'Util.'].map((h, j) => `<th style="background:${gb(i)}${j === 0 ? ';border-left:2px solid #fff' : ''}">${h}</th>`).join('')).join('')
+    const matSub = matCols.map((c, i) => ['Desp.', 'Devu.', 'Dañad.', 'Util.'].map((h, j) => `<th style="background:${gb(i)}${j === 0 ? ';border-left:2px solid #fff' : ''}">${h}</th>`).join('')).join('')
     const filas = invData.rows.map((r, ri) => `<tr class="${ri % 2 ? 'alt' : ''}">
       <td>${ddmm(r.fecha)}</td><td>${r.cliente}</td><td class="fi">${r.finca}</td>
       <td class="r lb">${fmtN(r.lbs_prog)}</td><td class="r">${fmtN(r.lbs_recib)}</td><td class="r" style="color:${r.dif < 0 ? '#b91c1c' : '#15803d'}">${fmtN(r.dif)}</td>
-      ${matCols.map(c => { const m = r.mats[c.key]; return `<td class="r g">${m.plan || ''}</td><td class="r" style="color:${m.dev ? '#b91c1c' : '#bbb'}">${m.dev || 0}</td><td class="r" style="color:${m.dan ? '#b45309' : '#bbb'}">${m.dan || 0}</td><td class="r u">${m.util}</td>` }).join('')}
+      ${matCols.map(c => { const m = r.mats[c.key]; return `<td class="r g">${m.desp || ''}</td><td class="r" style="color:${m.dev ? '#b91c1c' : '#bbb'}">${m.dev || 0}</td><td class="r" style="color:${m.dan ? '#b45309' : '#bbb'}">${m.dan || 0}</td><td class="r u">${m.util}</td>` }).join('')}
     </tr>`).join('')
-    const totm = matCols.map(c => { const m = invData.tot.mats[c.key]; return `<td class="r g">${m.plan}</td><td class="r">${m.dev}</td><td class="r">${m.dan}</td><td class="r u2">${m.util}</td>` }).join('')
+    const totm = matCols.map(c => { const m = invData.tot.mats[c.key]; return `<td class="r g">${m.desp}</td><td class="r">${m.dev}</td><td class="r">${m.dan}</td><td class="r u2">${m.util}</td>` }).join('')
     const inicialHTML = matCols.map(c => `<tr><td>${c.label}</td><td class="r"><b>${fmtN(inicialPorMat[c.key] || 0)}</b></td></tr>`).join('')
-    const cuadre = matCols.map(c => { const m = invData.tot.mats[c.key]; const ini = inicialPorMat[c.key] || 0; const saldo = ini - m.plan + m.dev; return `<tr><td><b>${c.label}</b></td><td class="r"><b>${fmtN(ini)}</b></td><td class="r" style="color:#185FA5">${fmtN(m.plan)}</td><td class="r">${m.desp}</td><td class="r" style="color:#15803d">${m.dev ? '+' + m.dev : 0}</td><td class="r" style="color:#b45309">${m.dan}</td><td class="r"><b>${m.util}</b></td><td class="r" style="font-weight:bold;color:${saldo < 0 ? '#b91c1c' : saldo > 0 ? '#15803d' : '#555'}">${fmtN(saldo)}</td></tr>` }).join('')
+    const cuadre = matCols.map(c => { const m = invData.tot.mats[c.key]; const ini = inicialPorMat[c.key] || 0; const saldo = ini - m.util; const fis = fisico[c.key]; const tf = fis !== undefined && fis !== ''; const desc = tf ? (parseFloat(fis) || 0) - saldo : null; return `<tr><td><b>${c.label}</b></td><td class="r"><b>${fmtN(ini)}</b></td><td class="r">${m.desp}</td><td class="r" style="color:#15803d">${m.dev}</td><td class="r" style="color:#b45309">${m.dan}</td><td class="r"><b>${m.util}</b></td><td class="r" style="font-weight:bold">${fmtN(saldo)}</td><td class="r">${tf ? fmtN(parseFloat(fis) || 0) : '—'}</td><td class="r" style="font-weight:bold;color:${desc === null ? '#999' : desc === 0 ? '#15803d' : '#b91c1c'}">${desc === null ? '—' : (desc > 0 ? '+' : '') + fmtN(desc)}</td></tr>` }).join('')
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Control de Sellos</title>
       <style>body{font-family:Arial,Helvetica,sans-serif;color:#1a2733;margin:22px;font-size:10px}
       h1{font-size:16px;color:#022847;margin:0 0 2px}.s{color:#5b6b7b;font-size:10px;margin:0 0 14px}
@@ -313,8 +324,8 @@ export default function Materiales({ embed = false }) {
       </thead><tbody>${filas}</tbody>
       <tfoot><tr><td colspan="3">TOTAL</td><td class="r">${fmtN(invData.tot.lbs_prog)}</td><td class="r">${fmtN(invData.tot.lbs_recib)}</td><td class="r">${fmtN(invData.tot.dif)}</td>${totm}</tr></tfoot>
       </table>
-      <div class="sec">Cuadre de sellos · Saldo = Inicial − Utilizado (Planificado) + Devuelto</div>
-      <table><thead><tr>${['Material', 'Inicial', 'Planificado', 'Despachado', 'Devuelto', 'Dañados', 'Utilizado', 'Saldo'].map(h => th(h)).join('')}</tr></thead><tbody>${cuadre}</tbody></table>
+      <div class="sec">Cuadre de sellos · Utilizado = Despachado − Devuelto + Dañados · Saldo = Inicial − Utilizado · Descuadre = Físico − Saldo</div>
+      <table><thead><tr>${['Material', 'Inicial', 'Despachado', 'Devuelto', 'Dañados', 'Utilizado', 'Saldo', 'Físico', 'Descuadre'].map(h => th(h)).join('')}</tr></thead><tbody>${cuadre}</tbody></table>
       </body></html>`
     const w = window.open('', '_blank'); if (!w) return
     w.document.write(html); w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
@@ -755,7 +766,7 @@ export default function Materiales({ embed = false }) {
                     <th style={{ padding: '5px 8px', textAlign: 'left', fontWeight: 600 }}>Cliente</th>
                     <th style={{ padding: '5px 8px', textAlign: 'left', fontWeight: 600 }}>Finca</th>
                     <th style={{ ...cNum, fontWeight: 600, borderLeft: bl }}>Prog.</th><th style={{ ...cNum, fontWeight: 600 }}>Recib.</th><th style={{ ...cNum, fontWeight: 600 }}>Dif.</th>
-                    {matCols.map(c => <Fragment key={c.key}><th style={{ ...cNum, fontWeight: 600, borderLeft: '1.5px solid #d3e0ea' }}>Planif.</th><th style={{ ...cNum, fontWeight: 600 }}>Devuel.</th><th style={{ ...cNum, fontWeight: 600, color: '#b45309' }}>Dañad.</th><th style={{ ...cNum, fontWeight: 600, background: '#e6eef8' }}>Utiliz.</th></Fragment>)}
+                    {matCols.map(c => <Fragment key={c.key}><th style={{ ...cNum, fontWeight: 600, borderLeft: '1.5px solid #d3e0ea' }}>Desp.</th><th style={{ ...cNum, fontWeight: 600 }}>Devuel.</th><th style={{ ...cNum, fontWeight: 600, color: '#b45309' }}>Dañad.</th><th style={{ ...cNum, fontWeight: 600, background: '#e6eef8' }}>Utiliz.</th></Fragment>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -765,7 +776,7 @@ export default function Materiales({ embed = false }) {
                       <td style={{ padding: '5px 8px' }}>{r.cliente}</td>
                       <td style={{ padding: '5px 8px' }}>{r.finca}</td>
                       <td style={{ ...cNum, color: '#185FA5', borderLeft: bl }}>{fmtN(r.lbs_prog)}</td><td style={cNum}>{fmtN(r.lbs_recib)}</td><td style={{ ...cNum, color: r.dif < 0 ? '#A32D2D' : '#15803d' }}>{r.dif > 0 ? '+' : ''}{fmtN(r.dif)}</td>
-                      {matCols.map(c => { const m = r.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '1.5px solid #d3e0ea' }}>{m.plan || ''}</td><td style={{ ...cNum, color: m.dev ? '#A32D2D' : '#d1d5db' }}>{m.dev || 0}</td><td style={{ ...cNum, color: m.dan ? '#b45309' : '#d1d5db' }}>{m.dan || 0}</td><td style={{ ...cNum, fontWeight: 600, color: '#0C447C', background: i % 2 ? '#eaf1f9' : '#f2f6fb' }}>{m.util}</td></Fragment> })}
+                      {matCols.map(c => { const m = r.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '1.5px solid #d3e0ea' }}>{m.desp || ''}</td><td style={{ ...cNum, color: m.dev ? '#A32D2D' : '#d1d5db' }}>{m.dev || 0}</td><td style={{ ...cNum, color: m.dan ? '#b45309' : '#d1d5db' }}>{m.dan || 0}</td><td style={{ ...cNum, fontWeight: 600, color: '#0C447C', background: i % 2 ? '#eaf1f9' : '#f2f6fb' }}>{m.util}</td></Fragment> })}
                     </tr>
                   ))}
                 </tbody>
@@ -773,7 +784,7 @@ export default function Materiales({ embed = false }) {
                   <tr style={{ background: '#064979', color: '#fff', fontWeight: 700 }}>
                     <td colSpan={3} style={{ padding: '7px 8px' }}>TOTAL</td>
                     <td style={{ ...cNum, borderLeft: '1px solid #1e4d8c' }}>{fmtN(inv.tot.lbs_prog)}</td><td style={cNum}>{fmtN(inv.tot.lbs_recib)}</td><td style={{ ...cNum, color: '#F09595' }}>{fmtN(inv.tot.dif)}</td>
-                    {matCols.map(c => { const m = inv.tot.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '2px solid #1e4d8c' }}>{m.plan}</td><td style={cNum}>{m.dev}</td><td style={cNum}>{m.dan}</td><td style={{ ...cNum, background: '#0C447C' }}>{m.util}</td></Fragment> })}
+                    {matCols.map(c => { const m = inv.tot.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '2px solid #1e4d8c' }}>{m.desp}</td><td style={cNum}>{m.dev}</td><td style={cNum}>{m.dan}</td><td style={{ ...cNum, background: '#0C447C' }}>{m.util}</td></Fragment> })}
                   </tr>
                 </tfoot>
               </table>
@@ -783,34 +794,42 @@ export default function Materiales({ embed = false }) {
             <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden' }}>
               <div style={{ background: '#022847', color: '#fff', padding: '9px 16px' }}>
                 <div style={{ fontSize: 13.5, fontWeight: 600 }}>Cuadre de sellos</div>
-                <div style={{ fontSize: 11, opacity: 0.85 }}>Saldo = Inicial − Utilizado (Planificado) + Devuelto · los devueltos regresan al inventario</div>
+                <div style={{ fontSize: 11, opacity: 0.85 }}>Utilizado = Despachado − Devuelto + Dañados · Saldo = Inicial − Utilizado · Descuadre = Físico − Saldo</div>
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead><tr style={{ background: '#eef4fa', color: '#0C447C' }}>
                   <th style={{ textAlign: 'left', padding: '6px 16px', fontWeight: 500 }}>Material</th>
-                  <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Inicial</th>
-                  <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Planificado</th>
-                  <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Despachado</th>
-                  <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Devuelto</th>
-                  <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Dañados</th>
-                  <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Utilizado</th>
-                  <th style={{ textAlign: 'right', padding: '6px 16px', fontWeight: 500 }}>Saldo</th>
+                  <th style={{ textAlign: 'right', padding: '6px 10px', fontWeight: 500 }}>Inicial</th>
+                  <th style={{ textAlign: 'right', padding: '6px 10px', fontWeight: 500 }}>Despachado</th>
+                  <th style={{ textAlign: 'right', padding: '6px 10px', fontWeight: 500 }}>Devuelto</th>
+                  <th style={{ textAlign: 'right', padding: '6px 10px', fontWeight: 500 }}>Dañados</th>
+                  <th style={{ textAlign: 'right', padding: '6px 10px', fontWeight: 500 }}>Utilizado</th>
+                  <th style={{ textAlign: 'right', padding: '6px 10px', fontWeight: 500 }}>Saldo</th>
+                  <th style={{ textAlign: 'right', padding: '6px 10px', fontWeight: 500 }}>Físico</th>
+                  <th style={{ textAlign: 'right', padding: '6px 16px', fontWeight: 500 }}>Descuadre</th>
                 </tr></thead>
                 <tbody>
                   {matCols.map(c => {
                     const m = inv.tot.mats[c.key]
                     const ini = inicialPorMat[c.key] || 0
-                    const saldo = ini - m.plan + m.dev
+                    const saldo = ini - m.util
+                    const fis = fisico[c.key]
+                    const tieneFis = fis !== undefined && fis !== ''
+                    const descuadre = tieneFis ? (parseFloat(fis) || 0) - saldo : null
                     return (
                       <tr key={c.key} style={{ borderTop: '0.5px solid #f0f2f5' }}>
                         <td style={{ padding: '8px 16px', fontWeight: 500 }}>{c.label}</td>
-                        <td style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 600 }}>{fmtN(ini)}</td>
-                        <td style={{ textAlign: 'right', padding: '8px 12px', color: '#185FA5' }}>{fmtN(m.plan)}</td>
-                        <td style={{ textAlign: 'right', padding: '8px 12px', color: '#022847' }}>{fmtN(m.desp)}</td>
-                        <td style={{ textAlign: 'right', padding: '8px 12px', color: m.dev ? '#15803d' : '#c9ced4' }}>{m.dev ? `+${fmtN(m.dev)}` : '0'}</td>
-                        <td style={{ textAlign: 'right', padding: '8px 12px', color: m.dan ? '#b45309' : '#c9ced4' }}>{fmtN(m.dan)}</td>
-                        <td style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 600, color: '#0C447C' }}>{fmtN(m.util)}</td>
-                        <td style={{ textAlign: 'right', padding: '8px 16px', fontWeight: 700, color: saldo < 0 ? '#A32D2D' : saldo > 0 ? '#15803d' : '#6b7280' }}>{fmtN(saldo)}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 10px', fontWeight: 600 }}>{fmtN(ini)}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 10px', color: '#022847' }}>{fmtN(m.desp)}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 10px', color: m.dev ? '#15803d' : '#c9ced4' }}>{fmtN(m.dev)}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 10px', color: m.dan ? '#b45309' : '#c9ced4' }}>{fmtN(m.dan)}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 10px', fontWeight: 600, color: '#0C447C' }}>{fmtN(m.util)}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 10px', fontWeight: 700, color: saldo < 0 ? '#A32D2D' : '#022847' }}>{fmtN(saldo)}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 10px' }}>
+                          <input type="number" defaultValue={fis ?? ''} onBlur={e => guardarFisico(c.key, e.target.value)}
+                            style={{ width: 72, textAlign: 'right', border: '1px solid #9db8d4', borderRadius: 6, padding: '4px 8px', fontSize: 12 }} />
+                        </td>
+                        <td style={{ textAlign: 'right', padding: '8px 16px', fontWeight: 700, color: descuadre === null ? '#c9ced4' : descuadre === 0 ? '#15803d' : '#A32D2D' }}>{descuadre === null ? '—' : (descuadre > 0 ? '+' : '') + fmtN(descuadre)}</td>
                       </tr>
                     )
                   })}
