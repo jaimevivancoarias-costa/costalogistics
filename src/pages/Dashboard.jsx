@@ -60,15 +60,18 @@ export default function Dashboard() {
       supabaseCL.from('precios_materiales').select('*').eq('activo', true),
       supabaseCL.from('clientes').select('id, nombre, repone_meta_sal, externo').eq('activo', true).order('nombre'),
     ])
-    setAguajes(ags || [])
+    // Dashboard arranca desde el aguaje 13 de 2026 (fue cuando se empezó a llenar el sistema)
+    const AGUAJE_MIN = 13, ANIO_MIN = 2026
+    const agsF = (ags || []).filter(a => Number(a.anio) !== ANIO_MIN || Number(a.numero) >= AGUAJE_MIN)
+    setAguajes(agsF)
     setPrecios(prec || [])
     setClientes(cl || [])
     const params = new URLSearchParams(location.search)
     const aguajeParam = params.get('aguaje')
-    const activo = ags?.find(a => a.estado === 'borrador' || a.estado === 'reabierto')
-    const sel = aguajeParam ? ags?.find(a => a.id === aguajeParam) : (activo || ags?.[0])
+    const activo = agsF?.find(a => a.estado === 'borrador' || a.estado === 'reabierto')
+    const sel = aguajeParam ? agsF?.find(a => a.id === aguajeParam) : (activo || agsF?.[0])
     if (sel) setAguajeSeleccionado(sel.id)
-    await cargarYTD(ags || [], prec || [], cl || [])
+    await cargarYTD(agsF, prec || [], cl || [])
   }
 
   async function cargarAguaje(aguajeId) {
