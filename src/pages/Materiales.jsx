@@ -238,12 +238,12 @@ export default function Materiales({ embed = false }) {
       const mats = {}
       matSel.forEach(k => {
         const c = SELLOS_CAMPOS.find(x => x.key === k)
-        const plan = carros.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
-        const desp = terr.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
+        // Despachado = lo planificado en el marítimo (carros). Devueltos/dañados se registran en el terrestre.
+        const desp = carros.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
         const dev = terr.reduce((s, x) => s + (parseInt(x[c.dev]) || 0), 0)
         const dan = terr.reduce((s, x) => s + (parseInt(x[c.dan]) || 0), 0)
         // Utilizado = lo que no vuelve = Despachado − Devuelto + Dañados (los devueltos reingresan; los dañados suman).
-        mats[k] = { plan, desp, dev, dan, util: desp - dev + dan }
+        mats[k] = { plan: desp, desp, dev, dan, util: desp - dev + dan }
       })
       return { id: d.id, fecha: d.fecha, cliente: d.clientes?.nombre || '', finca: d.fincas?.nombre || '', lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, mats }
     })
