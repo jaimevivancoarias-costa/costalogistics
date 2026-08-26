@@ -244,14 +244,16 @@ export default function Materiales({ embed = false }) {
         const desp = carros.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
         const dev = terr.reduce((s, x) => s + (parseInt(x[c.dev]) || 0), 0)
         const dan = terr.reduce((s, x) => s + (parseInt(x[c.dan]) || 0), 0)
-        // Cable y plástico son excluyentes: el cálculo por bins solo aplica al material realmente despachado.
-        const usaBin = c.porBin && desp > 0
-        const binsMat = usaBin ? bins : 0
-        // Utilizado: material por bins despachado → bins × sellos/bin + dañados. Los demás → Despachado − Devuelto + Dañados.
-        const util = c.porBin ? binsMat * c.porBin + dan : desp - dev + dan
-        // Faltante (solo material por bins despachado): devuelto − lo que debió devolverse (negativo = no devuelto).
-        const faltante = usaBin ? dev - (desp - util) : null
-        mats[k] = { desp, dev, dan, bins: c.porBin ? binsMat : null, util, faltante }
+        // Cable y plástico son excluyentes. Un despacho es "provisional" hasta que tenga terrestre con producto (bins > 0).
+        let util, faltante, provisional = false
+        if (c.porBin) {
+          if (desp === 0) { util = dan; faltante = null }                                  // ese material no se despachó (excluyente)
+          else if (bins > 0) { util = bins * c.porBin + dan; faltante = dev - (desp - util) } // real: terrestre con producto
+          else { util = desp; faltante = null; provisional = true }                        // provisional: todo lo despachado se asume utilizado
+        } else {
+          util = desp - dev + dan; faltante = null
+        }
+        mats[k] = { desp, dev, dan, bins: (c.porBin && desp > 0 && bins > 0) ? bins : null, util, faltante, provisional }
       })
       return { id: d.id, fecha: d.fecha, cliente: d.clientes?.nombre || '', finca: d.fincas?.nombre || '', lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, bins, mats }
     })
@@ -263,8 +265,9 @@ export default function Materiales({ embed = false }) {
     })
     matSel.forEach(k => {
       const c = SELLOS_CAMPOS.find(x => x.key === k); const t = tot.mats[k]
-      t.faltante = (c.porBin && t.desp > 0) ? t.dev - (t.desp - t.util) : null
-      if (!c.porBin || t.desp === 0) t.bins = null
+      // Faltante total solo si ya hay algún despacho real (con bins de producto). Los provisionales aportan 0 (desp − util = 0).
+      t.faltante = (c.porBin && t.desp > 0 && t.bins > 0) ? t.dev - (t.desp - t.util) : null
+      if (!c.porBin || t.desp === 0 || t.bins === 0) t.bins = null
     })
     tot.dif = tot.lbs_recib - tot.lbs_prog
     return { rows, tot }
@@ -312,7 +315,7 @@ export default function Materiales({ embed = false }) {
       <td>${ddmm(r.fecha)}</td><td>${r.cliente}</td><td class="fi">${r.finca}</td>
       <td class="r lb">${fmtN(r.lbs_prog)}</td><td class="r">${fmtN(r.lbs_recib)}</td><td class="r" style="color:${r.dif < 0 ? '#b91c1c' : '#15803d'}">${fmtN(r.dif)}</td>
       <td class="r" style="border-left:1.5px solid #dfe6ee;color:#0e7490;font-weight:bold">${fmtN(r.bins)}</td>
-      ${matCols.map(c => { const m = r.mats[c.key]; return `<td class="r g">${m.desp || ''}</td><td class="r" style="color:${m.dev ? '#b91c1c' : '#bbb'}">${m.dev || 0}</td><td class="r" style="color:${m.dan ? '#b45309' : '#bbb'}">${m.dan || 0}</td><td class="r u">${m.util}</td><td class="r" style="color:${m.faltante === null ? '#bbb' : m.faltante < 0 ? '#b91c1c' : '#15803d'}">${fFalt(m.faltante)}</td>` }).join('')}
+      ${matCols.map(c => { const m = r.mats[c.key]; return `<td class="r g">${m.desp || ''}</td><td class="r" style="color:${m.dev ? '#b91c1c' : '#bbb'}">${m.dev || 0}</td><td class="r" style="color:${m.dan ? '#b45309' : '#bbb'}">${m.dan || 0}</td><td class="r u"${m.provisional ? ' style="color:#9aa5b1;font-style:italic"' : ''}>${m.util}${m.provisional ? ' <span style="font-size:7px">pend</span>' : ''}</td><td class="r" style="color:${m.faltante === null ? '#bbb' : m.faltante < 0 ? '#b91c1c' : '#15803d'}">${fFalt(m.faltante)}</td>` }).join('')}
     </tr>`).join('')
     const totm = matCols.map(c => { const m = invData.tot.mats[c.key]; return `<td class="r g">${m.desp}</td><td class="r">${m.dev}</td><td class="r">${m.dan}</td><td class="r u2">${m.util}</td><td class="r">${fFalt(m.faltante)}</td>` }).join('')
     const inicialHTML = matCols.map(c => `<tr><td>${c.label}</td><td class="r"><b>${fmtN(inicialPorMat[c.key] || 0)}</b></td></tr>`).join('')
@@ -794,7 +797,7 @@ export default function Materiales({ embed = false }) {
                       <td style={{ padding: '5px 8px' }}>{r.finca}</td>
                       <td style={{ ...cNum, color: '#185FA5', borderLeft: bl }}>{fmtN(r.lbs_prog)}</td><td style={cNum}>{fmtN(r.lbs_recib)}</td><td style={{ ...cNum, color: r.dif < 0 ? '#A32D2D' : '#15803d' }}>{r.dif > 0 ? '+' : ''}{fmtN(r.dif)}</td>
                       <td style={{ ...cNum, fontWeight: 600, color: '#0e7490', borderLeft: bl }}>{fmtN(r.bins)}</td>
-                      {matCols.map(c => { const m = r.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '1.5px solid #d3e0ea' }}>{m.desp || ''}</td><td style={{ ...cNum, color: m.dev ? '#A32D2D' : '#d1d5db' }}>{m.dev || 0}</td><td style={{ ...cNum, color: m.dan ? '#b45309' : '#d1d5db' }}>{m.dan || 0}</td><td style={{ ...cNum, fontWeight: 600, color: '#0C447C', background: i % 2 ? '#eaf1f9' : '#f2f6fb' }}>{m.util}</td><td style={{ ...cNum, fontWeight: 600, color: m.faltante === null ? '#d1d5db' : m.faltante < 0 ? '#A32D2D' : '#15803d' }}>{m.faltante === null ? '—' : (m.faltante > 0 ? '+' : '') + m.faltante}</td></Fragment> })}
+                      {matCols.map(c => { const m = r.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '1.5px solid #d3e0ea' }}>{m.desp || ''}</td><td style={{ ...cNum, color: m.dev ? '#A32D2D' : '#d1d5db' }}>{m.dev || 0}</td><td style={{ ...cNum, color: m.dan ? '#b45309' : '#d1d5db' }}>{m.dan || 0}</td><td style={{ ...cNum, fontWeight: 600, color: m.provisional ? '#9aa5b1' : '#0C447C', fontStyle: m.provisional ? 'italic' : 'normal', background: i % 2 ? '#eaf1f9' : '#f2f6fb' }}>{m.util}{m.provisional ? <span style={{ fontSize: 8, marginLeft: 2, color: '#9aa5b1' }}>·pend</span> : ''}</td><td style={{ ...cNum, fontWeight: 600, color: m.faltante === null ? '#d1d5db' : m.faltante < 0 ? '#A32D2D' : '#15803d' }}>{m.faltante === null ? '—' : (m.faltante > 0 ? '+' : '') + m.faltante}</td></Fragment> })}
                     </tr>
                   ))}
                 </tbody>
