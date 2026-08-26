@@ -305,15 +305,16 @@ export default function Materiales({ embed = false }) {
     const rango = fechas.length ? `${ddmm(fechas[0])} — ${ddmm(fechas[fechas.length - 1])}` : ''
     const th = (t, cs, st) => `<th${cs ? ` colspan="${cs}"` : ''}${st ? ` style="${st}"` : ''}>${t}</th>`
     const gb = i => i % 2 ? '#0b5566' : '#0e7490'
-    const matHdr = matCols.map((c, i) => th(c.label.toUpperCase(), 4, `background:${gb(i)};border-left:2px solid #fff`)).join('')
-    const matSub = matCols.map((c, i) => ['Desp.', 'Devu.', 'Dañad.', 'Util.'].map((h, j) => `<th style="background:${gb(i)}${j === 0 ? ';border-left:2px solid #fff' : ''}">${h}</th>`).join('')).join('')
+    const matHdr = matCols.map((c, i) => th(c.label.toUpperCase(), 5, `background:${gb(i)};border-left:2px solid #fff`)).join('')
+    const matSub = matCols.map((c, i) => ['Desp.', 'Devu.', 'Dañad.', 'Util.', 'Falt.'].map((h, j) => `<th style="background:${gb(i)}${j === 0 ? ';border-left:2px solid #fff' : ''}">${h}</th>`).join('')).join('')
+    const fFalt = f => f === null ? '—' : (f > 0 ? '+' : '') + f
     const filas = invData.rows.map((r, ri) => `<tr class="${ri % 2 ? 'alt' : ''}">
       <td>${ddmm(r.fecha)}</td><td>${r.cliente}</td><td class="fi">${r.finca}</td>
       <td class="r lb">${fmtN(r.lbs_prog)}</td><td class="r">${fmtN(r.lbs_recib)}</td><td class="r" style="color:${r.dif < 0 ? '#b91c1c' : '#15803d'}">${fmtN(r.dif)}</td>
       <td class="r" style="border-left:1.5px solid #dfe6ee;color:#0e7490;font-weight:bold">${fmtN(r.bins)}</td>
-      ${matCols.map(c => { const m = r.mats[c.key]; return `<td class="r g">${m.desp || ''}</td><td class="r" style="color:${m.dev ? '#b91c1c' : '#bbb'}">${m.dev || 0}</td><td class="r" style="color:${m.dan ? '#b45309' : '#bbb'}">${m.dan || 0}</td><td class="r u">${m.util}</td>` }).join('')}
+      ${matCols.map(c => { const m = r.mats[c.key]; return `<td class="r g">${m.desp || ''}</td><td class="r" style="color:${m.dev ? '#b91c1c' : '#bbb'}">${m.dev || 0}</td><td class="r" style="color:${m.dan ? '#b45309' : '#bbb'}">${m.dan || 0}</td><td class="r u">${m.util}</td><td class="r" style="color:${m.faltante === null ? '#bbb' : m.faltante < 0 ? '#b91c1c' : '#15803d'}">${fFalt(m.faltante)}</td>` }).join('')}
     </tr>`).join('')
-    const totm = matCols.map(c => { const m = invData.tot.mats[c.key]; return `<td class="r g">${m.desp}</td><td class="r">${m.dev}</td><td class="r">${m.dan}</td><td class="r u2">${m.util}</td>` }).join('')
+    const totm = matCols.map(c => { const m = invData.tot.mats[c.key]; return `<td class="r g">${m.desp}</td><td class="r">${m.dev}</td><td class="r">${m.dan}</td><td class="r u2">${m.util}</td><td class="r">${fFalt(m.faltante)}</td>` }).join('')
     const inicialHTML = matCols.map(c => `<tr><td>${c.label}</td><td class="r"><b>${fmtN(inicialPorMat[c.key] || 0)}</b></td></tr>`).join('')
     const cuadre = matCols.map(c => { const m = invData.tot.mats[c.key]; const ini = inicialPorMat[c.key] || 0; const saldo = ini - m.desp + m.dev; const fis = fisico[c.key]; const tf = fis !== undefined && fis !== ''; const desc = tf ? (parseFloat(fis) || 0) - saldo : null; const falt = m.faltante; return `<tr><td><b>${c.label}</b></td><td class="r"><b>${fmtN(ini)}</b></td><td class="r">${m.desp}</td><td class="r" style="color:#0e7490">${m.bins === null ? '—' : fmtN(m.bins)}</td><td class="r"><b>${m.util}</b></td><td class="r" style="color:#15803d">${m.dev}</td><td class="r" style="font-weight:bold;color:${falt === null ? '#999' : falt < 0 ? '#b91c1c' : '#15803d'}">${falt === null ? '—' : (falt > 0 ? '+' : '') + fmtN(falt)}</td><td class="r" style="font-weight:bold">${fmtN(saldo)}</td><td class="r">${tf ? fmtN(parseFloat(fis) || 0) : '—'}</td><td class="r" style="font-weight:bold;color:${desc === null ? '#999' : desc === 0 ? '#15803d' : '#b91c1c'}">${desc === null ? '—' : (desc > 0 ? '+' : '') + fmtN(desc)}</td></tr>` }).join('')
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Control de Sellos</title>
@@ -774,7 +775,7 @@ export default function Materiales({ embed = false }) {
                     <th colSpan={3} style={{ padding: '6px 8px', textAlign: 'left', fontSize: 10, fontWeight: 500 }}>DESPACHO</th>
                     <th colSpan={3} style={{ padding: '6px 8px', textAlign: 'center', fontSize: 10, fontWeight: 500, borderLeft: '1px solid #1e4d8c' }}>LIBRAS</th>
                     <th style={{ padding: '6px 8px', textAlign: 'center', fontSize: 10, fontWeight: 500, borderLeft: '1px solid #1e4d8c' }}>BINS</th>
-                    {matCols.map((c, gi) => <th key={c.key} colSpan={4} style={{ padding: '6px 8px', textAlign: 'center', fontSize: 10, fontWeight: 500, borderLeft: '2px solid #fff', background: gi % 2 ? '#0b5566' : '#0e7490' }}>{c.label.toUpperCase()}</th>)}
+                    {matCols.map((c, gi) => <th key={c.key} colSpan={5} style={{ padding: '6px 8px', textAlign: 'center', fontSize: 10, fontWeight: 500, borderLeft: '2px solid #fff', background: gi % 2 ? '#0b5566' : '#0e7490' }}>{c.label.toUpperCase()}</th>)}
                   </tr>
                   <tr style={{ background: '#eef4fa', color: '#0C447C', fontSize: 9.5 }}>
                     <th style={{ padding: '5px 8px', textAlign: 'left', fontWeight: 600 }}>Fecha</th>
@@ -782,7 +783,7 @@ export default function Materiales({ embed = false }) {
                     <th style={{ padding: '5px 8px', textAlign: 'left', fontWeight: 600 }}>Finca</th>
                     <th style={{ ...cNum, fontWeight: 600, borderLeft: bl }}>Prog.</th><th style={{ ...cNum, fontWeight: 600 }}>Recib.</th><th style={{ ...cNum, fontWeight: 600 }}>Dif.</th>
                     <th style={{ ...cNum, fontWeight: 600, borderLeft: bl }}>Prod.</th>
-                    {matCols.map(c => <Fragment key={c.key}><th style={{ ...cNum, fontWeight: 600, borderLeft: '1.5px solid #d3e0ea' }}>Desp.</th><th style={{ ...cNum, fontWeight: 600 }}>Devuel.</th><th style={{ ...cNum, fontWeight: 600, color: '#b45309' }}>Dañad.</th><th style={{ ...cNum, fontWeight: 600, background: '#e6eef8' }}>Utiliz.</th></Fragment>)}
+                    {matCols.map(c => <Fragment key={c.key}><th style={{ ...cNum, fontWeight: 600, borderLeft: '1.5px solid #d3e0ea' }}>Desp.</th><th style={{ ...cNum, fontWeight: 600 }}>Devuel.</th><th style={{ ...cNum, fontWeight: 600, color: '#b45309' }}>Dañad.</th><th style={{ ...cNum, fontWeight: 600, background: '#e6eef8' }}>Utiliz.</th><th style={{ ...cNum, fontWeight: 600 }}>Falt.</th></Fragment>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -793,7 +794,7 @@ export default function Materiales({ embed = false }) {
                       <td style={{ padding: '5px 8px' }}>{r.finca}</td>
                       <td style={{ ...cNum, color: '#185FA5', borderLeft: bl }}>{fmtN(r.lbs_prog)}</td><td style={cNum}>{fmtN(r.lbs_recib)}</td><td style={{ ...cNum, color: r.dif < 0 ? '#A32D2D' : '#15803d' }}>{r.dif > 0 ? '+' : ''}{fmtN(r.dif)}</td>
                       <td style={{ ...cNum, fontWeight: 600, color: '#0e7490', borderLeft: bl }}>{fmtN(r.bins)}</td>
-                      {matCols.map(c => { const m = r.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '1.5px solid #d3e0ea' }}>{m.desp || ''}</td><td style={{ ...cNum, color: m.dev ? '#A32D2D' : '#d1d5db' }}>{m.dev || 0}</td><td style={{ ...cNum, color: m.dan ? '#b45309' : '#d1d5db' }}>{m.dan || 0}</td><td style={{ ...cNum, fontWeight: 600, color: '#0C447C', background: i % 2 ? '#eaf1f9' : '#f2f6fb' }}>{m.util}</td></Fragment> })}
+                      {matCols.map(c => { const m = r.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '1.5px solid #d3e0ea' }}>{m.desp || ''}</td><td style={{ ...cNum, color: m.dev ? '#A32D2D' : '#d1d5db' }}>{m.dev || 0}</td><td style={{ ...cNum, color: m.dan ? '#b45309' : '#d1d5db' }}>{m.dan || 0}</td><td style={{ ...cNum, fontWeight: 600, color: '#0C447C', background: i % 2 ? '#eaf1f9' : '#f2f6fb' }}>{m.util}</td><td style={{ ...cNum, fontWeight: 600, color: m.faltante === null ? '#d1d5db' : m.faltante < 0 ? '#A32D2D' : '#15803d' }}>{m.faltante === null ? '—' : (m.faltante > 0 ? '+' : '') + m.faltante}</td></Fragment> })}
                     </tr>
                   ))}
                 </tbody>
@@ -802,7 +803,7 @@ export default function Materiales({ embed = false }) {
                     <td colSpan={3} style={{ padding: '7px 8px' }}>TOTAL</td>
                     <td style={{ ...cNum, borderLeft: '1px solid #1e4d8c' }}>{fmtN(inv.tot.lbs_prog)}</td><td style={cNum}>{fmtN(inv.tot.lbs_recib)}</td><td style={{ ...cNum, color: '#F09595' }}>{fmtN(inv.tot.dif)}</td>
                     <td style={{ ...cNum, borderLeft: '1px solid #1e4d8c' }}>{fmtN(inv.tot.bins)}</td>
-                    {matCols.map(c => { const m = inv.tot.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '2px solid #1e4d8c' }}>{m.desp}</td><td style={cNum}>{m.dev}</td><td style={cNum}>{m.dan}</td><td style={{ ...cNum, background: '#0C447C' }}>{m.util}</td></Fragment> })}
+                    {matCols.map(c => { const m = inv.tot.mats[c.key]; return <Fragment key={c.key}><td style={{ ...cNum, borderLeft: '2px solid #1e4d8c' }}>{m.desp}</td><td style={cNum}>{m.dev}</td><td style={cNum}>{m.dan}</td><td style={{ ...cNum, background: '#0C447C' }}>{m.util}</td><td style={cNum}>{m.faltante === null ? '—' : (m.faltante > 0 ? '+' : '') + m.faltante}</td></Fragment> })}
                   </tr>
                 </tfoot>
               </table>
