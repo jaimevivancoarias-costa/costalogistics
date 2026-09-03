@@ -42,6 +42,29 @@ const _csvDL = (rows, name) => {
   URL.revokeObjectURL(url)
 }
 
+// Descarga un .xls real (tabla HTML) para que Excel lo abra con columnas y números, sin líos de comas/punto y coma.
+const _xlsDL = (rows, name) => {
+  const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const isNum = v => v !== '' && v !== null && v !== undefined && typeof v !== 'boolean' && String(v).trim() !== '' && !isNaN(v)
+  const maxCols = rows.reduce((m, r) => Math.max(m, r.length), 1)
+  const body = rows.map(r => {
+    if (!r.length) return '<tr><td>&nbsp;</td></tr>'
+    if (r.length === 1) return `<tr><td colspan="${maxCols}" style="background:#022847;color:#fff;font-weight:bold;padding:6px 8px;font-size:13px">${esc(r[0])}</td></tr>`
+    const esHeader = r.every(c => !isNum(c)) && r.filter(c => c !== '').length > 1
+    const esTotal = String(r[0]).toUpperCase().startsWith('TOTAL')
+    return '<tr>' + r.map(c => {
+      const st = `border:0.5px solid #d0d7de;padding:4px 8px;${isNum(c) ? 'text-align:right;' : ''}${esHeader ? 'background:#dbe7f3;font-weight:bold;' : ''}${esTotal ? 'background:#eaf1f9;font-weight:bold;' : ''}`
+      return `<td style="${st}">${esc(c)}</td>`
+    }).join('') + '</tr>'
+  }).join('')
+  const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Arial;font-size:11px}</style></head><body><table>${body}</table></body></html>`
+  const blob = new Blob(['﻿' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url; a.download = name.replace(/\.csv$/i, '') + '.xls'; a.click()
+  URL.revokeObjectURL(url)
+}
+
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const fmtN = n => (Math.round((n || 0) * 100) / 100).toLocaleString('es-EC')
 const fmtFecha = f => {
@@ -365,7 +388,7 @@ export default function Materiales({ embed = false }) {
     })
     rows.push([], [`TOTAL FINAL — ${nombreCliente}`])
     finalRows.filter(m => !filtroMaterial || m.key === filtroMaterial).forEach(m => rows.push(['', m.label, m.plan, m.desp, m.dev, m.key === 'fajas' ? '' : (m.plan - m.desp - m.dev)]))
-    _csvDL(rows, `Materiales_${etiquetaAguaje.replace(/[^\w]+/g, '_')}.csv`)
+    _xlsDL(rows, `Materiales_${etiquetaAguaje.replace(/[^\w]+/g, '_')}`)
   }
 
   function exportarInventarioExcel(invData, matCols, ddmm) {
@@ -392,7 +415,7 @@ export default function Materiales({ embed = false }) {
       const fis = fisico[c.key]; const tf = fis !== undefined && fis !== ''
       rows.push([c.label, ini, m.desp, m.bins === null ? '' : m.bins, m.util, m.dev, m.faltante === null ? '' : m.faltante, saldo, tf ? (parseFloat(fis) || 0) : '', tf ? (parseFloat(fis) || 0) - saldo : ''])
     })
-    _csvDL(rows, `Control_de_sellos_${ag ? ag.numero + '_' + ag.anio : ''}.csv`)
+    _xlsDL(rows, `Control_de_sellos_${ag ? ag.numero + '_' + ag.anio : ''}`)
   }
 
   const toggle = f => setColapsadas(p => ({ ...p, [f]: !p[f] }))
@@ -419,7 +442,7 @@ export default function Materiales({ embed = false }) {
     rows.push(['TOTAL bins devueltos', '', '', '', '', tb, 5, _r2(tb * 5)])
     rows.push(['TOTAL sacos de hielo devueltos', '', '', '', '', ts, 0.80, _r2(ts * 0.80)])
     rows.push(['TOTAL GENERAL A COBRAR', '', '', '', '', '', '', _r2(tg)])
-    _csvDL(rows, `Cobro_devoluciones_${sufijo}_${etiquetaAguaje.replace(/[^\w]+/g, '_')}.csv`)
+    _xlsDL(rows, `Cobro_devoluciones_${sufijo}_${etiquetaAguaje.replace(/[^\w]+/g, '_')}`)
   }
 
   function exportarCobroPDF(lista = cobroFincas) {
