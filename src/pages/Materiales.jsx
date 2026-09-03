@@ -19,10 +19,10 @@ const CAMPOS = [
 
 // Control de Sellos: solo sellos + fajas, con devuelto y dañado.
 const SELLOS_CAMPOS = [
-  { label: 'Sellos cable',    key: 'sellos_cable',    dev: 'sellos_cable_devueltos',    dan: 'sellos_cable_danados',    porBin: 4 },
-  { label: 'Sellos plástico', key: 'sellos_plastico', dev: 'sellos_plastico_devueltos', dan: 'sellos_plastico_danados', porBin: 4 },
-  { label: 'Sellos botella',  key: 'sello_botella',   dev: 'sellos_botella_devueltos',  dan: 'sellos_botella_danados',  porBin: null },
-  { label: 'Fajas',           key: 'fajas',           dev: 'fajas_devueltas',           dan: 'fajas_danadas',           porBin: null },
+  { label: 'Sellos cable',    key: 'sellos_cable',    dev: 'sellos_cable_devueltos',    dan: 'sellos_cable_danados',    porBin: 4,    desde: 'maritimo' },
+  { label: 'Sellos plástico', key: 'sellos_plastico', dev: 'sellos_plastico_devueltos', dan: 'sellos_plastico_danados', porBin: 4,    desde: 'maritimo' },
+  { label: 'Sellos botella',  key: 'sello_botella',   dev: 'sellos_botella_devueltos',  dan: 'sellos_botella_danados',  porBin: null, desde: 'maritimo' },
+  { label: 'Fajas',           key: 'fajas',           dev: 'fajas_devueltas',           dan: 'fajas_danadas',           porBin: null, desde: 'terrestre' },
 ]
 
 // Cobro de devoluciones a las fincas: solo Bins y Sacos de hielo.
@@ -240,8 +240,8 @@ export default function Materiales({ embed = false }) {
       const mats = {}
       matSel.forEach(k => {
         const c = SELLOS_CAMPOS.find(x => x.key === k)
-        // Despachado = lo planificado en el marítimo (carros). Devueltos/dañados se registran en el terrestre.
-        const desp = carros.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
+        // Despachado: sellos/botella se cargan en el marítimo (carros); fajas en el terrestre. Devueltos/dañados: siempre terrestre.
+        const desp = (c.desde === 'terrestre' ? terr : carros).reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
         const dev = terr.reduce((s, x) => s + (parseInt(x[c.dev]) || 0), 0)
         const dan = terr.reduce((s, x) => s + (parseInt(x[c.dan]) || 0), 0)
         // Cable y plástico son excluyentes. Un despacho es "provisional" hasta que tenga terrestre con producto (bins > 0).
