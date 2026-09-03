@@ -22,7 +22,7 @@ const SELLOS_CAMPOS = [
   { label: 'Sellos cable',    key: 'sellos_cable',    dev: 'sellos_cable_devueltos',    dan: 'sellos_cable_danados',    porBin: 4,    desde: 'maritimo' },
   { label: 'Sellos plástico', key: 'sellos_plastico', dev: 'sellos_plastico_devueltos', dan: 'sellos_plastico_danados', porBin: 4,    desde: 'maritimo' },
   { label: 'Sellos botella',  key: 'sello_botella',   dev: 'sellos_botella_devueltos',  dan: 'sellos_botella_danados',  porBin: null, desde: 'maritimo' },
-  { label: 'Fajas',           key: 'fajas',           dev: 'fajas_devueltas',           dan: 'fajas_danadas',           porBin: null, desde: 'terrestre' },
+  { label: 'Fajas',           key: 'fajas',           dev: 'fajas_devueltas',           dan: 'fajas_danadas',           porBin: null, desde: 'maritimo' },
 ]
 
 // Cobro de devoluciones a las fincas: solo Bins y Sacos de hielo.
