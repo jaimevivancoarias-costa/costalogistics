@@ -240,29 +240,34 @@ export default function Materiales({ embed = false }) {
       const mats = {}
       matSel.forEach(k => {
         const c = SELLOS_CAMPOS.find(x => x.key === k)
-        // Despachado: sellos/botella se cargan en el marítimo (carros); fajas en el terrestre. Devueltos/dañados: siempre terrestre.
-        const desp = (c.desde === 'terrestre' ? terr : carros).reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
+        // Despachado (columna) = siempre lo del marítimo (carros). El terrestre se usa para fajas (lo que realmente salió).
+        const despMar = carros.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
+        const despTer = terr.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
+        const desp = despMar
         const dev = terr.reduce((s, x) => s + (parseInt(x[c.dev]) || 0), 0)
         const dan = terr.reduce((s, x) => s + (parseInt(x[c.dan]) || 0), 0)
         // Cable y plástico son excluyentes. Un despacho es "provisional" hasta que tenga terrestre con producto (bins > 0).
-        let util, faltante, provisional = false
+        // salida = lo que realmente descuenta del saldo (Saldo = Inicial − salida + Devuelto).
+        let util, faltante, provisional = false, salida
         if (c.porBin) {
-          if (desp === 0) { util = dan; faltante = null }                                  // ese material no se despachó (excluyente)
-          else if (bins > 0) { util = bins * c.porBin + dan; faltante = dev - (desp - util) } // real: terrestre con producto
-          else { util = desp; faltante = null; provisional = true }                        // provisional: todo lo despachado se asume utilizado
+          if (desp === 0) { util = dan; faltante = null; salida = 0 }                                  // ese material no se despachó (excluyente)
+          else if (bins > 0) { util = bins * c.porBin + dan; faltante = dev - (desp - util); salida = desp } // real: terrestre con producto
+          else { util = desp; faltante = null; provisional = true; salida = desp }                    // provisional: todo lo despachado se asume utilizado
+        } else if (c.utilBruto) {
+          // Fajas: Despachado = marítimo (plan), Utilizado = terrestre (lo que salió con el camión). Saldo descuenta por el terrestre.
+          util = despTer + dan; faltante = null; salida = despTer
         } else {
-          // Fajas: Utilizado = lo que salió (bruto). Otros sin bin: Despachado − Devuelto. El devuelto reingresa vía el saldo.
-          util = (c.utilBruto ? desp : desp - dev) + dan; faltante = null
+          util = desp - dev + dan; faltante = null; salida = desp
         }
-        mats[k] = { desp, dev, dan, bins: (c.porBin && desp > 0 && bins > 0) ? bins : null, util, faltante, provisional }
+        mats[k] = { desp, dev, dan, bins: (c.porBin && desp > 0 && bins > 0) ? bins : null, util, faltante, provisional, salida }
       })
       return { id: d.id, fecha: d.fecha, cliente: d.clientes?.nombre || '', finca: d.fincas?.nombre || '', lbs_prog, lbs_recib, dif: lbs_recib - lbs_prog, bins, mats }
     })
     const tot = { lbs_prog: 0, lbs_recib: 0, bins: 0, mats: {} }
-    matSel.forEach(k => tot.mats[k] = { desp: 0, dev: 0, dan: 0, bins: 0, util: 0, utilProv: 0, faltante: null })
+    matSel.forEach(k => tot.mats[k] = { desp: 0, dev: 0, dan: 0, bins: 0, util: 0, utilProv: 0, salida: 0, faltante: null })
     rows.forEach(r => {
       tot.lbs_prog += r.lbs_prog; tot.lbs_recib += r.lbs_recib; tot.bins += r.bins
-      matSel.forEach(k => { const m = r.mats[k]; const t = tot.mats[k]; t.desp += m.desp; t.dev += m.dev; t.dan += m.dan; t.bins += (m.bins || 0); t.util += m.util; if (m.provisional) t.utilProv += m.util })
+      matSel.forEach(k => { const m = r.mats[k]; const t = tot.mats[k]; t.desp += m.desp; t.dev += m.dev; t.dan += m.dan; t.bins += (m.bins || 0); t.util += m.util; t.salida += m.salida; if (m.provisional) t.utilProv += m.util })
     })
     matSel.forEach(k => {
       const c = SELLOS_CAMPOS.find(x => x.key === k); const t = tot.mats[k]
@@ -320,7 +325,7 @@ export default function Materiales({ embed = false }) {
     </tr>`).join('')
     const totm = matCols.map(c => { const m = invData.tot.mats[c.key]; return `<td class="r g">${m.desp}</td><td class="r">${m.dev}</td><td class="r">${m.dan}</td><td class="r u2">${m.util}</td><td class="r">${fFalt(m.faltante)}</td>` }).join('')
     const inicialHTML = matCols.map(c => `<tr><td>${c.label}</td><td class="r"><b>${fmtN(inicialPorMat[c.key] || 0)}</b></td></tr>`).join('')
-    const cuadre = matCols.map(c => { const m = invData.tot.mats[c.key]; const ini = inicialPorMat[c.key] || 0; const saldo = ini - m.desp + m.dev; const fis = fisico[c.key]; const tf = fis !== undefined && fis !== ''; const desc = tf ? (parseFloat(fis) || 0) - saldo : null; const falt = m.faltante; return `<tr><td><b>${c.label}</b></td><td class="r"><b>${fmtN(ini)}</b></td><td class="r">${m.desp}</td><td class="r" style="color:#0e7490">${m.bins === null ? '—' : fmtN(m.bins)}</td><td class="r"><b>${m.util}</b>${m.utilProv ? ` <span style="font-size:8px;color:#9aa5b1">(${fmtN(m.utilProv)} pend)</span>` : ''}</td><td class="r" style="color:#15803d">${m.dev}</td><td class="r" style="font-weight:bold;color:${falt === null ? '#999' : falt < 0 ? '#b91c1c' : '#15803d'}">${falt === null ? '—' : (falt > 0 ? '+' : '') + fmtN(falt)}</td><td class="r" style="font-weight:bold">${fmtN(saldo)}</td><td class="r">${tf ? fmtN(parseFloat(fis) || 0) : '—'}</td><td class="r" style="font-weight:bold;color:${desc === null ? '#999' : desc === 0 ? '#15803d' : '#b91c1c'}">${desc === null ? '—' : (desc > 0 ? '+' : '') + fmtN(desc)}</td></tr>` }).join('')
+    const cuadre = matCols.map(c => { const m = invData.tot.mats[c.key]; const ini = inicialPorMat[c.key] || 0; const saldo = ini - m.salida + m.dev; const fis = fisico[c.key]; const tf = fis !== undefined && fis !== ''; const desc = tf ? (parseFloat(fis) || 0) - saldo : null; const falt = m.faltante; return `<tr><td><b>${c.label}</b></td><td class="r"><b>${fmtN(ini)}</b></td><td class="r">${m.desp}</td><td class="r" style="color:#0e7490">${m.bins === null ? '—' : fmtN(m.bins)}</td><td class="r"><b>${m.util}</b>${m.utilProv ? ` <span style="font-size:8px;color:#9aa5b1">(${fmtN(m.utilProv)} pend)</span>` : ''}</td><td class="r" style="color:#15803d">${m.dev}</td><td class="r" style="font-weight:bold;color:${falt === null ? '#999' : falt < 0 ? '#b91c1c' : '#15803d'}">${falt === null ? '—' : (falt > 0 ? '+' : '') + fmtN(falt)}</td><td class="r" style="font-weight:bold">${fmtN(saldo)}</td><td class="r">${tf ? fmtN(parseFloat(fis) || 0) : '—'}</td><td class="r" style="font-weight:bold;color:${desc === null ? '#999' : desc === 0 ? '#15803d' : '#b91c1c'}">${desc === null ? '—' : (desc > 0 ? '+' : '') + fmtN(desc)}</td></tr>` }).join('')
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Control de Sellos</title>
       <style>body{font-family:Arial,Helvetica,sans-serif;color:#1a2733;margin:22px;font-size:10px}
       h1{font-size:16px;color:#022847;margin:0 0 2px}.s{color:#5b6b7b;font-size:10px;margin:0 0 14px}
@@ -836,7 +841,7 @@ export default function Materiales({ embed = false }) {
                   {matCols.map(c => {
                     const m = inv.tot.mats[c.key]
                     const ini = inicialPorMat[c.key] || 0
-                    const saldo = ini - m.desp + m.dev
+                    const saldo = ini - m.salida + m.dev
                     const fis = fisico[c.key]
                     const tieneFis = fis !== undefined && fis !== ''
                     const descuadre = tieneFis ? (parseFloat(fis) || 0) - saldo : null
