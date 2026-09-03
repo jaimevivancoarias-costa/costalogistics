@@ -22,7 +22,7 @@ const SELLOS_CAMPOS = [
   { label: 'Sellos cable',    key: 'sellos_cable',    dev: 'sellos_cable_devueltos',    dan: 'sellos_cable_danados',    porBin: 4,    desde: 'maritimo' },
   { label: 'Sellos plástico', key: 'sellos_plastico', dev: 'sellos_plastico_devueltos', dan: 'sellos_plastico_danados', porBin: 4,    desde: 'maritimo' },
   { label: 'Sellos botella',  key: 'sello_botella',   dev: 'sellos_botella_devueltos',  dan: 'sellos_botella_danados',  porBin: null, desde: 'maritimo' },
-  { label: 'Fajas',           key: 'fajas',           dev: 'fajas_devueltas',           dan: 'fajas_danadas',           porBin: null, desde: 'maritimo' },
+  { label: 'Fajas',           key: 'fajas',           dev: 'fajas_devueltas',           dan: 'fajas_danadas',           porBin: null, desde: 'terrestre', utilBruto: true },
 ]
 
 // Cobro de devoluciones a las fincas: solo Bins y Sacos de hielo.
@@ -251,7 +251,8 @@ export default function Materiales({ embed = false }) {
           else if (bins > 0) { util = bins * c.porBin + dan; faltante = dev - (desp - util) } // real: terrestre con producto
           else { util = desp; faltante = null; provisional = true }                        // provisional: todo lo despachado se asume utilizado
         } else {
-          util = desp - dev + dan; faltante = null
+          // Fajas: Utilizado = lo que salió (bruto). Otros sin bin: Despachado − Devuelto. El devuelto reingresa vía el saldo.
+          util = (c.utilBruto ? desp : desp - dev) + dan; faltante = null
         }
         mats[k] = { desp, dev, dan, bins: (c.porBin && desp > 0 && bins > 0) ? bins : null, util, faltante, provisional }
       })
