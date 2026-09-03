@@ -355,6 +355,46 @@ export default function Materiales({ embed = false }) {
     w.document.write(html); w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
   }
 
+  function exportarMaterialesExcel() {
+    const dd = f => f.split('T')[0].split('-').reverse().join('/')
+    const rows = [[`Materiales — ${nombreCliente} — ${etiquetaAguaje}`], [], ['Fecha', 'Material', 'Planificado', 'Despachado', 'Devuelto', 'Al aire']]
+    porFecha.forEach(({ fecha, mats }) => {
+      mats.filter(m => !filtroMaterial || m.key === filtroMaterial).forEach(m => {
+        rows.push([dd(fecha), m.label, m.plan, m.desp, m.dev, m.key === 'fajas' ? '' : (m.plan - m.desp - m.dev)])
+      })
+    })
+    rows.push([], [`TOTAL FINAL — ${nombreCliente}`])
+    finalRows.filter(m => !filtroMaterial || m.key === filtroMaterial).forEach(m => rows.push(['', m.label, m.plan, m.desp, m.dev, m.key === 'fajas' ? '' : (m.plan - m.desp - m.dev)]))
+    _csvDL(rows, `Materiales_${etiquetaAguaje.replace(/[^\w]+/g, '_')}.csv`)
+  }
+
+  function exportarInventarioExcel(invData, matCols, ddmm) {
+    const ag = aguajes.find(a => a.id === aguajeId)
+    const cliTxt = filtroCliente ? (clientesAguaje.find(c => c[0] === filtroCliente)?.[1] || '') : 'Todos los clientes'
+    const rows = [[`Control de Sellos — ${cliTxt} — Aguaje ${ag?.numero}/${ag?.anio}`], []]
+    rows.push(['Inventario inicial + reposiciones'], ['Material', 'Inicial'])
+    matCols.forEach(c => rows.push([c.label, inicialPorMat[c.key] || 0]))
+    rows.push([], ['Detalle por despacho'])
+    const head = ['Fecha', 'Cliente', 'Finca', 'Lbs Prog', 'Lbs Recib', 'Dif', 'Bins']
+    matCols.forEach(c => head.push(`${c.label} Desp`, `${c.label} Devuel`, `${c.label} Dañad`, `${c.label} Utiliz`, `${c.label} Falt`))
+    rows.push(head)
+    invData.rows.forEach(r => {
+      const row = [ddmm(r.fecha), r.cliente, r.finca, r.lbs_prog, r.lbs_recib, r.dif, r.bins]
+      matCols.forEach(c => { const m = r.mats[c.key]; row.push(m.desp, m.dev, m.dan, m.util, m.faltante === null ? '' : m.faltante) })
+      rows.push(row)
+    })
+    const totRow = ['TOTAL', '', '', invData.tot.lbs_prog, invData.tot.lbs_recib, invData.tot.dif, invData.tot.bins]
+    matCols.forEach(c => { const m = invData.tot.mats[c.key]; totRow.push(m.desp, m.dev, m.dan, m.util, m.faltante === null ? '' : m.faltante) })
+    rows.push(totRow, [], ['Cuadre de sellos'])
+    rows.push(['Material', 'Inicial', 'Despachado', 'Bins', 'Utilizado', 'Devuelto', 'Faltante', 'Saldo', 'Físico', 'Descuadre'])
+    matCols.forEach(c => {
+      const m = invData.tot.mats[c.key]; const ini = inicialPorMat[c.key] || 0; const saldo = ini - m.salida + m.dev
+      const fis = fisico[c.key]; const tf = fis !== undefined && fis !== ''
+      rows.push([c.label, ini, m.desp, m.bins === null ? '' : m.bins, m.util, m.dev, m.faltante === null ? '' : m.faltante, saldo, tf ? (parseFloat(fis) || 0) : '', tf ? (parseFloat(fis) || 0) - saldo : ''])
+    })
+    _csvDL(rows, `Control_de_sellos_${ag ? ag.numero + '_' + ag.anio : ''}.csv`)
+  }
+
   const toggle = f => setColapsadas(p => ({ ...p, [f]: !p[f] }))
   const aguajeSel = aguajes.find(a => a.id === aguajeId)
   const nombreCliente = filtroCliente ? (clientesAguaje.find(c => c[0] === filtroCliente)?.[1] || '') : 'Todos los clientes'
@@ -515,8 +555,9 @@ export default function Materiales({ embed = false }) {
           </div>
         ) : (
           <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden' }}>
-            <div style={{ background: '#022847', color: '#fff', padding: '11px 16px', fontSize: 15, fontWeight: 500 }}>
-              {nombreCliente} · Aguaje {aguajeSel?.numero} — {aguajeSel?.anio}
+            <div style={{ background: '#022847', color: '#fff', padding: '11px 16px', fontSize: 15, fontWeight: 500, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <span>{nombreCliente} · Aguaje {aguajeSel?.numero} — {aguajeSel?.anio}</span>
+              <button onClick={exportarMaterialesExcel} style={{ padding: '7px 13px', borderRadius: 8, border: '1px solid #1E7C4B', background: '#1E7C4B', color: '#fff', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>⬇ Excel</button>
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, tableLayout: 'fixed' }}>
               <colgroup>
@@ -605,6 +646,10 @@ export default function Materiales({ embed = false }) {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
+                <button onClick={() => exportarCobroExcel()}
+                  style={{ padding: '7px 13px', borderRadius: 8, border: '1px solid #1E7C4B', background: '#1E7C4B', color: '#fff', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
+                  ⬇ Excel
+                </button>
                 <button onClick={() => exportarCobroPDF()}
                   style={{ padding: '7px 13px', borderRadius: 8, border: '1px solid #fff', background: '#fff', color: '#022847', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
                   PDF general
@@ -728,6 +773,7 @@ export default function Materiales({ embed = false }) {
                 </div>
               )}
               <div style={{ flex: 1 }} />
+              <button onClick={() => exportarInventarioExcel(inv, matCols, ddmm)} style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: '#1E7C4B', color: '#fff', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>⬇ Excel</button>
               <button onClick={() => exportarInventarioPDF(inv, matCols, ddmm)} style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: '#022847', color: '#fff', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>🖨 Imprimir PDF</button>
             </div>
 
@@ -841,7 +887,7 @@ export default function Materiales({ embed = false }) {
                   {matCols.map(c => {
                     const m = inv.tot.mats[c.key]
                     const ini = inicialPorMat[c.key] || 0
-                    const saldo = ini - m.salida + m.dev
+                    const saldo = ini - m.desp + m.dev
                     const fis = fisico[c.key]
                     const tieneFis = fis !== undefined && fis !== ''
                     const descuadre = tieneFis ? (parseFloat(fis) || 0) - saldo : null
