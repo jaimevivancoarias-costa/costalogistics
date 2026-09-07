@@ -462,7 +462,9 @@ export default function Materiales({ embed = false }) {
           <td class="r">${fmtUSD(m.tarifa)}</td>
           <td class="r">${m.cobro ? fmtUSD(m.cobro) : '—'}</td>
         </tr>`).join('')).join('')}
-      <tr class="sub"><td colspan="4">Subtotal ${f.nombre}</td><td class="r" colspan="2">${f.devBins} bins dev · ${f.devSacos} sacos al aire</td><td></td><td class="r">${fmtUSD(f.cobroFinca)}</td></tr>
+      <tr class="sb"><td colspan="7">Bins devueltos: <b>${fmtN(f.devBins)}</b> × ${fmtUSD(5)}</td><td class="r">${fmtUSD(f.devBins * 5)}</td></tr>
+      <tr class="sb"><td colspan="7">Sacos de hielo al aire (no devueltos): <b>${fmtN(f.devSacos)}</b> × ${fmtUSD(0.80)}</td><td class="r">${fmtUSD(f.devSacos * 0.80)}</td></tr>
+      <tr class="sub"><td colspan="7">Subtotal ${f.nombre}</td><td class="r">${fmtUSD(f.cobroFinca)}</td></tr>
     `).join('')
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cobro devoluciones ${etiquetaAguaje}</title>
       <style>
@@ -474,7 +476,8 @@ export default function Materiales({ embed = false }) {
         th.r,td.r{text-align:right}
         td{padding:5px 8px;border-bottom:0.5px solid #eef2f6}
         tr.fh td{background:#e8f0f8;color:#0C447C;font-weight:bold;border-top:1px solid #c4d6ea}
-        tr.sub td{background:#f4f8fc;font-weight:bold;color:#0C447C}
+        tr.sb td{background:#f4f8fc;color:#0C447C;font-size:11px}
+        tr.sub td{background:#e8f0f8;font-weight:bold;color:#022847;border-top:0.5px solid #d3e2f0}
         tfoot td{padding:7px 8px;font-size:12px}
         tfoot tr.t1 td{background:#eef4fa;color:#0C447C}
         tfoot tr.tg td{background:#022847;color:#fff;font-weight:bold;font-size:13px}
@@ -724,10 +727,16 @@ export default function Materiales({ embed = false }) {
                       </tr>
                       )
                     }))}
-                    <tr style={{ background: '#f4f8fc', borderTop: '0.5px solid #d3e2f0' }}>
-                      <td colSpan={2} style={{ padding: '6px 16px', fontWeight: 600, color: '#0C447C' }}>Subtotal {f.nombre}</td>
-                      <td colSpan={4} style={{ textAlign: 'right', padding: '6px 12px', fontSize: 12, color: '#0C447C' }}>{f.devBins} bins dev. · {f.devSacos} sacos al aire</td>
-                      <td></td>
+                    <tr style={{ background: '#eff4f9', borderTop: '0.5px solid #d3e2f0' }}>
+                      <td colSpan={7} style={{ padding: '5px 16px', fontSize: 12, color: '#0C447C' }}>Bins devueltos: <b>{fmtN(f.devBins)}</b> × {fmtUSD(5)}</td>
+                      <td style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 600, color: '#0C447C' }}>{fmtUSD(f.devBins * 5)}</td>
+                    </tr>
+                    <tr style={{ background: '#f4f8fc' }}>
+                      <td colSpan={7} style={{ padding: '5px 16px', fontSize: 12, color: '#0C447C' }}>Sacos de hielo al aire (no devueltos): <b>{fmtN(f.devSacos)}</b> × {fmtUSD(0.80)}</td>
+                      <td style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 600, color: '#0C447C' }}>{fmtUSD(f.devSacos * 0.80)}</td>
+                    </tr>
+                    <tr style={{ background: '#e8f0f8', borderTop: '0.5px solid #d3e2f0' }}>
+                      <td colSpan={7} style={{ padding: '6px 16px', fontWeight: 700, color: '#022847' }}>Subtotal {f.nombre}</td>
                       <td style={{ textAlign: 'right', padding: '6px 16px', fontWeight: 700, color: '#022847' }}>{fmtUSD(f.cobroFinca)}</td>
                     </tr>
                   </tbody>
