@@ -37,10 +37,17 @@ export function AuthProvider({ children }) {
       else setLoading(false)
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      // Si la sesión se cae sola (token venció / no se pudo renovar) y no fue un "Salir" manual,
-      // intentamos re-autenticar desde el hub automáticamente (una sola vez).
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      // Si la sesión se cae sola (token venció) y no fue un "Salir" manual, intentamos RENOVARLA con el
+      // refresh token antes de mandar al hub. El refresh token dura mucho más que el access token,
+      // así que casi siempre se recupera sin sacar al usuario.
       if ((event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) && !window.__clSignOut) {
+        const { data } = await supabase.auth.refreshSession()
+        if (data?.session?.user) {
+          sessionStorage.removeItem('cl_reauth')
+          setUser(data.session.user); cargarPerfil(data.session.user.id)
+          return
+        }
         volverAlHub()
         return
       }
@@ -49,12 +56,17 @@ export function AuthProvider({ children }) {
       else { setPerfil(null); setLoading(false) }
     })
 
-    // Al volver a la pestaña (Diego la deja abierta horas), renovamos el token si está por vencer.
-    // Así evitamos el 403 intermitente de /auth/v1/user por token expirado.
+    // Al volver a la pestaña (Diego la deja abierta horas), recuperamos/renovamos la sesión.
+    // Así evitamos el 403 de /auth/v1/user y el salto al hub por token expirado.
     const onVisible = async () => {
       if (document.visibilityState !== 'visible' || window.__clSignOut) return
       const { data: { session } } = await supabase.auth.getSession()
-      if (!session) return
+      if (!session) {
+        // No hay sesión en memoria: intentar recuperarla con el refresh token antes de rendirse.
+        const { data, error } = await supabase.auth.refreshSession()
+        if ((error || !data?.session) && !window.__clSignOut) volverAlHub()
+        return
+      }
       const faltaMs = (session.expires_at * 1000) - Date.now()
       if (faltaMs < 5 * 60 * 1000) {
         const { error } = await supabase.auth.refreshSession()
