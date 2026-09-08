@@ -485,6 +485,23 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   )
   const [piscinasPorFinca, setPiscinasPorFinca] = useState({})
   const binsTotal = guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+  // Devoluciones de bins y sacos POR FINCA (para que el cobro por finca cuadre cuando un chofer trae de varias fincas)
+  const [devFinca, setDevFinca] = useState({})
+  const [devLoaded, setDevLoaded] = useState(false)
+  const fincasTransp = [...new Set(guias.map(g => g.finca_id).filter(Boolean))].map(id => ({ id, nombre: (fincas.find(f => f.id === id)?.nombre) || (fincasDelDespacho.find(f => f.id === id)?.nombre) || id }))
+  const devTotBins = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.bins) || 0), 0)
+  const devTotSacos = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.sacos) || 0), 0)
+  const devTotSacosDesp = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.sacosDesp) || 0), 0)
+  async function guardarDevFinca(dtId) {
+    await supabaseCL.from('devoluciones_finca').delete().eq('despacho_transportista_id', dtId)
+    const filas = fincasTransp.map(f => ({
+      despacho_id: despacho.id, despacho_transportista_id: dtId, finca_id: f.id,
+      bins_devueltos: parseInt(devFinca[f.id]?.bins) || 0,
+      sacos_hielo_devueltos: parseInt(devFinca[f.id]?.sacos) || 0,
+      sacos_hielo_despachados: parseInt(devFinca[f.id]?.sacosDesp) || 0,
+    }))
+    if (filas.length) await supabaseCL.from('devoluciones_finca').insert(filas)
+  }
   const guiaInputId = (i, col) => `guia-${i}-${col}`
   const focoPendienteRef = useRef(null)
   function manejarTeclaGuia(e, i, col, alFinal) {
@@ -503,6 +520,42 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       focoPendienteRef.current = null
     }
   }, [guias.length])
+
+  // Cargar devoluciones por finca ya guardadas (o sembrar el total viejo en la primera finca, para no perder datos)
+  useEffect(() => {
+    let cancel = false
+    async function cargarDev() {
+      if (transportistaExistente) {
+        const { data } = await supabaseCL.from('devoluciones_finca')
+          .select('finca_id, bins_devueltos, sacos_hielo_devueltos')
+          .eq('despacho_transportista_id', transportistaExistente.id)
+        if (cancel) return
+        if (data && data.length) {
+          const o = {}
+          data.forEach(r => { o[r.finca_id] = { bins: r.bins_devueltos ? String(r.bins_devueltos) : '', sacos: r.sacos_hielo_devueltos ? String(r.sacos_hielo_devueltos) : '', sacosDesp: r.sacos_hielo_despachados ? String(r.sacos_hielo_despachados) : '' } })
+          setDevFinca(o)
+        } else {
+          const tb = parseInt(transportistaExistente.bins_devueltos) || 0
+          const ts = parseInt(transportistaExistente.sacos_hielo_devueltos) || 0
+          const tsd = parseInt(transportistaExistente.sacos_hielo) || 0
+          const ids = [...new Set((transportistaExistente.guias || []).map(g => g.finca_id).filter(Boolean))]
+          const o = {}
+          if ((tb || ts || tsd) && ids.length) o[ids[0]] = { bins: tb ? String(tb) : '', sacos: ts ? String(ts) : '', sacosDesp: tsd ? String(tsd) : '' }
+          setDevFinca(o)
+        }
+      }
+      if (!cancel) setDevLoaded(true)
+    }
+    cargarDev()
+    return () => { cancel = true }
+  }, [])
+
+  // Mantener el total del transportista (bins_devueltos / sacos_hielo_devueltos) = suma por finca, para liquidación y demás.
+  useEffect(() => {
+    if (!devLoaded) return
+    setMat('bins_devueltos', devTotBins)
+    setMat('sacos_hielo_devueltos', devTotSacos)
+  }, [devTotBins, devTotSacos, devLoaded])
 
   useEffect(() => {
     if (!transportistaExistente) return
@@ -611,6 +664,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       setLoading(true)
       const { sacos_hielo_manual: _smhM, sellos_cable_manual: _scmM, ...materialesDB } = materiales
       const { error } = await supabaseCL.from('despacho_transportistas').update(materialesDB).eq('id', transportistaExistente.id)
+      if (!error) await guardarDevFinca(transportistaExistente.id)
       setLoading(false)
       if (error) { alert('No se pudo guardar: ' + error.message); return }
       onGuardado()
@@ -645,6 +699,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         bins: parseInt(g.bins) || 0,
         estado: (g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined) ? 'recibido' : 'pendiente',
       })))
+      await guardarDevFinca(transportistaExistente.id)
       setLoading(false)
       onGuardado()
       return
@@ -853,15 +908,44 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           {renderMateriales(materiales, setMat, multiplicador, setMultiplicador, binsTotal)}
 
           <EditSeccion titulo="Devoluciones" color="#dc2626">
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#dc2626', marginBottom: 6 }}>Bins y sacos de hielo devueltos — por finca</div>
+              {fincasTransp.length === 0 ? (
+                <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar las devoluciones por finca.</div>
+              ) : (
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                  <thead><tr style={{ background: '#fef2f2', color: '#991b1b' }}>
+                    <th style={{ textAlign: 'left', padding: '5px 8px', fontWeight: 600 }}>Finca</th>
+                    <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Bins dev.</th>
+                    <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sacos hielo desp.</th>
+                    <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sacos hielo dev.</th>
+                  </tr></thead>
+                  <tbody>
+                    {fincasTransp.map(f => (
+                      <tr key={f.id} style={{ borderTop: '0.5px solid #f0e0e0' }}>
+                        <td style={{ padding: '4px 8px' }}>{f.nombre}</td>
+                        <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={devFinca[f.id]?.bins ?? ''} onChange={e => setDevFinca(p => ({ ...p, [f.id]: { ...p[f.id], bins: e.target.value } }))} /></td>
+                        <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={devFinca[f.id]?.sacosDesp ?? ''} onChange={e => setDevFinca(p => ({ ...p, [f.id]: { ...p[f.id], sacosDesp: e.target.value } }))} /></td>
+                        <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={devFinca[f.id]?.sacos ?? ''} onChange={e => setDevFinca(p => ({ ...p, [f.id]: { ...p[f.id], sacos: e.target.value } }))} /></td>
+                      </tr>
+                    ))}
+                    <tr style={{ background: '#fef2f2', fontWeight: 700, color: '#991b1b' }}>
+                      <td style={{ padding: '5px 8px' }}>Total</td>
+                      <td style={{ padding: '5px 8px', textAlign: 'right' }}>{devTotBins}</td>
+                      <td style={{ padding: '5px 8px', textAlign: 'right' }}>{devTotSacosDesp}</td>
+                      <td style={{ padding: '5px 8px', textAlign: 'right' }}>{devTotSacos}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              )}
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-              <div><label style={lblR}>Bins devueltos</label><input type="number" inputMode="numeric" style={inp} value={materiales.bins_devueltos} onChange={e => setMat('bins_devueltos', e.target.value)} /></div>
               <div><label style={lblR}>Kavetas caladas dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_caladas_devueltas} onChange={e => setMat('kavetas_caladas_devueltas', e.target.value)} /></div>
               <div><label style={lblR}>Kavetas conicas dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.kavetas_conicas_devueltas} onChange={e => setMat('kavetas_conicas_devueltas', e.target.value)} /></div>
               <div><label style={lblR}>Sellos cable dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_cable_devueltos} onChange={e => setMat('sellos_cable_devueltos', e.target.value)} /></div>
               <div><label style={lblR}>Sellos plástico dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_plastico_devueltos} onChange={e => setMat('sellos_plastico_devueltos', e.target.value)} /></div>
               <div><label style={lblR}>Sellos botella dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_botella_devueltos} onChange={e => setMat('sellos_botella_devueltos', e.target.value)} /></div>
               <div><label style={lblR}>Fajas devueltas</label><input type="number" inputMode="numeric" style={inp} value={materiales.fajas_devueltas} onChange={e => setMat('fajas_devueltas', e.target.value)} /></div>
-              <div><label style={lblR}>Sacos hielo dev.</label><input type="number" inputMode="numeric" style={inp} value={materiales.sacos_hielo_devueltos} onChange={e => setMat('sacos_hielo_devueltos', e.target.value)} /></div>
               <div><label style={lblR}>Metabisulfito dev. (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.meta_devuelto} onChange={e => setMat('meta_devuelto', e.target.value)} /></div>
               <div><label style={lblR}>Sal devuelta (kg)</label><input type="number" inputMode="numeric" style={inp} value={materiales.sal_devuelta} onChange={e => setMat('sal_devuelta', e.target.value)} /></div>
             </div>
