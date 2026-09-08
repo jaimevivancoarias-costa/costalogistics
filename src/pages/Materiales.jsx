@@ -28,8 +28,12 @@ const SELLOS_CAMPOS = [
 // Cobro de devoluciones a las fincas: solo Bins y Sacos de hielo.
 // base: 'dev' = se cobra lo devuelto · 'aire' = se cobra lo no devuelto (planif − despach − devuelto)
 const COBRO_CAMPOS = [
-  { label: 'Bins',            key: 'bins_total',  tarifa: 5,    base: 'dev' },
-  { label: 'Sacos de hielo',  key: 'sacos_hielo', tarifa: 0.80, base: 'aire' },
+  { label: 'Bins',             key: 'bins_total',     tarifa: 5,    base: 'dev' },
+  { label: 'Sacos de hielo',   key: 'sacos_hielo',    tarifa: 0.80, base: 'aire' },
+  { label: 'Sellos cable',     key: 'sellos_cable',   tarifa: 0.28, base: 'aire' },
+  { label: 'Sellos plástico',  key: 'sellos_plastico', tarifa: 0.11, base: 'aire' },
+  { label: 'Sellos botella',   key: 'sello_botella',  tarifa: 0.42, base: 'aire' },
+  { label: 'Fajas',            key: 'fajas',          tarifa: 0.11, base: 'aire' },
 ]
 const fmtUSD = n => '$ ' + (Math.round((n || 0) * 100) / 100).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const _r2 = n => Math.round((n || 0) * 100) / 100
@@ -84,6 +88,8 @@ export default function Materiales({ embed = false }) {
   const [guias, setGuias] = useState([])
   const [devFincaData, setDevFincaData] = useState([])
   const [fincasMap, setFincasMap] = useState({})
+  const [cobroMatSel, setCobroMatSel] = useState(COBRO_CAMPOS.map(c => c.key))
+  const [cobroMatDrop, setCobroMatDrop] = useState(false)
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroFinca, setFiltroFinca] = useState('')
   const [filtroMaterial, setFiltroMaterial] = useState('')
@@ -170,7 +176,20 @@ export default function Materiales({ embed = false }) {
     [despachos, filtroCliente, filtroFinca]
   )
 
-  const { porFecha, finalRows, cobroFincas, cobroTotalGeneral, totBinsDev, totSacosDev } = useMemo(() => {
+  const { porFecha, finalRows, cobroFincas, cobroTotalGeneral, cobroTotales } = useMemo(() => {
+    const cobroCampos = COBRO_CAMPOS.filter(c => cobroMatSel.includes(c.key))
+    // Reparto entero (mayor resto) de un total entre fincas según un peso; suma exacta sin decimales.
+    const reparte = (total, ids, peso) => {
+      const res = {}; ids.forEach(id => { res[id] = 0 })
+      const sumP = ids.reduce((s, id) => s + (peso[id] || 0), 0)
+      if (sumP <= 0 || total <= 0) return res
+      const raw = ids.map(id => ({ id, exact: total * (peso[id] || 0) / sumP }))
+      raw.forEach(r => { res[r.id] = Math.floor(r.exact) })
+      let resto = total - raw.reduce((s, r) => s + Math.floor(r.exact), 0)
+      raw.sort((a, b) => (b.exact - Math.floor(b.exact)) - (a.exact - Math.floor(a.exact)))
+      for (let i = 0; i < resto && raw.length; i++) res[raw[i % raw.length].id]++
+      return res
+    }
     // Pre-cálculo por despacho: plan (carro marítimo), desp (terrestre / guías para bins), dev (terrestre devueltos)
     const calc = {}
     despFiltrados.forEach(d => {
@@ -223,31 +242,29 @@ export default function Materiales({ embed = false }) {
       const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
       const gs = guias.filter(x => x.despacho_id === d.id)
       if (dfRows.length) {
-        const terr = dts.filter(x => x.despacho_id === d.id && x.tipo === 'terrestre')
-        const totSacDesp = terr.reduce((s, x) => s + (parseInt(x.sacos_hielo) || 0), 0)
         const fincasIds = [...new Set([...dfRows.map(r => r.finca_id), ...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean)])]
-        const sacPlanByFinca = {}
-        fincasIds.forEach(fid => { sacPlanByFinca[fid] = carros.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c.sacos_hielo) || 0), 0) })
-        const sumSacPlan = fincasIds.reduce((s, fid) => s + sacPlanByFinca[fid], 0)
-        // Sacos despachado no se captura por finca → reparto ENTERO por lo planificado (mayor resto), sin decimales.
-        const sacDespByFinca = {}
-        fincasIds.forEach(fid => { sacDespByFinca[fid] = 0 })
-        if (sumSacPlan > 0 && totSacDesp > 0) {
-          const raw = fincasIds.map(fid => ({ fid, exact: totSacDesp * sacPlanByFinca[fid] / sumSacPlan }))
-          raw.forEach(r => { sacDespByFinca[r.fid] = Math.floor(r.exact) })
-          let resto = totSacDesp - raw.reduce((s, r) => s + Math.floor(r.exact), 0)
-          raw.sort((a, b) => (b.exact - Math.floor(b.exact)) - (a.exact - Math.floor(a.exact)))
-          for (let i = 0; i < resto && raw.length; i++) sacDespByFinca[raw[i % raw.length].fid]++
-        }
-        fincasIds.forEach(fid => {
-          const row = dfRows.find(r => r.finca_id === fid)
-          const binsPlan = carros.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c.bins_total) || 0), 0)
-          const binsDespF = gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
-          addFinca(fid, d.fecha, 'bins_total', binsPlan, binsDespF, parseInt(row?.bins_devueltos) || 0)
-          addFinca(fid, d.fecha, 'sacos_hielo', sacPlanByFinca[fid], sacDespByFinca[fid] || 0, parseInt(row?.sacos_hielo_devueltos) || 0)
+        cobroCampos.forEach(c => {
+          // Planificado por finca (de los carros marítimos).
+          const planF = {}; fincasIds.forEach(fid => { planF[fid] = carros.filter(x => x.finca_id === fid).reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0) })
+          if (c.key === 'bins_total') {
+            // Bins: despachado exacto (guías) y devuelto exacto (por finca).
+            fincasIds.forEach(fid => {
+              const desp = gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+              addFinca(fid, d.fecha, c.key, planF[fid], desp, parseInt(dfRows.find(r => r.finca_id === fid)?.bins_devueltos) || 0)
+            })
+          } else {
+            // Sacos/sellos: despachado se reparte entero por planificado; devuelto = capturado (sacos) o repartido.
+            const despAlloc = reparte(calc[d.id][c.key].desp, fincasIds, planF)
+            const devIsCaptured = c.key === 'sacos_hielo'
+            const devAlloc = devIsCaptured ? null : reparte(calc[d.id][c.key].dev, fincasIds, planF)
+            fincasIds.forEach(fid => {
+              const dev = devIsCaptured ? (parseInt(dfRows.find(r => r.finca_id === fid)?.sacos_hielo_devueltos) || 0) : devAlloc[fid]
+              addFinca(fid, d.fecha, c.key, planF[fid], despAlloc[fid], dev)
+            })
+          }
         })
       } else {
-        COBRO_CAMPOS.forEach(c => {
+        cobroCampos.forEach(c => {
           const v = calc[d.id][c.key]
           addFinca(d.fincas?.id, d.fecha, c.key, v.plan, v.desp, v.dev)
         })
@@ -256,29 +273,32 @@ export default function Materiales({ embed = false }) {
     let cobroTotalGeneral = 0
     const cobroFincas = Object.values(fMap).map(f => {
       const fechas = Object.keys(f.fechas).sort()
-      let cobroFinca = 0, devBins = 0, devSacos = 0
+      let cobroFinca = 0
+      const cobrablePorMat = {}
       const filas = fechas.map(fe => {
-        const mats = COBRO_CAMPOS.map(c => {
+        const mats = cobroCampos.map(c => {
           const v = f.fechas[fe][c.key] || { plan: 0, desp: 0, dev: 0 }
           const aire = Math.max(0, v.plan - v.desp - v.dev)
-          // Bins: se cobra lo devuelto. Sacos de hielo: se cobra lo que quedó "al aire" (no devuelto).
+          // Bins: se cobra lo devuelto. Los demás: lo no devuelto ("al aire").
           const cobrable = c.base === 'aire' ? aire : v.dev
           const cobro = cobrable * c.tarifa
-          if (c.key === 'bins_total') devBins += cobrable; else devSacos += cobrable
+          cobrablePorMat[c.key] = (cobrablePorMat[c.key] || 0) + cobrable
           cobroFinca += cobro
-          return { key: c.key, label: c.label, tarifa: c.tarifa, plan: v.plan, desp: v.desp, dev: v.dev, aire, cobrable, cobro }
+          return { key: c.key, label: c.label, tarifa: c.tarifa, base: c.base, plan: v.plan, desp: v.desp, dev: v.dev, aire, cobrable, cobro }
         }).filter(m => m.plan || m.desp || m.dev)
         return { fecha: fe, mats }
       }).filter(fl => fl.mats.length)
       cobroTotalGeneral += cobroFinca
-      return { ...f, filas, cobroFinca, devBins, devSacos }
+      return { ...f, filas, cobroFinca, cobrablePorMat }
     }).filter(f => f.cobroFinca > 0).sort((a, b) => b.cobroFinca - a.cobroFinca)
 
-    const totBinsDev = cobroFincas.reduce((s, f) => s + f.devBins, 0)
-    const totSacosDev = cobroFincas.reduce((s, f) => s + f.devSacos, 0)
+    const cobroTotales = cobroCampos.map(c => ({
+      key: c.key, label: c.label, tarifa: c.tarifa, base: c.base,
+      cantidad: cobroFincas.reduce((s, f) => s + (f.cobrablePorMat[c.key] || 0), 0),
+    })).filter(t => t.cantidad > 0)
 
-    return { porFecha, finalRows, cobroFincas, cobroTotalGeneral, totBinsDev, totSacosDev }
-  }, [despFiltrados, dts, guias, devFincaData, fincasMap])
+    return { porFecha, finalRows, cobroFincas, cobroTotalGeneral, cobroTotales }
+  }, [despFiltrados, dts, guias, devFincaData, fincasMap, cobroMatSel])
 
   // ── Inventario ──
   const invFechasDisp = useMemo(() => [...new Set(despFiltrados.map(d => d.fecha))].sort(), [despFiltrados])
@@ -466,29 +486,27 @@ export default function Materiales({ embed = false }) {
 
   // ── Exportaciones del cobro por finca (una finca o todas) ──
   function exportarCobroExcel(lista = cobroFincas, sufijo = 'todas') {
-    const tb = lista.reduce((s, f) => s + f.devBins, 0)
-    const ts = lista.reduce((s, f) => s + f.devSacos, 0)
     const tg = lista.reduce((s, f) => s + f.cobroFinca, 0)
     const rows = [['Cobro de devoluciones por finca', etiquetaAguaje]]
-    rows.push(['Se cobra solo lo devuelto · Bins $5,00 · Sacos de hielo $0,80'])
+    rows.push(['Bins: devuelto × tarifa · Sacos y sellos: no devuelto (al aire) × tarifa'])
     rows.push([])
-    rows.push(['Finca', 'Fecha', 'Material', 'Planificado', 'Despachado', 'Devuelto', 'Tarifa', 'A cobrar'])
+    rows.push(['Finca', 'Fecha', 'Material', 'Planificado', 'Despachado', 'Devuelto', 'Al aire', 'Tarifa', 'A cobrar'])
     lista.forEach(f => {
       f.filas.forEach(fl => fl.mats.forEach(m => {
-        rows.push([f.nombre, fmtFecha(fl.fecha), m.label, m.plan, m.desp, m.dev, _r2(m.tarifa), _r2(m.cobro)])
+        rows.push([f.nombre, fmtFecha(fl.fecha), m.label, m.plan, m.desp, m.dev, m.aire, _r2(m.tarifa), _r2(m.cobro)])
       }))
-      rows.push([`${f.nombre} — Subtotal`, '', '', '', '', `${f.devBins} bins / ${f.devSacos} sacos`, '', _r2(f.cobroFinca)])
+      cobroTotales.filter(t => (f.cobrablePorMat[t.key] || 0) > 0).forEach(t => {
+        rows.push([`${f.nombre} — ${t.label} ${t.base === 'dev' ? 'devueltos' : 'no devueltos'}`, '', '', '', '', '', f.cobrablePorMat[t.key], _r2(t.tarifa), _r2(f.cobrablePorMat[t.key] * t.tarifa)])
+      })
+      rows.push([`${f.nombre} — Subtotal`, '', '', '', '', '', '', '', _r2(f.cobroFinca)])
       rows.push([])
     })
-    rows.push(['TOTAL bins devueltos', '', '', '', '', tb, 5, _r2(tb * 5)])
-    rows.push(['TOTAL sacos de hielo devueltos', '', '', '', '', ts, 0.80, _r2(ts * 0.80)])
-    rows.push(['TOTAL GENERAL A COBRAR', '', '', '', '', '', '', _r2(tg)])
+    cobroTotales.forEach(t => rows.push([`TOTAL ${t.label} ${t.base === 'dev' ? 'devueltos' : 'no devueltos'}`, '', '', '', '', '', t.cantidad, _r2(t.tarifa), _r2(t.cantidad * t.tarifa)]))
+    rows.push(['TOTAL GENERAL A COBRAR', '', '', '', '', '', '', '', _r2(tg)])
     _xlsDL(rows, `Cobro_devoluciones_${sufijo}_${etiquetaAguaje.replace(/[^\w]+/g, '_')}`)
   }
 
   function exportarCobroPDF(lista = cobroFincas) {
-    const tb = lista.reduce((s, f) => s + f.devBins, 0)
-    const ts = lista.reduce((s, f) => s + f.devSacos, 0)
     const tg = lista.reduce((s, f) => s + f.cobroFinca, 0)
     const filasHTML = lista.map(f => `
       <tr class="fh"><td colspan="7">${f.nombre}</td><td class="r">${fmtUSD(f.cobroFinca)}</td></tr>
@@ -503,8 +521,7 @@ export default function Materiales({ embed = false }) {
           <td class="r">${fmtUSD(m.tarifa)}</td>
           <td class="r">${m.cobro ? fmtUSD(m.cobro) : '—'}</td>
         </tr>`).join('')).join('')}
-      <tr class="sb"><td colspan="7">Bins devueltos: <b>${fmtN(f.devBins)}</b> × ${fmtUSD(5)}</td><td class="r">${fmtUSD(f.devBins * 5)}</td></tr>
-      <tr class="sb"><td colspan="7">Sacos de hielo al aire (no devueltos): <b>${fmtN(f.devSacos)}</b> × ${fmtUSD(0.80)}</td><td class="r">${fmtUSD(f.devSacos * 0.80)}</td></tr>
+      ${cobroTotales.filter(t => (f.cobrablePorMat[t.key] || 0) > 0).map(t => `<tr class="sb"><td colspan="7">${t.label} ${t.base === 'dev' ? 'devueltos' : 'no devueltos (al aire)'}: <b>${fmtN(f.cobrablePorMat[t.key])}</b> × ${fmtUSD(t.tarifa)}</td><td class="r">${fmtUSD(f.cobrablePorMat[t.key] * t.tarifa)}</td></tr>`).join('')}
       <tr class="sub"><td colspan="7">Subtotal ${f.nombre}</td><td class="r">${fmtUSD(f.cobroFinca)}</td></tr>
     `).join('')
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cobro devoluciones ${etiquetaAguaje}</title>
@@ -529,8 +546,7 @@ export default function Materiales({ embed = false }) {
         <thead><tr><th>Fecha</th><th>Material</th><th class="r">Planif.</th><th class="r">Despach.</th><th class="r">Devuelto</th><th class="r">Al aire</th><th class="r">Tarifa</th><th class="r">A cobrar</th></tr></thead>
         <tbody>${filasHTML}</tbody>
         <tfoot>
-          <tr class="t1"><td colspan="5">Total bins devueltos</td><td class="r">${tb}</td><td class="r">${fmtUSD(5)}</td><td class="r">${fmtUSD(tb * 5)}</td></tr>
-          <tr class="t1"><td colspan="5">Total sacos de hielo al aire (no devueltos)</td><td class="r">${ts}</td><td class="r">${fmtUSD(0.80)}</td><td class="r">${fmtUSD(ts * 0.80)}</td></tr>
+          ${cobroTotales.map(t => `<tr class="t1"><td colspan="5">Total ${t.label.toLowerCase()} ${t.base === 'dev' ? 'devueltos' : 'no devueltos (al aire)'}</td><td class="r">${t.cantidad}</td><td class="r">${fmtUSD(t.tarifa)}</td><td class="r">${fmtUSD(t.cantidad * t.tarifa)}</td></tr>`).join('')}
           <tr class="tg"><td colspan="7">TOTAL GENERAL A COBRAR</td><td class="r">${fmtUSD(tg)}</td></tr>
         </tfoot>
       </table></body></html>`
@@ -709,10 +725,24 @@ export default function Materiales({ embed = false }) {
               <div>
                 <div style={{ fontSize: 15, fontWeight: 600 }}>Cobro de devoluciones por finca</div>
                 <div style={{ fontSize: 11.5, opacity: 0.85, marginTop: 3 }}>
-                  {etiquetaAguaje} · Bins: lo devuelto × {fmtUSD(5)} · Sacos de hielo: lo no devuelto (al aire) × {fmtUSD(0.80)}
+                  {etiquetaAguaje} · Bins: devuelto × {fmtUSD(5)} · Sacos y sellos: no devuelto (al aire) × su tarifa
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }}>
+                <button onClick={() => setCobroMatDrop(o => !o)}
+                  style={{ padding: '7px 13px', borderRadius: 8, border: '1px solid #9db8d4', background: '#fff', color: '#022847', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
+                  Materiales ({cobroMatSel.length}) ▾
+                </button>
+                {cobroMatDrop && (
+                  <div style={{ position: 'absolute', zIndex: 40, top: '100%', right: 0, marginTop: 4, background: '#fff', border: '1px solid #d1d5db', borderRadius: 8, boxShadow: '0 6px 20px rgba(0,0,0,0.15)', padding: 6, minWidth: 200 }}>
+                    {COBRO_CAMPOS.map(c => (
+                      <label key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', fontSize: 13, cursor: 'pointer', color: '#1a2733' }}>
+                        <input type="checkbox" checked={cobroMatSel.includes(c.key)} onChange={e => setCobroMatSel(prev => e.target.checked ? [...prev, c.key] : prev.filter(x => x !== c.key))} />
+                        {c.label} <span style={{ color: '#6b7280', fontSize: 11 }}>({fmtUSD(c.tarifa)})</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
                 <button onClick={() => exportarCobroExcel()}
                   style={{ padding: '7px 13px', borderRadius: 8, border: '1px solid #1E7C4B', background: '#1E7C4B', color: '#fff', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
                   ⬇ Excel
@@ -768,14 +798,12 @@ export default function Materiales({ embed = false }) {
                       </tr>
                       )
                     }))}
-                    <tr style={{ background: '#eff4f9', borderTop: '0.5px solid #d3e2f0' }}>
-                      <td colSpan={7} style={{ padding: '5px 16px', fontSize: 12, color: '#0C447C' }}>Bins devueltos: <b>{fmtN(f.devBins)}</b> × {fmtUSD(5)}</td>
-                      <td style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 600, color: '#0C447C' }}>{fmtUSD(f.devBins * 5)}</td>
-                    </tr>
-                    <tr style={{ background: '#f4f8fc' }}>
-                      <td colSpan={7} style={{ padding: '5px 16px', fontSize: 12, color: '#0C447C' }}>Sacos de hielo al aire (no devueltos): <b>{fmtN(f.devSacos)}</b> × {fmtUSD(0.80)}</td>
-                      <td style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 600, color: '#0C447C' }}>{fmtUSD(f.devSacos * 0.80)}</td>
-                    </tr>
+                    {cobroTotales.filter(t => (f.cobrablePorMat[t.key] || 0) > 0).map((t, ti) => (
+                      <tr key={t.key} style={{ background: ti % 2 ? '#f4f8fc' : '#eff4f9', borderTop: ti === 0 ? '0.5px solid #d3e2f0' : 'none' }}>
+                        <td colSpan={7} style={{ padding: '5px 16px', fontSize: 12, color: '#0C447C' }}>{t.label} {t.base === 'dev' ? 'devueltos' : 'no devueltos (al aire)'}: <b>{fmtN(f.cobrablePorMat[t.key])}</b> × {fmtUSD(t.tarifa)}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 16px', fontWeight: 600, color: '#0C447C' }}>{fmtUSD(f.cobrablePorMat[t.key] * t.tarifa)}</td>
+                      </tr>
+                    ))}
                     <tr style={{ background: '#e8f0f8', borderTop: '0.5px solid #d3e2f0' }}>
                       <td colSpan={7} style={{ padding: '6px 16px', fontWeight: 700, color: '#022847' }}>Subtotal {f.nombre}</td>
                       <td style={{ textAlign: 'right', padding: '6px 16px', fontWeight: 700, color: '#022847' }}>{fmtUSD(f.cobroFinca)}</td>
@@ -787,14 +815,12 @@ export default function Materiales({ embed = false }) {
 
             {/* Totales generales */}
             <div style={{ borderTop: '2px solid #022847' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', background: '#eef4fa', fontSize: 13 }}>
-                <span style={{ color: '#0C447C' }}>Total bins devueltos: <b>{fmtN(totBinsDev)}</b> × {fmtUSD(5)}</span>
-                <span style={{ fontWeight: 600, color: '#0C447C' }}>{fmtUSD(totBinsDev * 5)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', background: '#f4f8fc', fontSize: 13, borderTop: '0.5px solid #e5e7eb' }}>
-                <span style={{ color: '#0C447C' }}>Total sacos de hielo al aire (no devueltos): <b>{fmtN(totSacosDev)}</b> × {fmtUSD(0.80)}</span>
-                <span style={{ fontWeight: 600, color: '#0C447C' }}>{fmtUSD(totSacosDev * 0.80)}</span>
-              </div>
+              {cobroTotales.map((t, ti) => (
+                <div key={t.key} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', background: ti % 2 ? '#f4f8fc' : '#eef4fa', fontSize: 13, borderTop: ti ? '0.5px solid #e5e7eb' : 'none' }}>
+                  <span style={{ color: '#0C447C' }}>Total {t.label.toLowerCase()} {t.base === 'dev' ? 'devueltos' : 'no devueltos (al aire)'}: <b>{fmtN(t.cantidad)}</b> × {fmtUSD(t.tarifa)}</span>
+                  <span style={{ fontWeight: 600, color: '#0C447C' }}>{fmtUSD(t.cantidad * t.tarifa)}</span>
+                </div>
+              ))}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#022847', color: '#fff', padding: '11px 16px' }}>
                 <span style={{ fontSize: 13.5, fontWeight: 600 }}>Σ  TOTAL GENERAL A COBRAR{filtroFinca ? '' : ' — todas las fincas'}</span>
                 <span style={{ fontSize: 16, fontWeight: 700 }}>{fmtUSD(cobroTotalGeneral)}</span>
