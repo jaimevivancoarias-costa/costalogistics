@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, Fragment } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 
@@ -491,13 +491,20 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const fincasTransp = [...new Set(guias.map(g => g.finca_id).filter(Boolean))].map(id => ({ id, nombre: (fincas.find(f => f.id === id)?.nombre) || (fincasDelDespacho.find(f => f.id === id)?.nombre) || id }))
   const devTotBins = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.bins) || 0), 0)
   const devTotSacos = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.sacos) || 0), 0)
-  const devTotSacosDesp = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.sacosDesp) || 0), 0)
+  const devTotDanCable = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.danCable) || 0), 0)
+  const devTotDanPlast = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.danPlast) || 0), 0)
+  const devTotDanBot = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.danBot) || 0), 0)
+  const devTotDanFajas = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.danFajas) || 0), 0)
   async function guardarDevFinca(dtId) {
     await supabaseCL.from('devoluciones_finca').delete().eq('despacho_transportista_id', dtId)
     const filas = fincasTransp.map(f => ({
       despacho_id: despacho.id, despacho_transportista_id: dtId, finca_id: f.id,
       bins_devueltos: parseInt(devFinca[f.id]?.bins) || 0,
       sacos_hielo_devueltos: parseInt(devFinca[f.id]?.sacos) || 0,
+      sellos_cable_danados: parseInt(devFinca[f.id]?.danCable) || 0,
+      sellos_plastico_danados: parseInt(devFinca[f.id]?.danPlast) || 0,
+      sellos_botella_danados: parseInt(devFinca[f.id]?.danBot) || 0,
+      fajas_danadas: parseInt(devFinca[f.id]?.danFajas) || 0,
     }))
     if (filas.length) {
       const { error } = await supabaseCL.from('devoluciones_finca').insert(filas)
@@ -534,7 +541,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         if (cancel) return
         if (data && data.length) {
           const o = {}
-          data.forEach(r => { o[r.finca_id] = { bins: r.bins_devueltos ? String(r.bins_devueltos) : '', sacos: r.sacos_hielo_devueltos ? String(r.sacos_hielo_devueltos) : '', sacosDesp: r.sacos_hielo_despachados ? String(r.sacos_hielo_despachados) : '' } })
+          data.forEach(r => { o[r.finca_id] = { bins: r.bins_devueltos ? String(r.bins_devueltos) : '', sacos: r.sacos_hielo_devueltos ? String(r.sacos_hielo_devueltos) : '', danCable: r.sellos_cable_danados ? String(r.sellos_cable_danados) : '', danPlast: r.sellos_plastico_danados ? String(r.sellos_plastico_danados) : '', danBot: r.sellos_botella_danados ? String(r.sellos_botella_danados) : '', danFajas: r.fajas_danadas ? String(r.fajas_danadas) : '' } })
           setDevFinca(o)
         } else {
           const tb = parseInt(transportistaExistente.bins_devueltos) || 0
@@ -557,7 +564,11 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     if (!devLoaded) return
     setMat('bins_devueltos', devTotBins)
     setMat('sacos_hielo_devueltos', devTotSacos)
-  }, [devTotBins, devTotSacos, devLoaded])
+    setMat('sellos_cable_danados', devTotDanCable)
+    setMat('sellos_plastico_danados', devTotDanPlast)
+    setMat('sellos_botella_danados', devTotDanBot)
+    setMat('fajas_danadas', devTotDanFajas)
+  }, [devTotBins, devTotSacos, devTotDanCable, devTotDanPlast, devTotDanBot, devTotDanFajas, devLoaded])
 
   useEffect(() => {
     if (!transportistaExistente) return
@@ -950,12 +961,37 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
             </div>
           </EditSeccion>
           <EditSeccion titulo="Sellos dañados" color="#b45309">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-              <div><label style={{ ...lblR, color: '#b45309' }}>Sellos cable dañados</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_cable_danados} onChange={e => setMat('sellos_cable_danados', e.target.value)} /></div>
-              <div><label style={{ ...lblR, color: '#b45309' }}>Sellos plástico dañados</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_plastico_danados} onChange={e => setMat('sellos_plastico_danados', e.target.value)} /></div>
-              <div><label style={{ ...lblR, color: '#b45309' }}>Sellos botella dañados</label><input type="number" inputMode="numeric" style={inp} value={materiales.sellos_botella_danados} onChange={e => setMat('sellos_botella_danados', e.target.value)} /></div>
-              <div><label style={{ ...lblR, color: '#b45309' }}>Fajas dañadas</label><input type="number" inputMode="numeric" style={inp} value={materiales.fajas_danadas} onChange={e => setMat('fajas_danadas', e.target.value)} /></div>
-            </div>
+            {fincasTransp.length === 0 ? (
+              <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar los dañados por finca.</div>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead><tr style={{ background: '#fef7ec', color: '#92400e' }}>
+                  <th style={{ textAlign: 'left', padding: '5px 8px', fontWeight: 600 }}>Finca</th>
+                  <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sellos cable</th>
+                  <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sellos plástico</th>
+                  <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sellos botella</th>
+                  <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Fajas</th>
+                </tr></thead>
+                <tbody>
+                  {fincasTransp.map(f => (
+                    <tr key={f.id} style={{ borderTop: '0.5px solid #f0e6d8' }}>
+                      <td style={{ padding: '4px 8px' }}>{f.nombre}</td>
+                      <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={devFinca[f.id]?.danCable ?? ''} onChange={e => setDevFinca(p => ({ ...p, [f.id]: { ...p[f.id], danCable: e.target.value } }))} /></td>
+                      <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={devFinca[f.id]?.danPlast ?? ''} onChange={e => setDevFinca(p => ({ ...p, [f.id]: { ...p[f.id], danPlast: e.target.value } }))} /></td>
+                      <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={devFinca[f.id]?.danBot ?? ''} onChange={e => setDevFinca(p => ({ ...p, [f.id]: { ...p[f.id], danBot: e.target.value } }))} /></td>
+                      <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={devFinca[f.id]?.danFajas ?? ''} onChange={e => setDevFinca(p => ({ ...p, [f.id]: { ...p[f.id], danFajas: e.target.value } }))} /></td>
+                    </tr>
+                  ))}
+                  <tr style={{ background: '#fef7ec', fontWeight: 700, color: '#92400e' }}>
+                    <td style={{ padding: '5px 8px' }}>Total</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right' }}>{devTotDanCable}</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right' }}>{devTotDanPlast}</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right' }}>{devTotDanBot}</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right' }}>{devTotDanFajas}</td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
           </EditSeccion>
           <div style={{ marginBottom: '12px' }}>
             <label style={lbl}>Observacion</label>
@@ -1527,6 +1563,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   const [mostrandoLiq, setMostrandoLiq] = useState(null)
   const [mostrandoLogisticaPropia, setMostrandoLogisticaPropia] = useState(null)
   const [logisticaPropiaData, setLogisticaPropiaData] = useState({})
+  const [devFincaPorDespacho, setDevFincaPorDespacho] = useState({})
+  const [conciExpand, setConciExpand] = useState({})
   const [piscinasPorFincaEdit, setPiscinasPorFincaEdit] = useState({})
   const [piscinasAgregarFinca, setPiscinasAgregarFinca] = useState([])
   const [fincaAgregandoId, setFincaAgregandoId] = useState(null)
@@ -1611,6 +1649,10 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
         if (!guiasPorDt[g.despacho_transportista_id]) guiasPorDt[g.despacho_transportista_id] = []
         guiasPorDt[g.despacho_transportista_id].push(g)
       })
+      const { data: devFincaRaw } = await supabaseCL.from('devoluciones_finca').select('*').in('despacho_id', ids)
+      const devFincaMap = {}
+      ;(devFincaRaw || []).forEach(r => { if (!devFincaMap[r.despacho_id]) devFincaMap[r.despacho_id] = []; devFincaMap[r.despacho_id].push(r) })
+      setDevFincaPorDespacho(devFincaMap)
       // Detectar números de guía repetidos en el aguaje (con fecha y cliente de cada uno)
       const dtToDesp = {}
       ;(dts || []).forEach(dt => { dtToDesp[dt.id] = dt.despacho_id })
@@ -2881,8 +2923,19 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                               const danKey = DANO_MAP[c.tKey]
                               danado[c.mKey] = danKey ? dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).reduce((s, x) => s + (parseInt(x[danKey]) || 0), 0) : 0
                             })
+                            const DEVF_MAP = {
+                              bins_total: { dev: 'bins_devueltos' },
+                              sacos_hielo: { dev: 'sacos_hielo_devueltos' },
+                              sellos_cable: { dan: 'sellos_cable_danados' },
+                              sellos_plastico: { dan: 'sellos_plastico_danados' },
+                              sello_botella: { dan: 'sellos_botella_danados' },
+                              fajas: { dan: 'fajas_danadas' },
+                            }
+                            const devFincaRows = devFincaPorDespacho[d.id] || []
+                            const nombreDeFinca = fid => (fincas.find(x => x.id === fid)?.nombre) || fid
                             const filas = campos.filter(c => planificado[c.mKey] > 0 || despachado[c.tKey] > 0 || devuelto[c.mKey] > 0 || danado[c.mKey] > 0).map(c => ({
                               label: c.label,
+                              mKey: c.mKey,
                               plan: planificado[c.mKey],
                               desp: despachado[c.tKey],
                               dev: devuelto[c.mKey],
@@ -2909,9 +2962,22 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                     </tr>
                                   </thead>
                                   <tbody>
-                                    {filas.map((f, i) => (
-                                      <tr key={i} style={{ borderBottom: '0.5px solid #f3f4f6', background: f.dif !== 0 ? '#fef9f9' : '#fff' }}>
-                                        <td style={{ padding: '7px 14px', fontWeight: '500', color: '#374151' }}>{f.label}</td>
+                                    {filas.map((f, i) => {
+                                      const mapa = DEVF_MAP[f.mKey]
+                                      const detalle = mapa ? devFincaRows.map(r => ({
+                                        finca: nombreDeFinca(r.finca_id),
+                                        dev: mapa.dev ? (parseInt(r[mapa.dev]) || 0) : null,
+                                        dan: mapa.dan ? (parseInt(r[mapa.dan]) || 0) : null,
+                                      })).filter(x => (x.dev || 0) > 0 || (x.dan || 0) > 0) : []
+                                      const key = `${d.id}|${f.mKey}`
+                                      const abierto = !!conciExpand[key]
+                                      return (
+                                      <Fragment key={i}>
+                                      <tr style={{ borderBottom: '0.5px solid #f3f4f6', background: f.dif !== 0 ? '#fef9f9' : '#fff' }}>
+                                        <td style={{ padding: '7px 14px', fontWeight: '500', color: '#374151' }}>
+                                          {detalle.length > 0 && <span onClick={() => setConciExpand(p => ({ ...p, [key]: !p[key] }))} style={{ cursor: 'pointer', color: '#0369a1', marginRight: 6, display: 'inline-block', width: 12, transform: abierto ? 'rotate(90deg)' : 'none' }}>▸</span>}
+                                          {f.label}
+                                        </td>
                                         <td style={{ padding: '7px 14px', textAlign: 'right', color: '#6b7280' }}>{f.plan}</td>
                                         <td style={{ padding: '7px 14px', textAlign: 'right', color: '#374151' }}>{f.desp}</td>
                                         <td style={{ padding: '7px 14px', textAlign: 'right', color: f.dev > 0 ? '#dc2626' : '#9ca3af' }}>{f.dev > 0 ? `−${f.dev}` : '—'}</td>
@@ -2920,7 +2986,18 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                           {f.soloInfo ? '✓' : f.dif > 0 ? `−${f.dif} falta` : f.dif < 0 ? `+${Math.abs(f.dif)} sobra` : '✓'}
                                         </td>
                                       </tr>
-                                    ))}
+                                      {abierto && detalle.map((dt2, j) => (
+                                        <tr key={`${i}-${j}`} style={{ background: '#f8fafc', borderBottom: '0.5px solid #f3f4f6' }}>
+                                          <td style={{ padding: '5px 14px 5px 32px', color: '#6b7280', fontSize: '11px' }}>↳ {dt2.finca}</td>
+                                          <td></td><td></td>
+                                          <td style={{ padding: '5px 14px', textAlign: 'right', color: dt2.dev ? '#dc2626' : '#cbd5e1', fontSize: '11px' }}>{dt2.dev === null ? '' : dt2.dev > 0 ? `−${dt2.dev}` : '—'}</td>
+                                          <td style={{ padding: '5px 14px', textAlign: 'right', color: dt2.dan ? '#b45309' : '#cbd5e1', fontSize: '11px' }}>{dt2.dan === null ? '' : dt2.dan > 0 ? `−${dt2.dan}` : '—'}</td>
+                                          <td></td>
+                                        </tr>
+                                      ))}
+                                      </Fragment>
+                                      )
+                                    })}
                                   </tbody>
                                 </table>
                               </div>
