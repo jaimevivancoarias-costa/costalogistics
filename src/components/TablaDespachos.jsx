@@ -2964,11 +2964,20 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                   <tbody>
                                     {filas.map((f, i) => {
                                       const mapa = DEVF_MAP[f.mKey]
-                                      const detalle = mapa ? devFincaRows.map(r => ({
-                                        finca: nombreDeFinca(r.finca_id),
-                                        dev: mapa.dev ? (parseInt(r[mapa.dev]) || 0) : null,
-                                        dan: mapa.dan ? (parseInt(r[mapa.dan]) || 0) : null,
-                                      })).filter(x => (x.dev || 0) > 0 || (x.dan || 0) > 0) : []
+                                      const detalle = mapa ? devFincaRows.map(r => {
+                                        const fid = r.finca_id
+                                        const planF = carrosMaritimos.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c[f.mKey]) || 0), 0)
+                                        const despF = f.mKey === 'bins_total'
+                                          ? dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).flatMap(dt => dt.guias || []).filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+                                          : null
+                                        return {
+                                          finca: nombreDeFinca(fid),
+                                          plan: planF,
+                                          desp: despF,
+                                          dev: mapa.dev ? (parseInt(r[mapa.dev]) || 0) : null,
+                                          dan: mapa.dan ? (parseInt(r[mapa.dan]) || 0) : null,
+                                        }
+                                      }).filter(x => (x.dev || 0) > 0 || (x.dan || 0) > 0 || (x.plan || 0) > 0) : []
                                       const key = `${d.id}|${f.mKey}`
                                       const abierto = !!conciExpand[key]
                                       return (
@@ -2989,7 +2998,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       {abierto && detalle.map((dt2, j) => (
                                         <tr key={`${i}-${j}`} style={{ background: '#f8fafc', borderBottom: '0.5px solid #f3f4f6' }}>
                                           <td style={{ padding: '5px 14px 5px 32px', color: '#6b7280', fontSize: '11px' }}>↳ {dt2.finca}</td>
-                                          <td></td><td></td>
+                                          <td style={{ padding: '5px 14px', textAlign: 'right', color: '#94a3b8', fontSize: '11px' }}>{dt2.plan || '·'}</td>
+                                          <td style={{ padding: '5px 14px', textAlign: 'right', color: dt2.desp === null ? '#cbd5e1' : '#64748b', fontSize: '11px' }}>{dt2.desp === null ? '' : dt2.desp || '·'}</td>
                                           <td style={{ padding: '5px 14px', textAlign: 'right', color: dt2.dev ? '#dc2626' : '#cbd5e1', fontSize: '11px' }}>{dt2.dev === null ? '' : dt2.dev > 0 ? `−${dt2.dev}` : '—'}</td>
                                           <td style={{ padding: '5px 14px', textAlign: 'right', color: dt2.dan ? '#b45309' : '#cbd5e1', fontSize: '11px' }}>{dt2.dan === null ? '' : dt2.dan > 0 ? `−${dt2.dan}` : '—'}</td>
                                           <td></td>
