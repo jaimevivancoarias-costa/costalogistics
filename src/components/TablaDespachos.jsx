@@ -491,6 +491,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const fincasTransp = [...new Set(guias.map(g => g.finca_id).filter(Boolean))].map(id => ({ id, nombre: (fincas.find(f => f.id === id)?.nombre) || (fincasDelDespacho.find(f => f.id === id)?.nombre) || id }))
   const devTotBins = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.bins) || 0), 0)
   const devTotSacos = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.sacos) || 0), 0)
+  const devTotSacosDesp = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.sacosDesp) || 0), 0)
   const devTotDanCable = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.danCable) || 0), 0)
   const devTotDanPlast = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.danPlast) || 0), 0)
   const devTotDanBot = Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.danBot) || 0), 0)
@@ -501,6 +502,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       despacho_id: despacho.id, despacho_transportista_id: dtId, finca_id: f.id,
       bins_devueltos: parseInt(devFinca[f.id]?.bins) || 0,
       sacos_hielo_devueltos: parseInt(devFinca[f.id]?.sacos) || 0,
+      sacos_hielo_despachados: parseInt(devFinca[f.id]?.sacosDesp) || 0,
       sellos_cable_danados: parseInt(devFinca[f.id]?.danCable) || 0,
       sellos_plastico_danados: parseInt(devFinca[f.id]?.danPlast) || 0,
       sellos_botella_danados: parseInt(devFinca[f.id]?.danBot) || 0,
@@ -541,7 +543,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         if (cancel) return
         if (data && data.length) {
           const o = {}
-          data.forEach(r => { o[r.finca_id] = { bins: r.bins_devueltos ? String(r.bins_devueltos) : '', sacos: r.sacos_hielo_devueltos ? String(r.sacos_hielo_devueltos) : '', danCable: r.sellos_cable_danados ? String(r.sellos_cable_danados) : '', danPlast: r.sellos_plastico_danados ? String(r.sellos_plastico_danados) : '', danBot: r.sellos_botella_danados ? String(r.sellos_botella_danados) : '', danFajas: r.fajas_danadas ? String(r.fajas_danadas) : '' } })
+          data.forEach(r => { o[r.finca_id] = { bins: r.bins_devueltos ? String(r.bins_devueltos) : '', sacos: r.sacos_hielo_devueltos ? String(r.sacos_hielo_devueltos) : '', sacosDesp: r.sacos_hielo_despachados ? String(r.sacos_hielo_despachados) : '', danCable: r.sellos_cable_danados ? String(r.sellos_cable_danados) : '', danPlast: r.sellos_plastico_danados ? String(r.sellos_plastico_danados) : '', danBot: r.sellos_botella_danados ? String(r.sellos_botella_danados) : '', danFajas: r.fajas_danadas ? String(r.fajas_danadas) : '' } })
           setDevFinca(o)
         } else {
           const tb = parseInt(transportistaExistente.bins_devueltos) || 0
@@ -930,6 +932,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                   <thead><tr style={{ background: '#fef2f2', color: '#991b1b' }}>
                     <th style={{ textAlign: 'left', padding: '5px 8px', fontWeight: 600 }}>Finca</th>
                     <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Bins dev.</th>
+                    <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sacos hielo desp.</th>
                     <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sacos hielo dev.</th>
                   </tr></thead>
                   <tbody>
@@ -937,12 +940,14 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                       <tr key={f.id} style={{ borderTop: '0.5px solid #f0e0e0' }}>
                         <td style={{ padding: '4px 8px' }}>{f.nombre}</td>
                         <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={devFinca[f.id]?.bins ?? ''} onChange={e => setDevFinca(p => ({ ...p, [f.id]: { ...p[f.id], bins: e.target.value } }))} /></td>
+                        <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={devFinca[f.id]?.sacosDesp ?? ''} onChange={e => setDevFinca(p => ({ ...p, [f.id]: { ...p[f.id], sacosDesp: e.target.value } }))} /></td>
                         <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={devFinca[f.id]?.sacos ?? ''} onChange={e => setDevFinca(p => ({ ...p, [f.id]: { ...p[f.id], sacos: e.target.value } }))} /></td>
                       </tr>
                     ))}
                     <tr style={{ background: '#fef2f2', fontWeight: 700, color: '#991b1b' }}>
                       <td style={{ padding: '5px 8px' }}>Total</td>
                       <td style={{ padding: '5px 8px', textAlign: 'right' }}>{devTotBins}</td>
+                      <td style={{ padding: '5px 8px', textAlign: 'right' }}>{devTotSacosDesp}</td>
                       <td style={{ padding: '5px 8px', textAlign: 'right' }}>{devTotSacos}</td>
                     </tr>
                   </tbody>
