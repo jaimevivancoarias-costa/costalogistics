@@ -82,6 +82,8 @@ export default function Materiales({ embed = false }) {
   const [despachos, setDespachos] = useState([])
   const [dts, setDts] = useState([])
   const [guias, setGuias] = useState([])
+  const [devFincaData, setDevFincaData] = useState([])
+  const [fincasMap, setFincasMap] = useState({})
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroFinca, setFiltroFinca] = useState('')
   const [filtroMaterial, setFiltroMaterial] = useState('')
@@ -105,6 +107,9 @@ export default function Materiales({ embed = false }) {
     const { data: ags } = await supabaseCL.from('aguajes').select('*')
       .order('anio', { ascending: false }).order('numero', { ascending: false })
     setAguajes(ags || [])
+    supabaseCL.from('fincas').select('id, nombre').then(({ data }) => {
+      const m = {}; (data || []).forEach(f => { m[f.id] = f.nombre }); setFincasMap(m)
+    })
     const params = new URLSearchParams(location.search)
     const agParam = params.get('aguaje')
     const activo = ags?.find(a => a.estado === 'borrador' || a.estado === 'reabierto')
@@ -130,16 +135,18 @@ export default function Materiales({ embed = false }) {
     setDespachos(desps || [])
     if (desps?.length) {
       const ids = desps.map(d => d.id)
-      const [{ data: dt }, { data: g }] = await Promise.all([
+      const [{ data: dt }, { data: g }, { data: df }] = await Promise.all([
         supabaseCL.from('despacho_transportistas')
-          .select('despacho_id, tipo, bins_total, bins_devueltos, sacos_hielo, sacos_hielo_devueltos, sellos_cable, sellos_cable_devueltos, sellos_cable_danados, sellos_plastico, sellos_plastico_devueltos, sellos_plastico_danados, sello_botella, sellos_botella_devueltos, sellos_botella_danados, fajas, fajas_devueltas, fajas_danadas, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, meta_entregado, meta_devuelto, sal_entregada, sal_devuelta')
+          .select('despacho_id, tipo, finca_id, bins_total, bins_devueltos, sacos_hielo, sacos_hielo_devueltos, sellos_cable, sellos_cable_devueltos, sellos_cable_danados, sellos_plastico, sellos_plastico_devueltos, sellos_plastico_danados, sello_botella, sellos_botella_devueltos, sellos_botella_danados, fajas, fajas_devueltas, fajas_danadas, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, meta_entregado, meta_devuelto, sal_entregada, sal_devuelta')
           .in('despacho_id', ids).limit(100000),
-        supabaseCL.from('guias').select('despacho_id, bins, lbs_programadas, lbs_recibidas').in('despacho_id', ids).limit(100000),
+        supabaseCL.from('guias').select('despacho_id, finca_id, bins, lbs_programadas, lbs_recibidas').in('despacho_id', ids).limit(100000),
+        supabaseCL.from('devoluciones_finca').select('despacho_id, finca_id, bins_devueltos, sacos_hielo_devueltos, sacos_hielo_despachados').in('despacho_id', ids).limit(100000),
       ])
       setDts(dt || [])
+      setDevFincaData(df || [])
       setGuias(g || [])
     } else {
-      setDts([]); setGuias([])
+      setDts([]); setGuias([]); setDevFincaData([])
     }
     setLoading(false)
   }
@@ -200,18 +207,37 @@ export default function Materiales({ embed = false }) {
     const finalRows = CAMPOS.map(c => ({ key: c.key, label: c.label, ...totalFinal[c.key] })).filter(m => m.plan || m.desp || m.dev)
 
     // ── Cobro de devoluciones por finca (solo Bins y Sacos de hielo) ──
-    // Se atribuye por la finca del despacho. Se cobra únicamente lo devuelto.
+    // Exacto por finca cuando el despacho tiene detalle en devoluciones_finca; si no, cae a la finca principal (como antes).
     const fMap = {}
+    const nombreFinca = fid => fincasMap[fid] || (despFiltrados.find(d => d.fincas?.id === fid)?.fincas?.nombre) || 'Sin finca'
+    const addFinca = (fid, fecha, key, plan, desp, dev) => {
+      const id = fid || '_sin'
+      if (!fMap[id]) fMap[id] = { id, nombre: fid ? nombreFinca(fid) : 'Sin finca', fechas: {} }
+      const ff = fMap[id].fechas
+      if (!ff[fecha]) ff[fecha] = {}
+      const acc = ff[fecha][key] || (ff[fecha][key] = { plan: 0, desp: 0, dev: 0 })
+      acc.plan += plan; acc.desp += desp; acc.dev += dev
+    }
     despFiltrados.forEach(d => {
-      const fid = d.fincas?.id || '_sin'
-      if (!fMap[fid]) fMap[fid] = { id: fid, nombre: d.fincas?.nombre || 'Sin finca', fechas: {} }
-      const ff = fMap[fid].fechas
-      if (!ff[d.fecha]) ff[d.fecha] = {}
-      COBRO_CAMPOS.forEach(c => {
-        const v = calc[d.id][c.key]
-        const acc = ff[d.fecha][c.key] || (ff[d.fecha][c.key] = { plan: 0, desp: 0, dev: 0 })
-        acc.plan += v.plan; acc.desp += v.desp; acc.dev += v.dev
-      })
+      const dfRows = devFincaData.filter(x => x.despacho_id === d.id)
+      const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
+      const gs = guias.filter(x => x.despacho_id === d.id)
+      if (dfRows.length) {
+        const fincasIds = [...new Set([...dfRows.map(r => r.finca_id), ...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean)])]
+        fincasIds.forEach(fid => {
+          const row = dfRows.find(r => r.finca_id === fid)
+          const binsPlan = carros.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c.bins_total) || 0), 0)
+          const binsDespF = gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+          addFinca(fid, d.fecha, 'bins_total', binsPlan, binsDespF, parseInt(row?.bins_devueltos) || 0)
+          const sacPlan = carros.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c.sacos_hielo) || 0), 0)
+          addFinca(fid, d.fecha, 'sacos_hielo', sacPlan, parseInt(row?.sacos_hielo_despachados) || 0, parseInt(row?.sacos_hielo_devueltos) || 0)
+        })
+      } else {
+        COBRO_CAMPOS.forEach(c => {
+          const v = calc[d.id][c.key]
+          addFinca(d.fincas?.id, d.fecha, c.key, v.plan, v.desp, v.dev)
+        })
+      }
     })
     let cobroTotalGeneral = 0
     const cobroFincas = Object.values(fMap).map(f => {
@@ -238,7 +264,7 @@ export default function Materiales({ embed = false }) {
     const totSacosDev = cobroFincas.reduce((s, f) => s + f.devSacos, 0)
 
     return { porFecha, finalRows, cobroFincas, cobroTotalGeneral, totBinsDev, totSacosDev }
-  }, [despFiltrados, dts, guias])
+  }, [despFiltrados, dts, guias, devFincaData, fincasMap])
 
   // ── Inventario ──
   const invFechasDisp = useMemo(() => [...new Set(despFiltrados.map(d => d.fecha))].sort(), [despFiltrados])
