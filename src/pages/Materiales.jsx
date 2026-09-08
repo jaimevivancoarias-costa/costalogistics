@@ -225,17 +225,26 @@ export default function Materiales({ embed = false }) {
       if (dfRows.length) {
         const terr = dts.filter(x => x.despacho_id === d.id && x.tipo === 'terrestre')
         const totSacDesp = terr.reduce((s, x) => s + (parseInt(x.sacos_hielo) || 0), 0)
-        const sumSacPlan = carros.reduce((s, c) => s + (parseInt(c.sacos_hielo) || 0), 0)
         const fincasIds = [...new Set([...dfRows.map(r => r.finca_id), ...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean)])]
+        const sacPlanByFinca = {}
+        fincasIds.forEach(fid => { sacPlanByFinca[fid] = carros.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c.sacos_hielo) || 0), 0) })
+        const sumSacPlan = fincasIds.reduce((s, fid) => s + sacPlanByFinca[fid], 0)
+        // Sacos despachado no se captura por finca → reparto ENTERO por lo planificado (mayor resto), sin decimales.
+        const sacDespByFinca = {}
+        fincasIds.forEach(fid => { sacDespByFinca[fid] = 0 })
+        if (sumSacPlan > 0 && totSacDesp > 0) {
+          const raw = fincasIds.map(fid => ({ fid, exact: totSacDesp * sacPlanByFinca[fid] / sumSacPlan }))
+          raw.forEach(r => { sacDespByFinca[r.fid] = Math.floor(r.exact) })
+          let resto = totSacDesp - raw.reduce((s, r) => s + Math.floor(r.exact), 0)
+          raw.sort((a, b) => (b.exact - Math.floor(b.exact)) - (a.exact - Math.floor(a.exact)))
+          for (let i = 0; i < resto && raw.length; i++) sacDespByFinca[raw[i % raw.length].fid]++
+        }
         fincasIds.forEach(fid => {
           const row = dfRows.find(r => r.finca_id === fid)
           const binsPlan = carros.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c.bins_total) || 0), 0)
           const binsDespF = gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
           addFinca(fid, d.fecha, 'bins_total', binsPlan, binsDespF, parseInt(row?.bins_devueltos) || 0)
-          const sacPlan = carros.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c.sacos_hielo) || 0), 0)
-          // Despachado de sacos: no se captura por finca → se prorratea por lo planificado de cada finca.
-          const sacDesp = sumSacPlan > 0 ? totSacDesp * sacPlan / sumSacPlan : 0
-          addFinca(fid, d.fecha, 'sacos_hielo', sacPlan, sacDesp, parseInt(row?.sacos_hielo_devueltos) || 0)
+          addFinca(fid, d.fecha, 'sacos_hielo', sacPlanByFinca[fid], sacDespByFinca[fid] || 0, parseInt(row?.sacos_hielo_devueltos) || 0)
         })
       } else {
         COBRO_CAMPOS.forEach(c => {
