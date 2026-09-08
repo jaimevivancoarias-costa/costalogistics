@@ -223,6 +223,9 @@ export default function Materiales({ embed = false }) {
       const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
       const gs = guias.filter(x => x.despacho_id === d.id)
       if (dfRows.length) {
+        const terr = dts.filter(x => x.despacho_id === d.id && x.tipo === 'terrestre')
+        const totSacDesp = terr.reduce((s, x) => s + (parseInt(x.sacos_hielo) || 0), 0)
+        const sumSacPlan = carros.reduce((s, c) => s + (parseInt(c.sacos_hielo) || 0), 0)
         const fincasIds = [...new Set([...dfRows.map(r => r.finca_id), ...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean)])]
         fincasIds.forEach(fid => {
           const row = dfRows.find(r => r.finca_id === fid)
@@ -230,7 +233,9 @@ export default function Materiales({ embed = false }) {
           const binsDespF = gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
           addFinca(fid, d.fecha, 'bins_total', binsPlan, binsDespF, parseInt(row?.bins_devueltos) || 0)
           const sacPlan = carros.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c.sacos_hielo) || 0), 0)
-          addFinca(fid, d.fecha, 'sacos_hielo', sacPlan, parseInt(row?.sacos_hielo_despachados) || 0, parseInt(row?.sacos_hielo_devueltos) || 0)
+          // Despachado de sacos: no se captura por finca → se prorratea por lo planificado de cada finca.
+          const sacDesp = sumSacPlan > 0 ? totSacDesp * sacPlan / sumSacPlan : 0
+          addFinca(fid, d.fecha, 'sacos_hielo', sacPlan, sacDesp, parseInt(row?.sacos_hielo_devueltos) || 0)
         })
       } else {
         COBRO_CAMPOS.forEach(c => {
