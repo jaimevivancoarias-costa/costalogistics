@@ -855,6 +855,14 @@ export default function Materiales({ embed = false }) {
             {!matCols.length ? (
               <div style={{ padding: 40, textAlign: 'center', color: '#6b7280', background: '#fff', borderRadius: 12, border: '1px solid #eee' }}>Elige uno o varios materiales para ver el inventario.</div>
             ) : (<>
+            {/* Leyenda de la columna Faltante */}
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 10, padding: '9px 14px', marginBottom: 12, fontSize: 12.5 }}>
+              <span style={{ fontWeight: 600, color: '#022847' }}>Faltante:</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: '#A32D2D', display: 'inline-block' }} /><b style={{ color: '#A32D2D' }}>−</b> no devolvieron todo (falta)</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: '#0D6CB0', display: 'inline-block' }} /><b style={{ color: '#0D6CB0' }}>+</b> devolvieron de más</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: '#c9ced4', display: 'inline-block' }} /><span style={{ color: '#6b7280' }}>0 = cuadra</span></span>
+            </div>
+
             {/* Tabla principal */}
             <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'auto', marginBottom: 16 }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
