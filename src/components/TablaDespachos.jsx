@@ -603,6 +603,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     return {
       key: `${Date.now()}-${Math.random()}`,
       transportistaId: '', choferNombreDespacho: '', choferCedula: '', choferCelular: '', mostrandoNuevaPlaca: false,
+      devFinca: {},
       materiales: { sacos_hielo_manual: false, sellos_cable_manual: false, sacos_hielo: 0, sellos_cable: 0, sellos_plastico: 0, sello_botella: 0, fajas: 0, kavetas_caladas: 0, kavetas_conicas: 0, meta_entregado: 0, meta_devuelto: 0, sal_entregada: 0, sal_devuelta: 0, bins_devueltos: 0, kavetas_caladas_devueltas: 0, kavetas_conicas_devueltas: 0, sellos_cable_devueltos: 0, sellos_plastico_devueltos: 0, sellos_botella_devueltos: 0, fajas_devueltas: 0, sacos_hielo_devueltos: 0, sellos_cable_danados: 0, sellos_plastico_danados: 0, sellos_botella_danados: 0, fajas_danadas: 0, observacion: '' },
       guias: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', origen_externo: despacho.destino_externo || '', piscinas_externo: despacho.piscinas_externo || '', lbs_programadas: '', lbs_recibidas: '', bins: '' }],
     }
@@ -647,6 +648,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   function quitarBloque(idx) { setBloques(prev => prev.filter((_, i) => i !== idx)) }
   function setBloqueField(idx, field, value) { setBloques(prev => prev.map((b, i) => i !== idx ? b : { ...b, [field]: value })) }
   function setBloqueMat(idx, field, value) { setBloques(prev => prev.map((b, i) => i !== idx ? b : { ...b, materiales: { ...b.materiales, [field]: value } })) }
+  function setBloqueDevFinca(idx, fid, field, value) { setBloques(prev => prev.map((b, i) => i !== idx ? b : { ...b, devFinca: { ...b.devFinca, [fid]: { ...(b.devFinca?.[fid] || {}), [field]: value } } })) }
+  const fincasDeBloque = b => [...new Set((b.guias || []).map(g => g.finca_id).filter(Boolean))].map(id => ({ id, nombre: (fincas.find(f => f.id === id)?.nombre) || (fincasDelDespacho.find(f => f.id === id)?.nombre) || id }))
   function setBloqueMultiplicador(idx, mult) {
     setBloques(prev => prev.map((b, i) => {
       if (i !== idx) return b
@@ -727,8 +730,30 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     for (const b of bloques) {
       const binsTotalBloque = b.guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
       const { sacos_hielo_manual: _smhB, sellos_cable_manual: _scmB, ...bMaterialesDB } = b.materiales
+      // Totales por finca (devoluciones + dañados) para guardar el total en el transportista.
+      const dfB = fincasDeBloque(b)
+      const sum = k => dfB.reduce((s, f) => s + (parseInt(b.devFinca?.[f.id]?.[k]) || 0), 0)
+      bMaterialesDB.bins_devueltos = sum('bins')
+      bMaterialesDB.sacos_hielo_devueltos = sum('sacos')
+      bMaterialesDB.sellos_cable_danados = sum('danCable')
+      bMaterialesDB.sellos_plastico_danados = sum('danPlast')
+      bMaterialesDB.sellos_botella_danados = sum('danBot')
+      bMaterialesDB.fajas_danadas = sum('danFajas')
       const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: b.transportistaId, tipo: 'terrestre', ...bMaterialesDB, bins_total: binsTotalBloque, chofer_nombre_despacho: b.choferNombreDespacho || null }).select().single()
       await supabaseCL.from('transportistas').update({ chofer_cedula: b.choferCedula || null, chofer_celular: b.choferCelular || null }).eq('id', b.transportistaId)
+      if (dt?.id && dfB.length) {
+        const filasDF = dfB.map(f => ({
+          despacho_id: despacho.id, despacho_transportista_id: dt.id, finca_id: f.id,
+          bins_devueltos: parseInt(b.devFinca?.[f.id]?.bins) || 0,
+          sacos_hielo_devueltos: parseInt(b.devFinca?.[f.id]?.sacos) || 0,
+          sellos_cable_danados: parseInt(b.devFinca?.[f.id]?.danCable) || 0,
+          sellos_plastico_danados: parseInt(b.devFinca?.[f.id]?.danPlast) || 0,
+          sellos_botella_danados: parseInt(b.devFinca?.[f.id]?.danBot) || 0,
+          fajas_danadas: parseInt(b.devFinca?.[f.id]?.danFajas) || 0,
+        }))
+        const { error: eDF } = await supabaseCL.from('devoluciones_finca').insert(filasDF)
+        if (eDF) alert('Las devoluciones por finca del chofer nuevo NO se guardaron: ' + eDF.message)
+      }
       await supabaseCL.from('guias').insert(b.guias.map(g => ({
         despacho_id: despacho.id, despacho_transportista_id: dt?.id,
         transportista_id: b.transportistaId,
@@ -1126,27 +1151,66 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                 {renderMateriales(b.materiales, (f, v) => setBloqueMat(idx, f, v), multiplicador, (m) => setBloqueMultiplicador(idx, m), b.guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0))}
 
                 <EditSeccion titulo="Devoluciones" color="#dc2626">
+                  <div style={{ marginBottom: 12 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#dc2626', marginBottom: 6 }}>Bins y sacos de hielo devueltos — por finca</div>
+                    {fincasDeBloque(b).length === 0 ? (
+                      <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar las devoluciones por finca.</div>
+                    ) : (
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                        <thead><tr style={{ background: '#fef2f2', color: '#991b1b' }}>
+                          <th style={{ textAlign: 'left', padding: '5px 8px', fontWeight: 600 }}>Finca</th>
+                          <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Bins dev.</th>
+                          <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sacos hielo dev.</th>
+                        </tr></thead>
+                        <tbody>
+                          {fincasDeBloque(b).map(f => (
+                            <tr key={f.id} style={{ borderTop: '0.5px solid #f0e0e0' }}>
+                              <td style={{ padding: '4px 8px' }}>{f.nombre}</td>
+                              <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={b.devFinca?.[f.id]?.bins ?? ''} onChange={e => setBloqueDevFinca(idx, f.id, 'bins', e.target.value)} /></td>
+                              <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={b.devFinca?.[f.id]?.sacos ?? ''} onChange={e => setBloqueDevFinca(idx, f.id, 'sacos', e.target.value)} /></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-                    <div><label style={lblR}>Bins devueltos</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.bins_devueltos} onChange={e => setBloqueMat(idx, 'bins_devueltos', e.target.value)} /></div>
                     <div><label style={lblR}>Kavetas caladas dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.kavetas_caladas_devueltas} onChange={e => setBloqueMat(idx, 'kavetas_caladas_devueltas', e.target.value)} /></div>
                     <div><label style={lblR}>Kavetas conicas dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.kavetas_conicas_devueltas} onChange={e => setBloqueMat(idx, 'kavetas_conicas_devueltas', e.target.value)} /></div>
                     <div><label style={lblR}>Sellos cable dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_cable_devueltos} onChange={e => setBloqueMat(idx, 'sellos_cable_devueltos', e.target.value)} /></div>
                     <div><label style={lblR}>Sellos plástico dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_plastico_devueltos} onChange={e => setBloqueMat(idx, 'sellos_plastico_devueltos', e.target.value)} /></div>
                     <div><label style={lblR}>Sellos botella dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_botella_devueltos} onChange={e => setBloqueMat(idx, 'sellos_botella_devueltos', e.target.value)} /></div>
                     <div><label style={lblR}>Fajas devueltas</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.fajas_devueltas} onChange={e => setBloqueMat(idx, 'fajas_devueltas', e.target.value)} /></div>
-                    <div><label style={lblR}>Sacos hielo dev.</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sacos_hielo_devueltos} onChange={e => setBloqueMat(idx, 'sacos_hielo_devueltos', e.target.value)} /></div>
                     <div><label style={lblR}>Metabisulfito dev. (kg)</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.meta_devuelto} onChange={e => setBloqueMat(idx, 'meta_devuelto', e.target.value)} /></div>
                     <div><label style={lblR}>Sal devuelta (kg)</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sal_devuelta} onChange={e => setBloqueMat(idx, 'sal_devuelta', e.target.value)} /></div>
                   </div>
                 </EditSeccion>
 
                 <EditSeccion titulo="Sellos dañados" color="#b45309">
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-                    <div><label style={{ ...lblR, color: '#b45309' }}>Sellos cable dañados</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_cable_danados} onChange={e => setBloqueMat(idx, 'sellos_cable_danados', e.target.value)} /></div>
-                    <div><label style={{ ...lblR, color: '#b45309' }}>Sellos plástico dañados</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_plastico_danados} onChange={e => setBloqueMat(idx, 'sellos_plastico_danados', e.target.value)} /></div>
-                    <div><label style={{ ...lblR, color: '#b45309' }}>Sellos botella dañados</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.sellos_botella_danados} onChange={e => setBloqueMat(idx, 'sellos_botella_danados', e.target.value)} /></div>
-                    <div><label style={{ ...lblR, color: '#b45309' }}>Fajas dañadas</label><input type="number" inputMode="numeric" style={inp} value={b.materiales.fajas_danadas} onChange={e => setBloqueMat(idx, 'fajas_danadas', e.target.value)} /></div>
-                  </div>
+                  {fincasDeBloque(b).length === 0 ? (
+                    <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar los dañados por finca.</div>
+                  ) : (
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                      <thead><tr style={{ background: '#fef7ec', color: '#92400e' }}>
+                        <th style={{ textAlign: 'left', padding: '5px 8px', fontWeight: 600 }}>Finca</th>
+                        <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sellos cable</th>
+                        <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sellos plástico</th>
+                        <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Sellos botella</th>
+                        <th style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>Fajas</th>
+                      </tr></thead>
+                      <tbody>
+                        {fincasDeBloque(b).map(f => (
+                          <tr key={f.id} style={{ borderTop: '0.5px solid #f0e6d8' }}>
+                            <td style={{ padding: '4px 8px' }}>{f.nombre}</td>
+                            <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={b.devFinca?.[f.id]?.danCable ?? ''} onChange={e => setBloqueDevFinca(idx, f.id, 'danCable', e.target.value)} /></td>
+                            <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={b.devFinca?.[f.id]?.danPlast ?? ''} onChange={e => setBloqueDevFinca(idx, f.id, 'danPlast', e.target.value)} /></td>
+                            <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={b.devFinca?.[f.id]?.danBot ?? ''} onChange={e => setBloqueDevFinca(idx, f.id, 'danBot', e.target.value)} /></td>
+                            <td style={{ padding: '4px 8px' }}><input type="number" inputMode="numeric" style={{ ...inp, textAlign: 'right' }} value={b.devFinca?.[f.id]?.danFajas ?? ''} onChange={e => setBloqueDevFinca(idx, f.id, 'danFajas', e.target.value)} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </EditSeccion>
 
                 <div>
