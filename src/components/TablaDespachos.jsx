@@ -414,6 +414,13 @@ const DEV_MATS = [
 // El reparto por finca (usado/despachado) aplica desde el aguaje 18 de 2026 en adelante.
 const esAguajeNuevo = ag => !!ag && (Number(ag.anio) > 2026 || (Number(ag.anio) === 2026 && Number(ag.numero) >= 18))
 
+// Paletas por sección (recuadro con color de fondo + cabecera diferenciada)
+const PAL = {
+  verde: { bg: '#EEF5E3', head: '#dcecc7', bd: '#cadfab', txt: '#27500A', lbl: '#3B6D11' },
+  rojo: { bg: '#FDEFEF', head: '#f7dede', bd: '#f0c6c6', txt: '#b91c1c', lbl: '#c05252' },
+  ambar: { bg: '#FCF5E9', head: '#f3e6cc', bd: '#ead9b7', txt: '#92400e', lbl: '#b45309' },
+}
+
 // Materiales usados/despachado por finca (auto: sacos = bins×mult, cable = bins×4). tcol = campo total del transportista.
 const USADO_MATS = [
   { key: 'uSacos', label: 'Sacos hielo', col: 'sacos_hielo_usado', mcol: 'sacos_hielo_usado_manual', mkey: 'uSacosM', auto: 'sacos', tcol: 'sacos_hielo' },
@@ -440,23 +447,27 @@ const DAN_MATS = [
 const matsPlanificados = (lista, mat, binsTot) => lista.filter(m => m.plan === '__bins' ? (binsTot > 0) : (parseInt(mat?.[m.plan]) || 0) > 0).map(m => m.key)
 
 // Mini-tabla por finca con dropdown de materiales y fila Total. Reutilizada en editar y en chofer nuevo.
-function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, materiales }) {
+function TablaPorFinca({ titulo, sub, pal, fincas, valores, onSet, materiales }) {
+  const P = pal
   const cols = materiales
-  const inpN = { width: '72px', padding: '7px 8px', border: '1px solid #e2e5e9', borderRadius: '8px', fontSize: '13px', textAlign: 'center', boxSizing: 'border-box' }
-  const inpG = { ...inpN, width: '100%' }
-  const th = { padding: '0 10px 8px', fontSize: 10, letterSpacing: '.05em', textTransform: 'uppercase', color: '#94a3b8', fontWeight: 500, textAlign: 'center' }
+  const inpN = { width: '72px', padding: '7px 8px', border: '1px solid #dfe3e8', borderRadius: '8px', fontSize: '13px', textAlign: 'center', boxSizing: 'border-box', background: '#fff' }
+  const inpG = { width: '100%', padding: '9px 11px', border: '1px solid #dfe3e8', borderRadius: '9px', fontSize: '14px', boxSizing: 'border-box', background: '#fff' }
+  const th = { padding: '0 10px 8px', fontSize: 10, letterSpacing: '.05em', textTransform: 'uppercase', color: P.lbl, fontWeight: 500, textAlign: 'center' }
   const tot = k => fincas.reduce((s, f) => s + (parseInt(valores?.[f.id]?.[k]) || 0), 0)
   return (
-    <div style={{ background: '#fff', border: '1px solid #eceef1', borderLeft: `4px solid ${headColor}`, borderRadius: 14, overflow: 'hidden', marginBottom: 12 }}>
-      <div style={{ background: headBg, padding: '10px 16px', fontSize: 13, fontWeight: 500, color: headColor }}>{titulo}</div>
-      <div style={{ padding: '12px 16px' }}>
+    <div style={{ background: P.bg, border: `1px solid ${P.bd}`, borderRadius: 14, overflow: 'hidden', marginBottom: 12 }}>
+      <div style={{ background: P.head, borderBottom: `1px solid ${P.bd}`, padding: '11px 16px' }}>
+        <div style={{ fontSize: 14, fontWeight: 500, color: P.txt }}>{titulo}</div>
+        {sub && <div style={{ fontSize: 12, color: P.lbl, marginTop: 1 }}>{sub}</div>}
+      </div>
+      <div style={{ padding: '16px 18px' }}>
       {fincas.length === 0 ? (
-        <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar por finca.</div>
+        <div style={{ fontSize: 12, color: P.lbl }}>Agrega guías con su finca para registrar por finca.</div>
       ) : fincas.length === 1 ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
           {cols.map(m => (
             <div key={m.key}>
-              <label style={{ display: 'block', fontSize: 11, color: '#64748b', marginBottom: 5 }}>{m.label}</label>
+              <label style={{ display: 'block', fontSize: 11, color: P.lbl, fontWeight: 500, marginBottom: 5 }}>{m.label}</label>
               <input type="number" inputMode="numeric" style={inpG} value={valores?.[fincas[0].id]?.[m.key] ?? ''} onChange={e => onSet(fincas[0].id, m.key, e.target.value)} />
             </div>
           ))}
@@ -470,14 +481,14 @@ function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, mate
           </tr></thead>
           <tbody>
             {fincas.map((f, i) => (
-              <tr key={f.id} style={{ background: i % 2 ? '#fafbfc' : '#fff' }}>
+              <tr key={f.id} style={{ background: i % 2 ? 'rgba(255,255,255,0.45)' : 'transparent' }}>
                 <td style={{ padding: '8px 10px', fontWeight: 500 }}>{f.nombre}</td>
                 {cols.map(m => <td key={m.key} style={{ padding: '8px 10px', textAlign: 'center' }}><input type="number" inputMode="numeric" style={inpN} value={valores?.[f.id]?.[m.key] ?? ''} onChange={e => onSet(f.id, m.key, e.target.value)} /></td>)}
               </tr>
             ))}
             <tr>
-              <td style={{ padding: '11px 10px 2px', fontSize: 12, fontWeight: 500, color: '#475569', borderTop: '1.5px solid #eceef1' }}>Total</td>
-              {cols.map(m => <td key={m.key} style={{ padding: '11px 10px 2px', textAlign: 'center', fontWeight: 500, color: headColor, borderTop: '1.5px solid #eceef1' }}>{tot(m.key)}</td>)}
+              <td style={{ padding: '11px 10px 2px', fontSize: 12, fontWeight: 500, color: P.txt, borderTop: `1.5px solid ${P.bd}` }}>Total</td>
+              {cols.map(m => <td key={m.key} style={{ padding: '11px 10px 2px', textAlign: 'center', fontWeight: 500, color: P.txt, borderTop: `1.5px solid ${P.bd}` }}>{tot(m.key)}</td>)}
             </tr>
           </tbody>
         </table>
@@ -884,30 +895,35 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         {[22, 23].map(x => <button key={x} type="button" onClick={() => onMult(x)} style={{ padding: '5px 14px', border: 'none', borderRadius: 7, cursor: 'pointer', fontSize: 12, fontWeight: 500, background: mult === x ? '#022847' : 'transparent', color: mult === x ? '#fff' : '#475569' }}>{x === 22 ? 'Fría ×22' : 'Caliente ×23'}</button>)}
       </div>
     )
-    const th = { padding: '0 10px 8px', fontSize: 10, letterSpacing: '.05em', textTransform: 'uppercase', color: '#94a3b8', fontWeight: 500, textAlign: 'center' }
+    const P = PAL.verde
+    const th = { padding: '0 10px 8px', fontSize: 10, letterSpacing: '.05em', textTransform: 'uppercase', color: P.lbl, fontWeight: 500, textAlign: 'center' }
     const celda = (f, m) => {
       const val = valores?.[f.id]
       const manual = m.auto ? !!val?.[m.mkey] : true
       const shown = m.auto && !manual ? usadoAuto(m, guiasBins[f.id], mult) : (val?.[m.key] ?? '')
       return (<>{m.auto && seg(manual, () => onSetVal(f.id, m.mkey, false), () => onSetVal(f.id, m.mkey, true))}
-        <input type="number" inputMode="numeric" style={{ ...inpN, background: (m.auto && !manual) ? '#f6f7f9' : '#fff', color: (m.auto && !manual) ? '#64748b' : '#0f172a' }} value={shown} disabled={m.auto && !manual}
+        <input type="number" inputMode="numeric" style={{ ...inpN, background: (m.auto && !manual) ? '#eef1f4' : '#fff', color: (m.auto && !manual) ? '#64748b' : '#0f172a' }} value={shown} disabled={m.auto && !manual}
           onChange={e => { onSetVal(f.id, m.key, e.target.value); if (m.auto) onSetVal(f.id, m.mkey, true) }} /></>)
     }
     return (
-      <div style={{ background: '#fff', border: '1px solid #eceef1', borderLeft: '4px solid #3B6D11', borderRadius: 14, overflow: 'hidden', marginBottom: 16 }}>
-        <div style={{ background: '#EAF3DE', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div><div style={{ fontSize: 14, fontWeight: 500, color: '#27500A' }}>Materiales usados</div><div style={{ fontSize: 12, color: '#27500A', opacity: 0.7, marginTop: 1 }}>Despachado por finca · auto = bins × {mult} / × 4</div></div>
+      <div style={{ background: P.bg, border: `1px solid ${P.bd}`, borderRadius: 14, overflow: 'hidden', marginBottom: 16 }}>
+        <div style={{ background: P.head, borderBottom: `1px solid ${P.bd}`, padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div><div style={{ fontSize: 15, fontWeight: 500, color: P.txt }}>Materiales usados</div><div style={{ fontSize: 12, color: P.lbl, marginTop: 1 }}>Despachado por finca · auto = bins × {mult} / × 4</div></div>
           {tempCtrl}
         </div>
-        <div style={{ padding: '12px 16px' }}>
+        <div style={{ padding: '16px 18px' }}>
         {fincas.length === 0 ? (
-          <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar los materiales usados por finca.</div>
+          <div style={{ fontSize: 12, color: P.lbl }}>Agrega guías con su finca para registrar los materiales usados por finca.</div>
         ) : fincas.length === 1 ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
-            {USADO_MATS.map(m => (
-              <div key={m.key}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5, minHeight: 20 }}><label style={{ fontSize: 11, color: '#64748b' }}>{m.label}</label></div>
-                <div style={{ display: 'flex', flexDirection: 'column' }}>{celda(fincas[0], { ...m })}</div></div>
-            ))}
+            {USADO_MATS.map(m => {
+              const val = valores?.[fincas[0].id]
+              const manual = m.auto ? !!val?.[m.mkey] : true
+              const shown = m.auto && !manual ? usadoAuto(m, guiasBins[fincas[0].id], mult) : (val?.[m.key] ?? '')
+              return (
+              <div key={m.key}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5, minHeight: 20 }}><label style={{ fontSize: 11, color: P.lbl, fontWeight: 500 }}>{m.label}</label>{m.auto && seg(manual, () => onSetVal(fincas[0].id, m.mkey, false), () => onSetVal(fincas[0].id, m.mkey, true))}</div>
+                <input type="number" inputMode="numeric" style={{ width: '100%', padding: '9px 11px', border: '1px solid #dfe3e8', borderRadius: 9, fontSize: 14, boxSizing: 'border-box', background: (m.auto && !manual) ? '#eef1f4' : '#fff', color: (m.auto && !manual) ? '#64748b' : '#0f172a' }} value={shown} disabled={m.auto && !manual} onChange={e => { onSetVal(fincas[0].id, m.key, e.target.value); if (m.auto) onSetVal(fincas[0].id, m.mkey, true) }} /></div>
+            )})}
           </div>
         ) : (
           <div style={{ overflowX: 'auto', margin: '0 -4px' }}>
@@ -924,8 +940,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                 </tr>
               ))}
               <tr>
-                <td style={{ padding: '11px 10px 2px', fontSize: 12, fontWeight: 500, color: '#475569', borderTop: '1.5px solid #eceef1' }}>Total</td>
-                {USADO_MATS.map(m => <td key={m.key} style={{ padding: '11px 10px 2px', textAlign: 'center', fontWeight: 500, color: '#022847', borderTop: '1.5px solid #eceef1' }}>{tot(m)}</td>)}
+                <td style={{ padding: '11px 10px 2px', fontSize: 12, fontWeight: 500, color: P.txt, borderTop: `1.5px solid ${P.bd}` }}>Total</td>
+                {USADO_MATS.map(m => <td key={m.key} style={{ padding: '11px 10px 2px', textAlign: 'center', fontWeight: 500, color: P.txt, borderTop: `1.5px solid ${P.bd}` }}>{tot(m)}</td>)}
               </tr>
             </tbody>
           </table>
@@ -1054,10 +1070,10 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           {renderMateriales(fincasTransp, devFinca, setDevFincaVal, multiplicador, setMultiplicador, binsPorFincaGuias(guias))}
 
           <EditSeccion titulo="Devoluciones" color="#dc2626">
-            <TablaPorFinca titulo="Devuelto por finca" headColor="#991b1b" headBg="#fef2f2" fincas={fincasTransp} valores={devFinca} onSet={setDevFincaVal} materiales={DEV_MATS} sel={devMatSel} setSel={setDevMatSel} />
+            <TablaPorFinca titulo="Devoluciones" sub="Lo que regresó por finca" pal={PAL.rojo} fincas={fincasTransp} valores={devFinca} onSet={setDevFincaVal} materiales={DEV_MATS} />
           </EditSeccion>
           <EditSeccion titulo="Dañados" color="#b45309">
-            <TablaPorFinca titulo="Dañado por finca" headColor="#92400e" headBg="#fef7ec" fincas={fincasTransp} valores={devFinca} onSet={setDevFincaVal} materiales={DAN_MATS} sel={danMatSel} setSel={setDanMatSel} />
+            <TablaPorFinca titulo="Dañados" sub="Lo que se dañó por finca" pal={PAL.ambar} fincas={fincasTransp} valores={devFinca} onSet={setDevFincaVal} materiales={DAN_MATS} />
           </EditSeccion>
           <div style={{ marginBottom: '12px' }}>
             <label style={lbl}>Observacion</label>
@@ -1191,11 +1207,11 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                 {renderMateriales(fincasDeBloque(b), b.devFinca, (fid, k, v) => setBloqueDevFinca(idx, fid, k, v), multiplicador, (m) => setBloqueMultiplicador(idx, m), binsPorFincaGuias(b.guias))}
 
                 <EditSeccion titulo="Devoluciones" color="#dc2626">
-                  <TablaPorFinca titulo="Devuelto por finca" headColor="#991b1b" headBg="#fef2f2" fincas={fincasDeBloque(b)} valores={b.devFinca} onSet={(fid, k, v) => setBloqueDevFinca(idx, fid, k, v)} materiales={DEV_MATS} sel={bloqueDevSel} setSel={setBloqueDevSel} />
+                  <TablaPorFinca titulo="Devoluciones" sub="Lo que regresó por finca" pal={PAL.rojo} fincas={fincasDeBloque(b)} valores={b.devFinca} onSet={(fid, k, v) => setBloqueDevFinca(idx, fid, k, v)} materiales={DEV_MATS} />
                 </EditSeccion>
 
                 <EditSeccion titulo="Dañados" color="#b45309">
-                  <TablaPorFinca titulo="Dañado por finca" headColor="#92400e" headBg="#fef7ec" fincas={fincasDeBloque(b)} valores={b.devFinca} onSet={(fid, k, v) => setBloqueDevFinca(idx, fid, k, v)} materiales={DAN_MATS} sel={bloqueDanSel} setSel={setBloqueDanSel} />
+                  <TablaPorFinca titulo="Dañados" sub="Lo que se dañó por finca" pal={PAL.ambar} fincas={fincasDeBloque(b)} valores={b.devFinca} onSet={(fid, k, v) => setBloqueDevFinca(idx, fid, k, v)} materiales={DAN_MATS} />
                 </EditSeccion>
 
                 <div>
