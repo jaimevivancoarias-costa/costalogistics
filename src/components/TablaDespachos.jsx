@@ -3014,10 +3014,11 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       const detalle = mapa ? devFincaRows.map(r => {
                                         const fid = r.finca_id
                                         const planF = pesoPlan[fid]
-                                        // Despachado por finca: bins = guías de la finca; sacos/sellos = lo cargado en el carro de la finca (exacto, sin repartir el terrestre).
+                                        // Despachado por finca: bins = guías de la finca; sacos/sellos = lo USADO capturado por finca.
+                                        const usoCol = { sacos_hielo: 'sacos_hielo_usado', sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }[f.mKey]
                                         const despF = f.mKey === 'bins_total'
                                           ? dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).flatMap(dt => dt.guias || []).filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
-                                          : pesoPlan[fid]
+                                          : (usoCol ? (parseInt(r[usoCol]) || 0) : pesoPlan[fid])
                                         return {
                                           finca: nombreDeFinca(fid),
                                           plan: planF,
