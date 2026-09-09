@@ -445,6 +445,16 @@ function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, mate
         <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar por finca.</div>
       ) : cols.length === 0 ? (
         <div style={{ fontSize: 12, color: '#6b7280' }}>Elige al menos un material en el dropdown.</div>
+      ) : fincas.length === 1 ? (
+        // Una sola finca: sin mini-tabla, solo los campos (no es redundante).
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+          {cols.map(m => (
+            <div key={m.key}>
+              <label style={{ display: 'block', fontSize: 11, color: headColor, marginBottom: 3 }}>{m.label}</label>
+              <input type="number" inputMode="numeric" style={inpN} value={valores?.[fincas[0].id]?.[m.key] ?? ''} onChange={e => onSet(fincas[0].id, m.key, e.target.value)} />
+            </div>
+          ))}
+        </div>
       ) : (
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead><tr style={{ background: headBg, color: headColor }}>
@@ -2982,7 +2992,9 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       // Despachado por finca: bins exacto (guías); los demás no se capturan por finca → reparto entero por lo planificado.
                                       const idsDet = devFincaRows.map(r => r.finca_id)
                                       const pesoPlan = {}; idsDet.forEach(fid => { pesoPlan[fid] = carrosMaritimos.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c[f.mKey]) || 0), 0) })
-                                      const despAllocDet = f.mKey === 'bins_total' ? null : reparteEntero(f.desp, idsDet, pesoPlan)
+                                      // Reparto del despachado por bins de cada finca (todo va "por bins").
+                                      const pesoBins = {}; idsDet.forEach(fid => { pesoBins[fid] = dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).flatMap(dt => dt.guias || []).filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) })
+                                      const despAllocDet = f.mKey === 'bins_total' ? null : reparteEntero(f.desp, idsDet, pesoBins)
                                       const detalle = mapa ? devFincaRows.map(r => {
                                         const fid = r.finca_id
                                         const planF = pesoPlan[fid]
