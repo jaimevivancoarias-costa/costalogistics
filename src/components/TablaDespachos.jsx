@@ -400,24 +400,26 @@ function NuevaGabarraInline({ onGuardado, onCancelar }) {
 
 // Materiales devueltos por finca (short key → columna en devoluciones_finca)
 const DEV_MATS = [
-  { key: 'bins', label: 'Bins', col: 'bins_devueltos' },
-  { key: 'sacos', label: 'Sacos hielo', col: 'sacos_hielo_devueltos' },
-  { key: 'dCable', label: 'Sellos cable', col: 'sellos_cable_devueltos' },
-  { key: 'dPlast', label: 'Sellos plástico', col: 'sellos_plastico_devueltos' },
-  { key: 'dBot', label: 'Sellos botella', col: 'sellos_botella_devueltos' },
-  { key: 'dFajas', label: 'Fajas', col: 'fajas_devueltas' },
-  { key: 'dKavCal', label: 'Kavetas caladas', col: 'kavetas_caladas_devueltas' },
-  { key: 'dKavCon', label: 'Kavetas cónicas', col: 'kavetas_conicas_devueltas' },
-  { key: 'dMeta', label: 'Metabisulfito', col: 'meta_devuelto' },
-  { key: 'dSal', label: 'Sal', col: 'sal_devuelta' },
+  { key: 'bins', label: 'Bins', col: 'bins_devueltos', plan: '__bins' },
+  { key: 'sacos', label: 'Sacos hielo', col: 'sacos_hielo_devueltos', plan: 'sacos_hielo' },
+  { key: 'dCable', label: 'Sellos cable', col: 'sellos_cable_devueltos', plan: 'sellos_cable' },
+  { key: 'dPlast', label: 'Sellos plástico', col: 'sellos_plastico_devueltos', plan: 'sellos_plastico' },
+  { key: 'dBot', label: 'Sellos botella', col: 'sellos_botella_devueltos', plan: 'sello_botella' },
+  { key: 'dFajas', label: 'Fajas', col: 'fajas_devueltas', plan: 'fajas' },
+  { key: 'dKavCal', label: 'Kavetas caladas', col: 'kavetas_caladas_devueltas', plan: 'kavetas_caladas' },
+  { key: 'dKavCon', label: 'Kavetas cónicas', col: 'kavetas_conicas_devueltas', plan: 'kavetas_conicas' },
+  { key: 'dMeta', label: 'Metabisulfito', col: 'meta_devuelto', plan: 'meta_entregado' },
+  { key: 'dSal', label: 'Sal', col: 'sal_devuelta', plan: 'sal_entregada' },
 ]
 // Materiales dañados por finca
 const DAN_MATS = [
-  { key: 'danCable', label: 'Sellos cable', col: 'sellos_cable_danados' },
-  { key: 'danPlast', label: 'Sellos plástico', col: 'sellos_plastico_danados' },
-  { key: 'danBot', label: 'Sellos botella', col: 'sellos_botella_danados' },
-  { key: 'danFajas', label: 'Fajas', col: 'fajas_danadas' },
+  { key: 'danCable', label: 'Sellos cable', col: 'sellos_cable_danados', plan: 'sellos_cable' },
+  { key: 'danPlast', label: 'Sellos plástico', col: 'sellos_plastico_danados', plan: 'sellos_plastico' },
+  { key: 'danBot', label: 'Sellos botella', col: 'sellos_botella_danados', plan: 'sello_botella' },
+  { key: 'danFajas', label: 'Fajas', col: 'fajas_danadas', plan: 'fajas' },
 ]
+// Materiales con plan > 0 (los que se planificaron) → default a mostrar en las mini-tablas.
+const matsPlanificados = (lista, mat, binsTot) => lista.filter(m => m.plan === '__bins' ? (binsTot > 0) : (parseInt(mat?.[m.plan]) || 0) > 0).map(m => m.key)
 
 // Mini-tabla por finca con dropdown de materiales y fila Total. Reutilizada en editar y en chofer nuevo.
 function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, materiales, sel, setSel }) {
@@ -569,8 +571,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   // Devoluciones de bins y sacos POR FINCA (para que el cobro por finca cuadre cuando un chofer trae de varias fincas)
   const [devFinca, setDevFinca] = useState({})
   const [devLoaded, setDevLoaded] = useState(false)
-  const [devMatSel, setDevMatSel] = useState(['bins', 'sacos'])
-  const [danMatSel, setDanMatSel] = useState(DAN_MATS.map(m => m.key))
+  const [devMatSel, setDevMatSel] = useState(() => { const s = matsPlanificados(DEV_MATS, materiales, binsTotal); return s.length ? s : ['bins'] })
+  const [danMatSel, setDanMatSel] = useState(() => matsPlanificados(DAN_MATS, materiales, binsTotal))
   const setDevFincaVal = (fid, k, v) => setDevFinca(p => ({ ...p, [fid]: { ...(p[fid] || {}), [k]: v } }))
   const fincasTransp = [...new Set(guias.map(g => g.finca_id).filter(Boolean))].map(id => ({ id, nombre: (fincas.find(f => f.id === id)?.nombre) || (fincasDelDespacho.find(f => f.id === id)?.nombre) || id }))
   const sumDF = k => Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.[k]) || 0), 0)
