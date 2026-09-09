@@ -241,32 +241,25 @@ export default function Materiales({ embed = false }) {
       const dfRows = devFincaData.filter(x => x.despacho_id === d.id)
       const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
       const gs = guias.filter(x => x.despacho_id === d.id)
-      if (dfRows.length) {
-        const fincasIds = [...new Set([...dfRows.map(r => r.finca_id), ...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean)])]
-        // Peso por finca = bins despachados (guías). Todo lo que va "por bins" se reparte con este peso, no por prorrateo del planificado.
+      // Fincas del despacho = las de sus carros/guías (cada finca tiene su material). Siempre se separa por finca.
+      const fincasIds = [...new Set([...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean), ...dfRows.map(r => r.finca_id).filter(Boolean)])]
+      if (fincasIds.length) {
+        // Peso por finca = bins despachados (guías). Lo que va "por bins" se reparte con este peso.
         const binsW = {}; fincasIds.forEach(fid => { binsW[fid] = gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) })
         cobroCampos.forEach(c => {
-          // Planificado por finca (de los carros marítimos).
           const planF = {}; fincasIds.forEach(fid => { planF[fid] = carros.filter(x => x.finca_id === fid).reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0) })
-          // Devuelto por finca = capturado exacto (columna por material). Despachado: bins exacto (guías), demás prorrateado.
           const devCol = { bins_total: 'bins_devueltos', sacos_hielo: 'sacos_hielo_devueltos', sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }[c.key]
+          const devF = fid => parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0
           if (c.key === 'bins_total') {
-            fincasIds.forEach(fid => {
-              const desp = gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
-              addFinca(fid, d.fecha, c.key, planF[fid], desp, parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0)
-            })
+            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], binsW[fid], devF(fid)))
           } else {
             const despAlloc = reparte(calc[d.id][c.key].desp, fincasIds, binsW)
-            fincasIds.forEach(fid => {
-              addFinca(fid, d.fecha, c.key, planF[fid], despAlloc[fid], parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0)
-            })
+            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], despAlloc[fid], devF(fid)))
           }
         })
       } else {
-        cobroCampos.forEach(c => {
-          const v = calc[d.id][c.key]
-          addFinca(d.fincas?.id, d.fecha, c.key, v.plan, v.desp, v.dev)
-        })
+        // Despacho sin finca en carros/guías (dato viejo): todo a la finca principal.
+        cobroCampos.forEach(c => { const v = calc[d.id][c.key]; addFinca(d.fincas?.id, d.fecha, c.key, v.plan, v.desp, v.dev) })
       }
     })
     let cobroTotalGeneral = 0
