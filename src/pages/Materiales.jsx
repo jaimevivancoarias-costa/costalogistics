@@ -146,7 +146,7 @@ export default function Materiales({ embed = false }) {
           .select('despacho_id, tipo, finca_id, bins_total, bins_devueltos, sacos_hielo, sacos_hielo_devueltos, sellos_cable, sellos_cable_devueltos, sellos_cable_danados, sellos_plastico, sellos_plastico_devueltos, sellos_plastico_danados, sello_botella, sellos_botella_devueltos, sellos_botella_danados, fajas, fajas_devueltas, fajas_danadas, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, meta_entregado, meta_devuelto, sal_entregada, sal_devuelta')
           .in('despacho_id', ids).limit(100000),
         supabaseCL.from('guias').select('despacho_id, finca_id, bins, lbs_programadas, lbs_recibidas').in('despacho_id', ids).limit(100000),
-        supabaseCL.from('devoluciones_finca').select('despacho_id, finca_id, bins_devueltos, sacos_hielo_devueltos, sacos_hielo_despachados').in('despacho_id', ids).limit(100000),
+        supabaseCL.from('devoluciones_finca').select('despacho_id, finca_id, bins_devueltos, sacos_hielo_devueltos, sellos_cable_devueltos, sellos_plastico_devueltos, sellos_botella_devueltos, fajas_devueltas').in('despacho_id', ids).limit(100000),
       ])
       setDts(dt || [])
       setDevFincaData(df || [])
@@ -246,20 +246,17 @@ export default function Materiales({ embed = false }) {
         cobroCampos.forEach(c => {
           // Planificado por finca (de los carros marítimos).
           const planF = {}; fincasIds.forEach(fid => { planF[fid] = carros.filter(x => x.finca_id === fid).reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0) })
+          // Devuelto por finca = capturado exacto (columna por material). Despachado: bins exacto (guías), demás prorrateado.
+          const devCol = { bins_total: 'bins_devueltos', sacos_hielo: 'sacos_hielo_devueltos', sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }[c.key]
           if (c.key === 'bins_total') {
-            // Bins: despachado exacto (guías) y devuelto exacto (por finca).
             fincasIds.forEach(fid => {
               const desp = gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
-              addFinca(fid, d.fecha, c.key, planF[fid], desp, parseInt(dfRows.find(r => r.finca_id === fid)?.bins_devueltos) || 0)
+              addFinca(fid, d.fecha, c.key, planF[fid], desp, parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0)
             })
           } else {
-            // Sacos/sellos: despachado se reparte entero por planificado; devuelto = capturado (sacos) o repartido.
             const despAlloc = reparte(calc[d.id][c.key].desp, fincasIds, planF)
-            const devIsCaptured = c.key === 'sacos_hielo'
-            const devAlloc = devIsCaptured ? null : reparte(calc[d.id][c.key].dev, fincasIds, planF)
             fincasIds.forEach(fid => {
-              const dev = devIsCaptured ? (parseInt(dfRows.find(r => r.finca_id === fid)?.sacos_hielo_devueltos) || 0) : devAlloc[fid]
-              addFinca(fid, d.fecha, c.key, planF[fid], despAlloc[fid], dev)
+              addFinca(fid, d.fecha, c.key, planF[fid], despAlloc[fid], parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0)
             })
           }
         })
