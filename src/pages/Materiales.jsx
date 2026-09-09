@@ -254,8 +254,12 @@ export default function Materiales({ embed = false }) {
             // Bins: despachado = bins de las guías de la finca; se cobra lo devuelto.
             fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0), devF(fid)))
           } else {
-            // Sacos/sellos: despachado = lo USADO capturado por finca; se cobra lo no devuelto = usado − devuelto.
-            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], parseInt(dfRows.find(r => r.finca_id === fid)?.[usoCol]) || 0, devF(fid)))
+            // Sacos/sellos: desde el 09/09/2026, despachado = lo USADO capturado por finca. Antes, se mantiene lo de los carros (despachos viejos intactos).
+            const usarUsado = (d.fecha || '') >= '2026-09-09'
+            fincasIds.forEach(fid => {
+              const desp = usarUsado ? (parseInt(dfRows.find(r => r.finca_id === fid)?.[usoCol]) || 0) : planF[fid]
+              addFinca(fid, d.fecha, c.key, planF[fid], desp, devF(fid))
+            })
           }
         })
       } else {
