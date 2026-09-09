@@ -411,6 +411,9 @@ const DEV_MATS = [
   { key: 'dMeta', label: 'Metabisulfito', col: 'meta_devuelto', plan: 'meta_entregado' },
   { key: 'dSal', label: 'Sal', col: 'sal_devuelta', plan: 'sal_entregada' },
 ]
+// El reparto por finca (usado/despachado) aplica desde el aguaje 18 de 2026 en adelante.
+const esAguajeNuevo = ag => !!ag && (Number(ag.anio) > 2026 || (Number(ag.anio) === 2026 && Number(ag.numero) >= 18))
+
 // Materiales usados/despachado por finca (auto: sacos = bins×mult, cable = bins×4). tcol = campo total del transportista.
 const USADO_MATS = [
   { key: 'uSacos', label: 'Sacos hielo', col: 'sacos_hielo_usado', mcol: 'sacos_hielo_usado_manual', mkey: 'uSacosM', auto: 'sacos', tcol: 'sacos_hielo' },
@@ -485,7 +488,7 @@ function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, mate
   )
 }
 
-function FormTransportista({ despacho, transportistaExistente = null, transportistas, fincas, onGuardado, onCancelar, modoMateriales = false }) {
+function FormTransportista({ despacho, transportistaExistente = null, transportistas, fincas, onGuardado, onCancelar, modoMateriales = false, aguajeNuevo = false }) {
   const [multiplicador, setMultiplicador] = useState(23)
   const [transportistasState, setTransportistasState] = useState(transportistas)
   const [loading, setLoading] = useState(false)
@@ -653,8 +656,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     if (!devLoaded) return
     DEV_MATS.forEach(m => setMat(m.col, sumDF(m.key)))
     DAN_MATS.forEach(m => setMat(m.col, sumDF(m.key)))
-    // El "usado por finca" solo aplica a despachos desde el 09/09/2026; los viejos conservan su total tal cual.
-    if ((despacho.fecha || '') >= '2026-09-09') {
+    // El "usado por finca" solo aplica desde el aguaje 18; los anteriores conservan su total tal cual.
+    if (aguajeNuevo) {
       const binsMap = binsPorFincaGuias(guias)
       USADO_MATS.forEach(m => setMat(m.tcol, fincasTransp.reduce((s, f) => s + usadoEfectivo(m, devFinca[f.id], binsMap[f.id], multiplicador), 0)))
     }
@@ -1588,6 +1591,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, onGuardado,
 
 export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, expandirDespachoId, abrirLiquidacionId, onLiquidacionGuardada, modoMateriales = false }) {
   const { perfil } = useAuth()
+  const aguajeNuevo = esAguajeNuevo(aguaje)
   const [despachos, setDespachos] = useState([])
   const [transportistasPorDespacho, setTransportistasPorDespacho] = useState({})
   const [maritimoPorDespacho, setMaritimoPorDespacho] = useState({})
@@ -2791,7 +2795,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                 </div>
                               )}
                             </div>
-                            {mostrandoFormTransp === d.id && !editandoTransp && (<FormTransportista despacho={d} transportistas={transportistas} fincas={fincas} onGuardado={() => { setMostrandoFormTransp(null); cargarDespachos() }} onCancelar={() => setMostrandoFormTransp(null)} />)}
+                            {mostrandoFormTransp === d.id && !editandoTransp && (<FormTransportista despacho={d} transportistas={transportistas} fincas={fincas} aguajeNuevo={aguajeNuevo} onGuardado={() => { setMostrandoFormTransp(null); cargarDespachos() }} onCancelar={() => setMostrandoFormTransp(null)} />)}
                             {dts.length === 0 && mostrandoFormTransp !== d.id && (<div style={{ fontSize: '12px', color: '#9ca3af', fontStyle: 'italic', marginBottom: '12px' }}>Sin transportistas terrestres registrados</div>)}
                             {dts.map(dt => {
                               const colapsado = transportistasColapsados[dt.id]
@@ -2802,7 +2806,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                     {dt.tipo === 'logistica_propia_chofer' ? (
                                       <FormLogisticaPropia despacho={d} transportistas={transportistas} fincas={fincas} datosExistentes={logisticaPropiaData[d.id] || null} choferesExistentes={dts.filter(x => x.tipo === 'logistica_propia_chofer')} onGuardado={() => { setEditandoTransp(null); cargarDespachos() }} onCancelar={() => setEditandoTransp(null)} />
                                     ) : (
-                                      <FormTransportista despacho={d} transportistaExistente={dt} transportistas={transportistas} fincas={fincas} modoMateriales={modoMateriales} onGuardado={() => { setEditandoTransp(null); cargarDespachos() }} onCancelar={() => setEditandoTransp(null)} />
+                                      <FormTransportista despacho={d} transportistaExistente={dt} transportistas={transportistas} fincas={fincas} modoMateriales={modoMateriales} aguajeNuevo={aguajeNuevo} onGuardado={() => { setEditandoTransp(null); cargarDespachos() }} onCancelar={() => setEditandoTransp(null)} />
                                     )}
                                   </div>
                                 ) : (
@@ -3034,7 +3038,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                         const planF = pesoPlan[fid]
                                         // Despachado por finca: bins = guías de la finca; sacos/sellos = lo USADO capturado por finca.
                                         const usoCol = { sacos_hielo: 'sacos_hielo_usado', sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }[f.mKey]
-                                        const usarUsado = (d.fecha || '') >= '2026-09-09'
+                                        const usarUsado = aguajeNuevo
                                         const despF = f.mKey === 'bins_total'
                                           ? dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).flatMap(dt => dt.guias || []).filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
                                           : (usoCol && usarUsado ? (parseInt(r[usoCol]) || 0) : pesoPlan[fid])
