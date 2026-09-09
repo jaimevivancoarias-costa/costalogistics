@@ -244,17 +244,17 @@ export default function Materiales({ embed = false }) {
       // Fincas del despacho = las de sus carros/guías (cada finca tiene su material). Siempre se separa por finca.
       const fincasIds = [...new Set([...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean), ...dfRows.map(r => r.finca_id).filter(Boolean)])]
       if (fincasIds.length) {
-        // Peso por finca = bins despachados (guías). Lo que va "por bins" se reparte con este peso.
-        const binsW = {}; fincasIds.forEach(fid => { binsW[fid] = gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) })
         cobroCampos.forEach(c => {
+          // Planificado/Despachado por finca = lo cargado en los carros de esa finca (real por finca, sin prorrateo).
           const planF = {}; fincasIds.forEach(fid => { planF[fid] = carros.filter(x => x.finca_id === fid).reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0) })
           const devCol = { bins_total: 'bins_devueltos', sacos_hielo: 'sacos_hielo_devueltos', sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }[c.key]
           const devF = fid => parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0
           if (c.key === 'bins_total') {
-            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], binsW[fid], devF(fid)))
+            // Bins: despachado = bins de las guías de la finca; se cobra lo devuelto.
+            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0), devF(fid)))
           } else {
-            const despAlloc = reparte(calc[d.id][c.key].desp, fincasIds, binsW)
-            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], despAlloc[fid], devF(fid)))
+            // Sacos/sellos: despachado = lo del carro de la finca; se cobra lo no devuelto = despachado − devuelto.
+            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], planF[fid], devF(fid)))
           }
         })
       } else {
@@ -270,8 +270,8 @@ export default function Materiales({ embed = false }) {
       const filas = fechas.map(fe => {
         const mats = cobroCampos.map(c => {
           const v = f.fechas[fe][c.key] || { plan: 0, desp: 0, dev: 0 }
-          const aire = Math.max(0, v.plan - v.desp - v.dev)
-          // Bins: se cobra lo devuelto. Los demás: lo no devuelto ("al aire").
+          // Al aire (no devuelto) = Despachado − Devuelto. Bins se cobra por lo devuelto.
+          const aire = Math.max(0, v.desp - v.dev)
           const cobrable = c.base === 'aire' ? aire : v.dev
           const cobro = cobrable * c.tarifa
           cobrablePorMat[c.key] = (cobrablePorMat[c.key] || 0) + cobrable
