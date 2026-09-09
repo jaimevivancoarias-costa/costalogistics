@@ -90,7 +90,9 @@ export default function Materiales({ embed = false }) {
   const [fincasMap, setFincasMap] = useState({})
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroFinca, setFiltroFinca] = useState('')
-  const [filtroMaterial, setFiltroMaterial] = useState('')
+  const [filtroMaterial, setFiltroMaterial] = useState([])   // lista de keys; vacío = todos
+  const [filtroMatDrop, setFiltroMatDrop] = useState(false)
+  const matFiltrado = k => filtroMaterial.length === 0 || filtroMaterial.includes(k)
   const [colapsadas, setColapsadas] = useState({})
   const [subvista, setSubvista] = useState('materiales')
   const [loading, setLoading] = useState(true)
@@ -126,7 +128,7 @@ export default function Materiales({ embed = false }) {
     setLoading(true)
     setFiltroCliente('')
     setFiltroFinca('')
-    setFiltroMaterial('')
+    setFiltroMaterial([])
     setColapsadas({})
     setInvDesde(''); setInvHasta(''); setInvFechasSel(null)
     supabaseCL.from('sellos_entradas').select('id, material_key, cantidad, nota').eq('aguaje_id', id).order('creado_at')
@@ -175,7 +177,7 @@ export default function Materiales({ embed = false }) {
   )
 
   const { porFecha, finalRows, cobroFincas, cobroTotalGeneral, cobroTotales } = useMemo(() => {
-    const cobroCampos = COBRO_CAMPOS.filter(c => !filtroMaterial || c.key === filtroMaterial)
+    const cobroCampos = COBRO_CAMPOS.filter(c => matFiltrado(c.key))
     // Reparto entero (mayor resto) de un total entre fincas según un peso; suma exacta sin decimales.
     const reparte = (total, ids, peso) => {
       const res = {}; ids.forEach(id => { res[id] = 0 })
@@ -440,12 +442,12 @@ export default function Materiales({ embed = false }) {
     const dd = f => f.split('T')[0].split('-').reverse().join('/')
     const rows = [[`Materiales — ${nombreCliente} — ${etiquetaAguaje}`], [], ['Fecha', 'Material', 'Planificado', 'Despachado', 'Devuelto', 'Al aire']]
     porFecha.forEach(({ fecha, mats }) => {
-      mats.filter(m => !filtroMaterial || m.key === filtroMaterial).forEach(m => {
+      mats.filter(m => matFiltrado(m.key)).forEach(m => {
         rows.push([dd(fecha), m.label, m.plan, m.desp, m.dev, m.key === 'fajas' ? '' : (m.plan - m.desp - m.dev)])
       })
     })
     rows.push([], [`TOTAL FINAL — ${nombreCliente}`])
-    finalRows.filter(m => !filtroMaterial || m.key === filtroMaterial).forEach(m => rows.push(['', m.label, m.plan, m.desp, m.dev, m.key === 'fajas' ? '' : (m.plan - m.desp - m.dev)]))
+    finalRows.filter(m => matFiltrado(m.key)).forEach(m => rows.push(['', m.label, m.plan, m.desp, m.dev, m.key === 'fajas' ? '' : (m.plan - m.desp - m.dev)]))
     _xlsDL(rows, `Materiales_${etiquetaAguaje.replace(/[^\w]+/g, '_')}`)
   }
 
@@ -616,13 +618,25 @@ export default function Materiales({ embed = false }) {
             </select>
           </div>
           {subvista !== 'inventario' && (
-          <div>
+          <div style={{ position: 'relative' }}>
             <label style={{ display: 'block', fontSize: 11, color: '#6b7280', marginBottom: 4 }}>Material</label>
-            <select value={filtroMaterial} onChange={e => setFiltroMaterial(e.target.value)}
-              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13, minWidth: 180, background: '#fff' }}>
-              <option value="">Todos los materiales</option>
-              {finalRows.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
-            </select>
+            <button onClick={() => setFiltroMatDrop(o => !o)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13, minWidth: 180, background: '#fff', textAlign: 'left', cursor: 'pointer', color: '#1a2733' }}>
+              {filtroMaterial.length === 0 ? 'Todos los materiales' : `${filtroMaterial.length} material(es)`} ▾
+            </button>
+            {filtroMatDrop && (
+              <div style={{ position: 'absolute', zIndex: 40, top: '100%', left: 0, marginTop: 4, background: '#fff', border: '1px solid #d1d5db', borderRadius: 8, boxShadow: '0 6px 20px rgba(0,0,0,0.15)', padding: 6, minWidth: 200, maxHeight: 300, overflowY: 'auto' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}>
+                  <input type="checkbox" checked={filtroMaterial.length === 0} onChange={() => setFiltroMaterial([])} /> Todos los materiales
+                </label>
+                {finalRows.map(m => (
+                  <label key={m.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', fontSize: 13, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={filtroMaterial.includes(m.key)} onChange={e => setFiltroMaterial(prev => e.target.checked ? [...prev, m.key] : prev.filter(x => x !== m.key))} />
+                    {m.label}
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
           )}
         </div>
@@ -654,7 +668,7 @@ export default function Materiales({ embed = false }) {
               </thead>
               <tbody>
                 {porFecha.map(({ fecha, mats }) => {
-                  const rows = mats.filter(m => !filtroMaterial || m.key === filtroMaterial)
+                  const rows = mats.filter(m => matFiltrado(m.key))
                   if (!rows.length) return null
                   const abierto = !colapsadas[fecha]
                   return (
@@ -691,7 +705,7 @@ export default function Materiales({ embed = false }) {
                 <tr style={{ background: '#064979' }}>
                   <td colSpan={5} style={{ padding: '9px 16px', fontSize: 13, fontWeight: 500, color: '#fff' }}>Σ  TOTAL FINAL — {nombreCliente}</td>
                 </tr>
-                {finalRows.filter(m => !filtroMaterial || m.key === filtroMaterial).map(m => {
+                {finalRows.filter(m => matFiltrado(m.key)).map(m => {
                   const sinAire = m.key === 'fajas'
                   const aire = m.plan - m.desp - m.dev
                   return (
