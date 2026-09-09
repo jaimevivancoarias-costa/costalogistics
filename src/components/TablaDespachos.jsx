@@ -422,31 +422,15 @@ const DAN_MATS = [
 const matsPlanificados = (lista, mat, binsTot) => lista.filter(m => m.plan === '__bins' ? (binsTot > 0) : (parseInt(mat?.[m.plan]) || 0) > 0).map(m => m.key)
 
 // Mini-tabla por finca con dropdown de materiales y fila Total. Reutilizada en editar y en chofer nuevo.
-function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, materiales, sel, setSel }) {
-  const [drop, setDrop] = useState(false)
-  const cols = materiales.filter(m => sel.includes(m.key))
+function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, materiales }) {
+  const cols = materiales
   const inpN = { width: '100%', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'right', boxSizing: 'border-box' }
   const tot = k => fincas.reduce((s, f) => s + (parseInt(valores?.[f.id]?.[k]) || 0), 0)
   return (
     <div style={{ marginBottom: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, position: 'relative' }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: headColor }}>{titulo}</div>
-        <button type="button" onClick={() => setDrop(o => !o)} style={{ padding: '4px 10px', borderRadius: 6, border: `1px solid ${headColor}`, background: '#fff', color: headColor, fontSize: 11.5, fontWeight: 500, cursor: 'pointer' }}>Materiales ({cols.length}) ▾</button>
-        {drop && (
-          <div style={{ position: 'absolute', zIndex: 40, top: '100%', right: 0, marginTop: 4, background: '#fff', border: '1px solid #d1d5db', borderRadius: 8, boxShadow: '0 6px 20px rgba(0,0,0,0.15)', padding: 6, minWidth: 190, maxHeight: 260, overflowY: 'auto' }}>
-            {materiales.map(m => (
-              <label key={m.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', fontSize: 13, cursor: 'pointer' }}>
-                <input type="checkbox" checked={sel.includes(m.key)} onChange={e => setSel(prev => e.target.checked ? [...prev, m.key] : prev.filter(x => x !== m.key))} />
-                {m.label}
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: headColor, marginBottom: 6 }}>{titulo}</div>
       {fincas.length === 0 ? (
         <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar por finca.</div>
-      ) : cols.length === 0 ? (
-        <div style={{ fontSize: 12, color: '#6b7280' }}>Elige al menos un material en el dropdown.</div>
       ) : fincas.length === 1 ? (
         // Una sola finca: sin mini-tabla, solo los campos (no es redundante).
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
