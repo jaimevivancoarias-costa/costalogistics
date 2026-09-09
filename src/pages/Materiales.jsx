@@ -178,6 +178,9 @@ export default function Materiales({ embed = false }) {
 
   const { porFecha, finalRows, cobroFincas, cobroTotalGeneral, cobroTotales } = useMemo(() => {
     const cobroCampos = COBRO_CAMPOS.filter(c => matFiltrado(c.key))
+    // El reparto por finca aplica desde el aguaje 18 (2026) en adelante; los anteriores quedan como siempre.
+    const _agSel = aguajes.find(a => a.id === aguajeId)
+    const nuevoAguaje = !!_agSel && (Number(_agSel.anio) > 2026 || (Number(_agSel.anio) === 2026 && Number(_agSel.numero) >= 18))
     // Reparto entero (mayor resto) de un total entre fincas según un peso; suma exacta sin decimales.
     const reparte = (total, ids, peso) => {
       const res = {}; ids.forEach(id => { res[id] = 0 })
@@ -242,8 +245,7 @@ export default function Materiales({ embed = false }) {
       const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
       const gs = guias.filter(x => x.despacho_id === d.id)
       const fincasIds = [...new Set([...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean), ...dfRows.map(r => r.finca_id).filter(Boolean)])]
-      const nuevo = (d.fecha || '') >= '2026-09-09'
-      if (nuevo && fincasIds.length) {
+      if (nuevoAguaje && fincasIds.length) {
         // Desde el 09/09/2026: reparto por finca (usado por finca + devoluciones por finca).
         cobroCampos.forEach(c => {
           const planF = {}; fincasIds.forEach(fid => { planF[fid] = carros.filter(x => x.finca_id === fid).reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0) })
@@ -269,8 +271,8 @@ export default function Materiales({ embed = false }) {
       const filas = fechas.map(fe => {
         const mats = cobroCampos.map(c => {
           const v = f.fechas[fe][c.key] || { plan: 0, desp: 0, dev: 0 }
-          // Desde el 09/09/2026: al aire = Despachado − Devuelto. Antes (aguajes viejos): Planificado − Despachado − Devuelto (como siempre).
-          const aire = fe >= '2026-09-09' ? Math.max(0, v.desp - v.dev) : Math.max(0, v.plan - v.desp - v.dev)
+          // Desde el aguaje 18: al aire = Despachado − Devuelto. Aguajes anteriores: Planificado − Despachado − Devuelto (como siempre).
+          const aire = nuevoAguaje ? Math.max(0, v.desp - v.dev) : Math.max(0, v.plan - v.desp - v.dev)
           const cobrable = c.base === 'aire' ? aire : v.dev
           const cobro = cobrable * c.tarifa
           cobrablePorMat[c.key] = (cobrablePorMat[c.key] || 0) + cobrable
@@ -289,7 +291,7 @@ export default function Materiales({ embed = false }) {
     })).filter(t => t.cantidad > 0)
 
     return { porFecha, finalRows, cobroFincas, cobroTotalGeneral, cobroTotales }
-  }, [despFiltrados, dts, guias, devFincaData, fincasMap, filtroMaterial])
+  }, [despFiltrados, dts, guias, devFincaData, fincasMap, filtroMaterial, aguajes, aguajeId])
 
   // ── Inventario ──
   const invFechasDisp = useMemo(() => [...new Set(despFiltrados.map(d => d.fecha))].sort(), [despFiltrados])
