@@ -411,6 +411,21 @@ const DEV_MATS = [
   { key: 'dMeta', label: 'Metabisulfito', col: 'meta_devuelto', plan: 'meta_entregado' },
   { key: 'dSal', label: 'Sal', col: 'sal_devuelta', plan: 'sal_entregada' },
 ]
+// Materiales usados/despachado por finca (auto: sacos = bins×mult, cable = bins×4). tcol = campo total del transportista.
+const USADO_MATS = [
+  { key: 'uSacos', label: 'Sacos hielo', col: 'sacos_hielo_usado', mcol: 'sacos_hielo_usado_manual', mkey: 'uSacosM', auto: 'sacos', tcol: 'sacos_hielo' },
+  { key: 'uCable', label: 'Sellos cable', col: 'sellos_cable_usado', mcol: 'sellos_cable_usado_manual', mkey: 'uCableM', auto: 'cable', tcol: 'sellos_cable' },
+  { key: 'uPlast', label: 'Sellos plástico', col: 'sellos_plastico_usado', tcol: 'sellos_plastico' },
+  { key: 'uBot', label: 'Sellos botella', col: 'sello_botella_usado', tcol: 'sello_botella' },
+  { key: 'uFajas', label: 'Fajas', col: 'fajas_usado', tcol: 'fajas' },
+  { key: 'uKavCal', label: 'Kavetas caladas', col: 'kavetas_caladas_usado', tcol: 'kavetas_caladas' },
+  { key: 'uKavCon', label: 'Kavetas cónicas', col: 'kavetas_conicas_usado', tcol: 'kavetas_conicas' },
+  { key: 'uMeta', label: 'Metabisulfito', col: 'meta_usado', tcol: 'meta_entregado' },
+  { key: 'uSal', label: 'Sal', col: 'sal_usado', tcol: 'sal_entregada' },
+]
+const usadoAuto = (m, binsFinca, mult) => m.auto === 'sacos' ? (parseInt(binsFinca) || 0) * mult : m.auto === 'cable' ? (parseInt(binsFinca) || 0) * 4 : 0
+const usadoEfectivo = (m, val, binsFinca, mult) => (m.auto && !val?.[m.mkey]) ? usadoAuto(m, binsFinca, mult) : (parseInt(val?.[m.key]) || 0)
+
 // Materiales dañados por finca
 const DAN_MATS = [
   { key: 'danCable', label: 'Sellos cable', col: 'sellos_cable_danados', plan: 'sellos_cable' },
@@ -560,12 +575,15 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const setDevFincaVal = (fid, k, v) => setDevFinca(p => ({ ...p, [fid]: { ...(p[fid] || {}), [k]: v } }))
   const fincasTransp = [...new Set(guias.map(g => g.finca_id).filter(Boolean))].map(id => ({ id, nombre: (fincas.find(f => f.id === id)?.nombre) || (fincasDelDespacho.find(f => f.id === id)?.nombre) || id }))
   const sumDF = k => Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.[k]) || 0), 0)
+  const binsPorFincaGuias = gs => (gs || []).reduce((o, g) => { if (g.finca_id) o[g.finca_id] = (o[g.finca_id] || 0) + (parseInt(g.bins) || 0); return o }, {})
   async function guardarDevFinca(dtId) {
     await supabaseCL.from('devoluciones_finca').delete().eq('despacho_transportista_id', dtId)
+    const binsMap = binsPorFincaGuias(guias)
     const filas = fincasTransp.map(f => {
       const row = { despacho_id: despacho.id, despacho_transportista_id: dtId, finca_id: f.id }
       DEV_MATS.forEach(m => { row[m.col] = parseInt(devFinca[f.id]?.[m.key]) || 0 })
       DAN_MATS.forEach(m => { row[m.col] = parseInt(devFinca[f.id]?.[m.key]) || 0 })
+      USADO_MATS.forEach(m => { row[m.col] = usadoEfectivo(m, devFinca[f.id], binsMap[f.id], multiplicador); if (m.mcol) row[m.mcol] = !!devFinca[f.id]?.[m.mkey] })
       return row
     })
     if (filas.length) {
@@ -606,6 +624,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
             const o2 = {}
             DEV_MATS.forEach(m => { if (r[m.col]) o2[m.key] = String(r[m.col]) })
             DAN_MATS.forEach(m => { if (r[m.col]) o2[m.key] = String(r[m.col]) })
+            USADO_MATS.forEach(m => { if (r[m.col]) o2[m.key] = String(r[m.col]); if (m.mcol && r[m.mcol]) o2[m.mkey] = true })
             o[r.finca_id] = o2
           })
           setDevFinca(o)
@@ -629,7 +648,9 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     if (!devLoaded) return
     DEV_MATS.forEach(m => setMat(m.col, sumDF(m.key)))
     DAN_MATS.forEach(m => setMat(m.col, sumDF(m.key)))
-  }, [devFinca, devLoaded])
+    const binsMap = binsPorFincaGuias(guias)
+    USADO_MATS.forEach(m => setMat(m.tcol, fincasTransp.reduce((s, f) => s + usadoEfectivo(m, devFinca[f.id], binsMap[f.id], multiplicador), 0)))
+  }, [devFinca, devLoaded, multiplicador, binsTotal])
 
   useEffect(() => {
     if (!transportistaExistente) return
@@ -794,14 +815,18 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       const { sacos_hielo_manual: _smhB, sellos_cable_manual: _scmB, ...bMaterialesDB } = b.materiales
       // Totales por finca (devoluciones + dañados) para guardar el total en el transportista.
       const dfB = fincasDeBloque(b)
+      const binsMapB = binsPorFincaGuias(b.guias)
       const sum = k => dfB.reduce((s, f) => s + (parseInt(b.devFinca?.[f.id]?.[k]) || 0), 0)
       ;[...DEV_MATS, ...DAN_MATS].forEach(m => { bMaterialesDB[m.col] = sum(m.key) })
+      // Materiales usados (despachado) por finca → total al transportista.
+      USADO_MATS.forEach(m => { bMaterialesDB[m.tcol] = dfB.reduce((s, f) => s + usadoEfectivo(m, b.devFinca?.[f.id], binsMapB[f.id], multiplicador), 0) })
       const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: b.transportistaId, tipo: 'terrestre', ...bMaterialesDB, bins_total: binsTotalBloque, chofer_nombre_despacho: b.choferNombreDespacho || null }).select().single()
       await supabaseCL.from('transportistas').update({ chofer_cedula: b.choferCedula || null, chofer_celular: b.choferCelular || null }).eq('id', b.transportistaId)
       if (dt?.id && dfB.length) {
         const filasDF = dfB.map(f => {
           const row = { despacho_id: despacho.id, despacho_transportista_id: dt.id, finca_id: f.id }
           ;[...DEV_MATS, ...DAN_MATS].forEach(m => { row[m.col] = parseInt(b.devFinca?.[f.id]?.[m.key]) || 0 })
+          USADO_MATS.forEach(m => { row[m.col] = usadoEfectivo(m, b.devFinca?.[f.id], binsMapB[f.id], multiplicador); if (m.mcol) row[m.mcol] = !!b.devFinca?.[f.id]?.[m.mkey] })
           return row
         })
         const { error: eDF } = await supabaseCL.from('devoluciones_finca').insert(filasDF)
@@ -834,50 +859,58 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const lblG = { ...lbl, color: '#3B6D11' }
   const lblR = { ...lbl, color: '#dc2626' }
 
-  function renderMateriales(mat, onSet, mult, onMult, binsForm = 0) {
-    const toggleAM = (esManual, onAuto, onManual) => (
-      <span style={{ display: 'inline-flex', border: '1px solid #cbd5e1', borderRadius: '6px', overflow: 'hidden' }}>
-        <button type="button" onClick={onAuto} style={{ padding: '1px 7px', fontSize: '9px', border: 'none', cursor: 'pointer', fontWeight: '600', background: !esManual ? '#022847' : '#fff', color: !esManual ? '#fff' : '#64748b' }}>Auto</button>
-        <button type="button" onClick={onManual} style={{ padding: '1px 7px', fontSize: '9px', border: 'none', cursor: 'pointer', fontWeight: '600', background: esManual ? '#022847' : '#fff', color: esManual ? '#fff' : '#64748b' }}>Manual</button>
-      </span>
-    )
+  function renderMateriales(fincas, valores, onSetVal, mult, onMult, guiasBins) {
+    const inpN = { width: '100%', padding: '5px 6px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '12.5px', textAlign: 'center', boxSizing: 'border-box' }
+    const tot = m => fincas.reduce((s, f) => s + usadoEfectivo(m, valores?.[f.id], guiasBins[f.id], mult), 0)
     return (
       <div style={{ background: '#EAF3DE', borderRadius: '8px', padding: '12px', marginBottom: '12px' }}>
-        <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase' }}>Materiales usados</div>
+        <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '10px', textTransform: 'uppercase' }}>Materiales usados — por finca</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '8px 10px', background: '#fff', borderRadius: '8px' }}>
           <span style={{ fontSize: '11px', color: '#27500A', fontWeight: '500' }}>Temporada:</span>
           <button onClick={() => onMult(22)} style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: mult === 22 ? '#022847' : '#e5e7eb', color: mult === 22 ? '#fff' : '#374151' }}>Fria (x22)</button>
           <button onClick={() => onMult(23)} style={{ padding: '4px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '500', background: mult === 23 ? '#022847' : '#e5e7eb', color: mult === 23 ? '#fff' : '#374151' }}>Caliente (x23)</button>
+          <span style={{ fontSize: '10px', color: '#3B6D11' }}>Sacos y sellos cable: Auto = bins × {mult} / × 4. Puedes poner Manual por finca.</span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
-              <label style={{ ...lblG, marginBottom: 0 }}>Sacos hielo</label>
-              {toggleAM(!!mat.sacos_hielo_manual,
-                () => { onSet('sacos_hielo_manual', false); onSet('sacos_hielo', (binsForm || 0) * mult) },
-                () => onSet('sacos_hielo_manual', true))}
-            </div>
-            <input type="number" inputMode="numeric" style={{ ...inp, background: mat.sacos_hielo_manual ? '#fff' : '#eef2f6' }} value={mat.sacos_hielo} disabled={!mat.sacos_hielo_manual}
-              onChange={e => { onSet('sacos_hielo', e.target.value); onSet('sacos_hielo_manual', true) }} />
+        {fincas.length === 0 ? (
+          <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar los materiales usados por finca.</div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, background: '#fff', borderRadius: 6 }}>
+            <thead><tr style={{ background: '#dcecc7', color: '#27500A' }}>
+              <th style={{ textAlign: 'left', padding: '5px 8px', fontWeight: 600 }}>Finca</th>
+              {USADO_MATS.map(m => <th key={m.key} style={{ textAlign: 'center', padding: '5px 8px', fontWeight: 600 }}>{m.label}</th>)}
+            </tr></thead>
+            <tbody>
+              {fincas.map(f => (
+                <tr key={f.id} style={{ borderTop: '0.5px solid #e5eddb' }}>
+                  <td style={{ padding: '4px 8px', fontWeight: 500 }}>{f.nombre}</td>
+                  {USADO_MATS.map(m => {
+                    const val = valores?.[f.id]
+                    const manual = m.auto ? !!val?.[m.mkey] : true
+                    const shown = m.auto && !manual ? usadoAuto(m, guiasBins[f.id], mult) : (val?.[m.key] ?? '')
+                    return (
+                      <td key={m.key} style={{ padding: '4px 6px' }}>
+                        {m.auto && (
+                          <div style={{ display: 'flex', justifyContent: 'center', gap: 2, marginBottom: 2 }}>
+                            <button type="button" onClick={() => onSetVal(f.id, m.mkey, false)} style={{ padding: '0 5px', fontSize: '8px', border: '1px solid #cbd5e1', borderRadius: '4px 0 0 4px', cursor: 'pointer', fontWeight: 600, background: !manual ? '#022847' : '#fff', color: !manual ? '#fff' : '#64748b' }}>Auto</button>
+                            <button type="button" onClick={() => onSetVal(f.id, m.mkey, true)} style={{ padding: '0 5px', fontSize: '8px', border: '1px solid #cbd5e1', borderRadius: '0 4px 4px 0', cursor: 'pointer', fontWeight: 600, background: manual ? '#022847' : '#fff', color: manual ? '#fff' : '#64748b' }}>Man</button>
+                          </div>
+                        )}
+                        <input type="number" inputMode="numeric" style={{ ...inpN, background: (m.auto && !manual) ? '#eef2f6' : '#fff' }} value={shown} disabled={m.auto && !manual}
+                          onChange={e => { onSetVal(f.id, m.key, e.target.value); if (m.auto) onSetVal(f.id, m.mkey, true) }} />
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+              <tr style={{ background: '#dcecc7', fontWeight: 700, color: '#27500A' }}>
+                <td style={{ padding: '5px 8px' }}>Total</td>
+                {USADO_MATS.map(m => <td key={m.key} style={{ padding: '5px 8px', textAlign: 'center' }}>{tot(m)}</td>)}
+              </tr>
+            </tbody>
+          </table>
           </div>
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
-              <label style={{ ...lblG, marginBottom: 0 }}>Sellos cable</label>
-              {toggleAM(!!mat.sellos_cable_manual,
-                () => { onSet('sellos_cable_manual', false); onSet('sellos_cable', (binsForm || 0) * 4) },
-                () => onSet('sellos_cable_manual', true))}
-            </div>
-            <input type="number" inputMode="numeric" style={{ ...inp, background: mat.sellos_cable_manual ? '#fff' : '#eef2f6' }} value={mat.sellos_cable} disabled={!mat.sellos_cable_manual}
-              onChange={e => { onSet('sellos_cable', e.target.value); onSet('sellos_cable_manual', true); if (parseInt(e.target.value) > 0) onSet('sellos_plastico', 0) }} />
-          </div>
-          <div><label style={lblG}>Sellos plastico</label><input type="number" inputMode="numeric" style={inp} value={mat.sellos_plastico} onChange={e => { onSet('sellos_plastico', e.target.value); if (parseInt(e.target.value) > 0) onSet('sellos_cable', 0) }} /></div>
-          <div><label style={lblG}>Sellos botella</label><input type="number" inputMode="numeric" style={inp} value={mat.sello_botella} onChange={e => onSet('sello_botella', e.target.value)} /></div>
-          <div><label style={lblG}>Fajas</label><input type="number" inputMode="numeric" style={inp} value={mat.fajas} onChange={e => onSet('fajas', e.target.value)} /></div>
-          <div><label style={lblG}>Kavetas caladas</label><input type="number" inputMode="numeric" style={inp} value={mat.kavetas_caladas} onChange={e => onSet('kavetas_caladas', e.target.value)} /></div>
-          <div><label style={lblG}>Kavetas conicas</label><input type="number" inputMode="numeric" style={inp} value={mat.kavetas_conicas} onChange={e => onSet('kavetas_conicas', e.target.value)} /></div>
-          <div><label style={lblG}>Metabisulfito (kg)</label><input type="number" inputMode="numeric" style={inp} value={mat.meta_entregado} onChange={e => onSet('meta_entregado', e.target.value)} /></div>
-          <div><label style={lblG}>Sal (kg)</label><input type="number" inputMode="numeric" style={inp} value={mat.sal_entregada} onChange={e => onSet('sal_entregada', e.target.value)} /></div>
-        </div>
+        )}
       </div>
     )
   }
@@ -997,7 +1030,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           </div>
           </>)}
 
-          {renderMateriales(materiales, setMat, multiplicador, setMultiplicador, binsTotal)}
+          {renderMateriales(fincasTransp, devFinca, setDevFincaVal, multiplicador, setMultiplicador, binsPorFincaGuias(guias))}
 
           <EditSeccion titulo="Devoluciones" color="#dc2626">
             <TablaPorFinca titulo="Devuelto por finca" headColor="#991b1b" headBg="#fef2f2" fincas={fincasTransp} valores={devFinca} onSet={setDevFincaVal} materiales={DEV_MATS} sel={devMatSel} setSel={setDevMatSel} />
@@ -1134,7 +1167,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                   <button onClick={() => agregarGuiaBloque(idx)} style={{ marginTop: '8px', background: 'none', border: '1px dashed #0369a1', color: '#0369a1', padding: '5px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>+ Agregar guia</button>
                 </div>
 
-                {renderMateriales(b.materiales, (f, v) => setBloqueMat(idx, f, v), multiplicador, (m) => setBloqueMultiplicador(idx, m), b.guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0))}
+                {renderMateriales(fincasDeBloque(b), b.devFinca, (fid, k, v) => setBloqueDevFinca(idx, fid, k, v), multiplicador, (m) => setBloqueMultiplicador(idx, m), binsPorFincaGuias(b.guias))}
 
                 <EditSeccion titulo="Devoluciones" color="#dc2626">
                   <TablaPorFinca titulo="Devuelto por finca" headColor="#991b1b" headBg="#fef2f2" fincas={fincasDeBloque(b)} valores={b.devFinca} onSet={(fid, k, v) => setBloqueDevFinca(idx, fid, k, v)} materiales={DEV_MATS} sel={bloqueDevSel} setSel={setBloqueDevSel} />
