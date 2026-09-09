@@ -88,8 +88,6 @@ export default function Materiales({ embed = false }) {
   const [guias, setGuias] = useState([])
   const [devFincaData, setDevFincaData] = useState([])
   const [fincasMap, setFincasMap] = useState({})
-  const [cobroMatSel, setCobroMatSel] = useState(COBRO_CAMPOS.map(c => c.key))
-  const [cobroMatDrop, setCobroMatDrop] = useState(false)
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroFinca, setFiltroFinca] = useState('')
   const [filtroMaterial, setFiltroMaterial] = useState('')
@@ -177,7 +175,7 @@ export default function Materiales({ embed = false }) {
   )
 
   const { porFecha, finalRows, cobroFincas, cobroTotalGeneral, cobroTotales } = useMemo(() => {
-    const cobroCampos = COBRO_CAMPOS.filter(c => cobroMatSel.includes(c.key))
+    const cobroCampos = COBRO_CAMPOS.filter(c => !filtroMaterial || c.key === filtroMaterial)
     // Reparto entero (mayor resto) de un total entre fincas según un peso; suma exacta sin decimales.
     const reparte = (total, ids, peso) => {
       const res = {}; ids.forEach(id => { res[id] = 0 })
@@ -243,6 +241,8 @@ export default function Materiales({ embed = false }) {
       const gs = guias.filter(x => x.despacho_id === d.id)
       if (dfRows.length) {
         const fincasIds = [...new Set([...dfRows.map(r => r.finca_id), ...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean)])]
+        // Peso por finca = bins despachados (guías). Todo lo que va "por bins" se reparte con este peso, no por prorrateo del planificado.
+        const binsW = {}; fincasIds.forEach(fid => { binsW[fid] = gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) })
         cobroCampos.forEach(c => {
           // Planificado por finca (de los carros marítimos).
           const planF = {}; fincasIds.forEach(fid => { planF[fid] = carros.filter(x => x.finca_id === fid).reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0) })
@@ -254,7 +254,7 @@ export default function Materiales({ embed = false }) {
               addFinca(fid, d.fecha, c.key, planF[fid], desp, parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0)
             })
           } else {
-            const despAlloc = reparte(calc[d.id][c.key].desp, fincasIds, planF)
+            const despAlloc = reparte(calc[d.id][c.key].desp, fincasIds, binsW)
             fincasIds.forEach(fid => {
               addFinca(fid, d.fecha, c.key, planF[fid], despAlloc[fid], parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0)
             })
@@ -295,7 +295,7 @@ export default function Materiales({ embed = false }) {
     })).filter(t => t.cantidad > 0)
 
     return { porFecha, finalRows, cobroFincas, cobroTotalGeneral, cobroTotales }
-  }, [despFiltrados, dts, guias, devFincaData, fincasMap, cobroMatSel])
+  }, [despFiltrados, dts, guias, devFincaData, fincasMap, filtroMaterial])
 
   // ── Inventario ──
   const invFechasDisp = useMemo(() => [...new Set(despFiltrados.map(d => d.fecha))].sort(), [despFiltrados])
@@ -726,20 +726,6 @@ export default function Materiales({ embed = false }) {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }}>
-                <button onClick={() => setCobroMatDrop(o => !o)}
-                  style={{ padding: '7px 13px', borderRadius: 8, border: '1px solid #9db8d4', background: '#fff', color: '#022847', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
-                  Materiales ({cobroMatSel.length}) ▾
-                </button>
-                {cobroMatDrop && (
-                  <div style={{ position: 'absolute', zIndex: 40, top: '100%', right: 0, marginTop: 4, background: '#fff', border: '1px solid #d1d5db', borderRadius: 8, boxShadow: '0 6px 20px rgba(0,0,0,0.15)', padding: 6, minWidth: 200 }}>
-                    {COBRO_CAMPOS.map(c => (
-                      <label key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', fontSize: 13, cursor: 'pointer', color: '#1a2733' }}>
-                        <input type="checkbox" checked={cobroMatSel.includes(c.key)} onChange={e => setCobroMatSel(prev => e.target.checked ? [...prev, c.key] : prev.filter(x => x !== c.key))} />
-                        {c.label} <span style={{ color: '#6b7280', fontSize: 11 }}>({fmtUSD(c.tarifa)})</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
                 <button onClick={() => exportarCobroExcel()}
                   style={{ padding: '7px 13px', borderRadius: 8, border: '1px solid #1E7C4B', background: '#1E7C4B', color: '#fff', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
                   ⬇ Excel
