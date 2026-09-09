@@ -241,29 +241,23 @@ export default function Materiales({ embed = false }) {
       const dfRows = devFincaData.filter(x => x.despacho_id === d.id)
       const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
       const gs = guias.filter(x => x.despacho_id === d.id)
-      // Fincas del despacho = las de sus carros/guías (cada finca tiene su material). Siempre se separa por finca.
       const fincasIds = [...new Set([...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean), ...dfRows.map(r => r.finca_id).filter(Boolean)])]
-      if (fincasIds.length) {
+      const nuevo = (d.fecha || '') >= '2026-09-09'
+      if (nuevo && fincasIds.length) {
+        // Desde el 09/09/2026: reparto por finca (usado por finca + devoluciones por finca).
         cobroCampos.forEach(c => {
-          // Planificado por finca = lo cargado en los carros de esa finca.
           const planF = {}; fincasIds.forEach(fid => { planF[fid] = carros.filter(x => x.finca_id === fid).reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0) })
           const devCol = { bins_total: 'bins_devueltos', sacos_hielo: 'sacos_hielo_devueltos', sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }[c.key]
           const usoCol = { sacos_hielo: 'sacos_hielo_usado', sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }[c.key]
           const devF = fid => parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0
           if (c.key === 'bins_total') {
-            // Bins: despachado = bins de las guías de la finca; se cobra lo devuelto.
             fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0), devF(fid)))
           } else {
-            // Sacos/sellos: desde el 09/09/2026, despachado = lo USADO capturado por finca. Antes, se mantiene lo de los carros (despachos viejos intactos).
-            const usarUsado = (d.fecha || '') >= '2026-09-09'
-            fincasIds.forEach(fid => {
-              const desp = usarUsado ? (parseInt(dfRows.find(r => r.finca_id === fid)?.[usoCol]) || 0) : planF[fid]
-              addFinca(fid, d.fecha, c.key, planF[fid], desp, devF(fid))
-            })
+            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], parseInt(dfRows.find(r => r.finca_id === fid)?.[usoCol]) || 0, devF(fid)))
           }
         })
       } else {
-        // Despacho sin finca en carros/guías (dato viejo): todo a la finca principal.
+        // Despachos anteriores al 09/09/2026 (o sin finca): cobro de siempre, a la finca principal, con el devuelto del terrestre.
         cobroCampos.forEach(c => { const v = calc[d.id][c.key]; addFinca(d.fincas?.id, d.fecha, c.key, v.plan, v.desp, v.dev) })
       }
     })
@@ -275,8 +269,8 @@ export default function Materiales({ embed = false }) {
       const filas = fechas.map(fe => {
         const mats = cobroCampos.map(c => {
           const v = f.fechas[fe][c.key] || { plan: 0, desp: 0, dev: 0 }
-          // Al aire (no devuelto) = Despachado − Devuelto. Bins se cobra por lo devuelto.
-          const aire = Math.max(0, v.desp - v.dev)
+          // Desde el 09/09/2026: al aire = Despachado − Devuelto. Antes (aguajes viejos): Planificado − Despachado − Devuelto (como siempre).
+          const aire = fe >= '2026-09-09' ? Math.max(0, v.desp - v.dev) : Math.max(0, v.plan - v.desp - v.dev)
           const cobrable = c.base === 'aire' ? aire : v.dev
           const cobro = cobrable * c.tarifa
           cobrablePorMat[c.key] = (cobrablePorMat[c.key] || 0) + cobrable
