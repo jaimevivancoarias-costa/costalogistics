@@ -424,7 +424,7 @@ const matsPlanificados = (lista, mat, binsTot) => lista.filter(m => m.plan === '
 // Mini-tabla por finca con dropdown de materiales y fila Total. Reutilizada en editar y en chofer nuevo.
 function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, materiales }) {
   const cols = materiales
-  const inpN = { width: '100%', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'right', boxSizing: 'border-box' }
+  const inpN = { width: '100%', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'center', boxSizing: 'border-box' }
   const tot = k => fincas.reduce((s, f) => s + (parseInt(valores?.[f.id]?.[k]) || 0), 0)
   return (
     <div style={{ marginBottom: 12 }}>
@@ -445,7 +445,7 @@ function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, mate
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead><tr style={{ background: headBg, color: headColor }}>
             <th style={{ textAlign: 'left', padding: '5px 8px', fontWeight: 600 }}>Finca</th>
-            {cols.map(m => <th key={m.key} style={{ textAlign: 'right', padding: '5px 8px', fontWeight: 600 }}>{m.label}</th>)}
+            {cols.map(m => <th key={m.key} style={{ textAlign: 'center', padding: '5px 8px', fontWeight: 600 }}>{m.label}</th>)}
           </tr></thead>
           <tbody>
             {fincas.map(f => (
@@ -456,7 +456,7 @@ function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, mate
             ))}
             <tr style={{ background: headBg, fontWeight: 700, color: headColor }}>
               <td style={{ padding: '5px 8px' }}>Total</td>
-              {cols.map(m => <td key={m.key} style={{ padding: '5px 8px', textAlign: 'right' }}>{tot(m.key)}</td>)}
+              {cols.map(m => <td key={m.key} style={{ padding: '5px 8px', textAlign: 'center' }}>{tot(m.key)}</td>)}
             </tr>
           </tbody>
         </table>
