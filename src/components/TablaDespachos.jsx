@@ -2978,15 +2978,13 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       // Despachado por finca: bins exacto (guías); los demás no se capturan por finca → reparto entero por lo planificado.
                                       const idsDet = devFincaRows.map(r => r.finca_id)
                                       const pesoPlan = {}; idsDet.forEach(fid => { pesoPlan[fid] = carrosMaritimos.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c[f.mKey]) || 0), 0) })
-                                      // Reparto del despachado por bins de cada finca (todo va "por bins").
-                                      const pesoBins = {}; idsDet.forEach(fid => { pesoBins[fid] = dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).flatMap(dt => dt.guias || []).filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) })
-                                      const despAllocDet = f.mKey === 'bins_total' ? null : reparteEntero(f.desp, idsDet, pesoBins)
                                       const detalle = mapa ? devFincaRows.map(r => {
                                         const fid = r.finca_id
                                         const planF = pesoPlan[fid]
+                                        // Despachado por finca: bins = guías de la finca; sacos/sellos = lo cargado en el carro de la finca (exacto, sin repartir el terrestre).
                                         const despF = f.mKey === 'bins_total'
                                           ? dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).flatMap(dt => dt.guias || []).filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
-                                          : (despAllocDet[fid] || 0)
+                                          : pesoPlan[fid]
                                         return {
                                           finca: nombreDeFinca(fid),
                                           plan: planF,
