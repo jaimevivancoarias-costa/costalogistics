@@ -444,8 +444,9 @@ function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, mate
   const th = { padding: '0 10px 8px', fontSize: 10, letterSpacing: '.05em', textTransform: 'uppercase', color: '#94a3b8', fontWeight: 500, textAlign: 'center' }
   const tot = k => fincas.reduce((s, f) => s + (parseInt(valores?.[f.id]?.[k]) || 0), 0)
   return (
-    <div style={{ background: '#fff', border: '1px solid #eceef1', borderLeft: `3px solid ${headColor}`, borderRadius: 14, padding: '14px 16px', marginBottom: 12 }}>
-      <div style={{ fontSize: 13, fontWeight: 500, color: headColor, marginBottom: 10 }}>{titulo}</div>
+    <div style={{ background: '#fff', border: '1px solid #eceef1', borderLeft: `4px solid ${headColor}`, borderRadius: 14, overflow: 'hidden', marginBottom: 12 }}>
+      <div style={{ background: headBg, padding: '10px 16px', fontSize: 13, fontWeight: 500, color: headColor }}>{titulo}</div>
+      <div style={{ padding: '12px 16px' }}>
       {fincas.length === 0 ? (
         <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar por finca.</div>
       ) : fincas.length === 1 ? (
@@ -479,6 +480,7 @@ function TablaPorFinca({ titulo, headColor, headBg, fincas, valores, onSet, mate
         </table>
         </div>
       )}
+      </div>
     </div>
   )
 }
@@ -889,11 +891,12 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           onChange={e => { onSetVal(f.id, m.key, e.target.value); if (m.auto) onSetVal(f.id, m.mkey, true) }} /></>)
     }
     return (
-      <div style={{ background: '#fff', border: '1px solid #eceef1', borderLeft: '3px solid #022847', borderRadius: 14, padding: '16px 18px', marginBottom: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-          <div><div style={{ fontSize: 14, fontWeight: 500, color: '#022847' }}>Materiales usados</div><div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>Despachado por finca · auto = bins × {mult} / × 4</div></div>
+      <div style={{ background: '#fff', border: '1px solid #eceef1', borderLeft: '4px solid #3B6D11', borderRadius: 14, overflow: 'hidden', marginBottom: 16 }}>
+        <div style={{ background: '#EAF3DE', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div><div style={{ fontSize: 14, fontWeight: 500, color: '#27500A' }}>Materiales usados</div><div style={{ fontSize: 12, color: '#27500A', opacity: 0.7, marginTop: 1 }}>Despachado por finca · auto = bins × {mult} / × 4</div></div>
           {tempCtrl}
         </div>
+        <div style={{ padding: '12px 16px' }}>
         {fincas.length === 0 ? (
           <div style={{ fontSize: 12, color: '#6b7280' }}>Agrega guías con su finca para registrar los materiales usados por finca.</div>
         ) : fincas.length === 1 ? (
@@ -925,6 +928,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           </table>
           </div>
         )}
+        </div>
       </div>
     )
   }
