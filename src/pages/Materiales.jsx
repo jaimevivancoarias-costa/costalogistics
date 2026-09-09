@@ -146,7 +146,7 @@ export default function Materiales({ embed = false }) {
           .select('despacho_id, tipo, finca_id, bins_total, bins_devueltos, sacos_hielo, sacos_hielo_devueltos, sellos_cable, sellos_cable_devueltos, sellos_cable_danados, sellos_plastico, sellos_plastico_devueltos, sellos_plastico_danados, sello_botella, sellos_botella_devueltos, sellos_botella_danados, fajas, fajas_devueltas, fajas_danadas, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, meta_entregado, meta_devuelto, sal_entregada, sal_devuelta')
           .in('despacho_id', ids).limit(100000),
         supabaseCL.from('guias').select('despacho_id, finca_id, bins, lbs_programadas, lbs_recibidas').in('despacho_id', ids).limit(100000),
-        supabaseCL.from('devoluciones_finca').select('despacho_id, finca_id, bins_devueltos, sacos_hielo_devueltos, sellos_cable_devueltos, sellos_plastico_devueltos, sellos_botella_devueltos, fajas_devueltas, sacos_hielo_usado, sellos_cable_usado, sellos_plastico_usado, sello_botella_usado, fajas_usado').in('despacho_id', ids).limit(100000),
+        supabaseCL.from('devoluciones_finca').select('despacho_id, finca_id, bins_devueltos, sacos_hielo_devueltos, sellos_cable_devueltos, sellos_plastico_devueltos, sellos_botella_devueltos, fajas_devueltas, sacos_hielo_usado, sellos_cable_usado, sellos_plastico_usado, sello_botella_usado, fajas_usado, sellos_cable_danados, sellos_plastico_danados, sellos_botella_danados, fajas_danadas').in('despacho_id', ids).limit(100000),
       ])
       setDts(dt || [])
       setDevFincaData(df || [])
@@ -232,13 +232,13 @@ export default function Materiales({ embed = false }) {
     // Exacto por finca cuando el despacho tiene detalle en devoluciones_finca; si no, cae a la finca principal (como antes).
     const fMap = {}
     const nombreFinca = fid => fincasMap[fid] || (despFiltrados.find(d => d.fincas?.id === fid)?.fincas?.nombre) || 'Sin finca'
-    const addFinca = (fid, fecha, key, plan, desp, dev) => {
+    const addFinca = (fid, fecha, key, plan, desp, dev, dan = 0) => {
       const id = fid || '_sin'
       if (!fMap[id]) fMap[id] = { id, nombre: fid ? nombreFinca(fid) : 'Sin finca', fechas: {} }
       const ff = fMap[id].fechas
       if (!ff[fecha]) ff[fecha] = {}
-      const acc = ff[fecha][key] || (ff[fecha][key] = { plan: 0, desp: 0, dev: 0 })
-      acc.plan += plan; acc.desp += desp; acc.dev += dev
+      const acc = ff[fecha][key] || (ff[fecha][key] = { plan: 0, desp: 0, dev: 0, dan: 0 })
+      acc.plan += plan; acc.desp += desp; acc.dev += dev; acc.dan += dan
     }
     despFiltrados.forEach(d => {
       const dfRows = devFincaData.filter(x => x.despacho_id === d.id)
@@ -251,11 +251,13 @@ export default function Materiales({ embed = false }) {
           const planF = {}; fincasIds.forEach(fid => { planF[fid] = carros.filter(x => x.finca_id === fid).reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0) })
           const devCol = { bins_total: 'bins_devueltos', sacos_hielo: 'sacos_hielo_devueltos', sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }[c.key]
           const usoCol = { sacos_hielo: 'sacos_hielo_usado', sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }[c.key]
+          const danCol = { sellos_cable: 'sellos_cable_danados', sellos_plastico: 'sellos_plastico_danados', sello_botella: 'sellos_botella_danados', fajas: 'fajas_danadas' }[c.key]
           const devF = fid => parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0
+          const danF = fid => danCol ? (parseInt(dfRows.find(r => r.finca_id === fid)?.[danCol]) || 0) : 0
           if (c.key === 'bins_total') {
-            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0), devF(fid)))
+            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0), devF(fid), 0))
           } else {
-            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], parseInt(dfRows.find(r => r.finca_id === fid)?.[usoCol]) || 0, devF(fid)))
+            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], parseInt(dfRows.find(r => r.finca_id === fid)?.[usoCol]) || 0, devF(fid), danF(fid)))
           }
         })
       } else {
@@ -271,8 +273,8 @@ export default function Materiales({ embed = false }) {
       const filas = fechas.map(fe => {
         const mats = cobroCampos.map(c => {
           const v = f.fechas[fe][c.key] || { plan: 0, desp: 0, dev: 0 }
-          // Desde el aguaje 18: al aire = Despachado − Devuelto. Aguajes anteriores: Planificado − Despachado − Devuelto (como siempre).
-          const aire = nuevoAguaje ? Math.max(0, v.desp - v.dev) : Math.max(0, v.plan - v.desp - v.dev)
+          // Al aire (no devuelto) = Planificado − Despachado − Devuelto − Dañado (mínimo 0). En aguajes viejos, dañado = 0.
+          const aire = Math.max(0, v.plan - v.desp - v.dev - (v.dan || 0))
           const cobrable = c.base === 'aire' ? aire : v.dev
           const cobro = cobrable * c.tarifa
           cobrablePorMat[c.key] = (cobrablePorMat[c.key] || 0) + cobrable
