@@ -15,23 +15,19 @@ export function AuthProvider({ children }) {
     const refreshToken = params.get('refresh_token')
 
     if (accessToken && refreshToken) {
-      // Canjeamos el refresh token por una sesión fresca (evita el 403 de /auth/v1/user cuando el
-      // access token del hub llega vencido). Si falla, probamos setSession y por último volvemos al hub.
-      ;(async () => {
-        try {
-          let { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken })
-          let session = data?.session
-          if (error || !session?.user) {
-            const r = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
-            session = r.data?.session
-            if (r.error || !session?.user) { volverAlHub(); return }
-          }
+      // Candado: procesar los tokens del hub UNA sola vez (evita que el efecto corra dos veces y
+      // "queme" el refresh token de un solo uso → 400). Limpiamos la URL de inmediato.
+      if (window.__clTokenDone) { setLoading(false); return }
+      window.__clTokenDone = true
+      window.history.replaceState({}, '', window.location.pathname)
+      supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+        .then(({ data: { session }, error }) => {
+          if (error || !session?.user) { volverAlHub(); return }
           sessionStorage.removeItem('cl_reauth')
           setUser(session.user)
           cargarPerfil(session.user.id)
-          window.history.replaceState({}, '', window.location.pathname)
-        } catch { volverAlHub() }
-      })()
+        })
+        .catch(() => volverAlHub())
       return
     }
 
