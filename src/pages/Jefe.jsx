@@ -438,6 +438,11 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       izaje: 0,
       reverso_izaje: 0,
     }
+    // Cobro de meta / sal: cantidad × tarifa. Solo suma al total si el cliente NO repone el físico.
+    const _reponeMS = cliente?.repone_meta_sal || false
+    totales.meta_total = totales.meta * tarifa_meta
+    totales.sal_total = totales.sal * tarifa_sal
+    totales.meta_sal_cobro = _reponeMS ? 0 : (totales.meta_total + totales.sal_total)
     const maritimoDetalle = []
     const todasGuiasLiq = filas.flatMap(f => f.guias_raw || [])
     dashGuias.filter(g => desps.map(d => d.id).includes(g.despacho_id)).forEach(g => {
@@ -887,6 +892,9 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       stand_by: filas.reduce((s, f) => s + (f.stand_by || 0), 0),
       izaje: 0, reverso_izaje: 0,
     }
+    totales.meta_total = totales.meta * (full.tarifa_meta || 0)
+    totales.sal_total = totales.sal * (full.tarifa_sal || 0)
+    totales.meta_sal_cobro = full.repone_meta_sal ? 0 : (totales.meta_total + totales.sal_total)
     const despIds = new Set(filas.map(f => f.despachoId))
     const maritimoDetalle = []
     if (full.tarifa_m > 0) {
@@ -1008,7 +1016,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
             <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Lbs recibidas</div><div style="font-size:16px;font-weight:700;color:#fff">${fL(liqData.totales.lbs_recib)}</div></div>
             <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Logística terrestre${liqData.totales.stand_by > 0 ? ' (incl. stand by)' : ''}</div><div style="font-size:18px;font-weight:700;color:#fff;white-space:nowrap">$ ${fP(liqData.totales.total_t + liqData.totales.stand_by)}</div></div>
             ${liqData.tarifa_m > 0 ? `<div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Transporte marítimo</div><div style="font-size:18px;font-weight:700;color:#fff;white-space:nowrap">$ ${fP(liqData.totales.total_m)}</div></div>` : ''}
-            <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">TOTAL GENERAL</div><div style="font-size:20px;font-weight:700;color:#fde047;white-space:nowrap">$ ${fP(liqData.totales.total_t + liqData.totales.total_m + liqData.totales.stand_by)}</div></div>
+            ${liqData.totales.meta_sal_cobro > 0 ? `<div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Meta / Sal</div><div style="font-size:18px;font-weight:700;color:#fff;white-space:nowrap">$ ${fP(liqData.totales.meta_sal_cobro)}</div></div>` : ''}
+            <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">TOTAL GENERAL</div><div style="font-size:20px;font-weight:700;color:#fde047;white-space:nowrap">$ ${fP(liqData.totales.total_t + liqData.totales.total_m + liqData.totales.stand_by + liqData.totales.meta_sal_cobro)}</div></div>
           </div>
         </div>
       </div>
@@ -1676,10 +1685,16 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                         <div className="val" style={{ fontSize: '18px', fontWeight: '700', color: '#fff', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.stand_by)}</div>
                       </div>
                     )}
+                    {liqData.totales.meta_sal_cobro > 0 && (
+                      <div className="tg-item" style={{ textAlign: 'right' }}>
+                        <div className="sub" style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>Meta / Sal</div>
+                        <div className="val" style={{ fontSize: '18px', fontWeight: '700', color: '#fff', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.meta_sal_cobro)}</div>
+                      </div>
+                    )}
                     <div className="tg-item" style={{ textAlign: 'right' }}>
                       <div className="sub" style={{ fontSize: '9px', color: '#B5D4F4', marginBottom: '3px' }}>TOTAL GENERAL</div>
                       <div className="val-yellow" style={{ fontSize: '20px', fontWeight: '700', color: '#fde047', whiteSpace: 'nowrap' }}>
-                        $ {fmt(liqData.totales.total_t + liqData.totales.total_m + liqData.totales.stand_by + liqData.totales.izaje - liqData.totales.reverso_izaje)}
+                        $ {fmt(liqData.totales.total_t + liqData.totales.total_m + liqData.totales.stand_by + liqData.totales.meta_sal_cobro + liqData.totales.izaje - liqData.totales.reverso_izaje)}
                       </div>
                     </div>
                   </div>
