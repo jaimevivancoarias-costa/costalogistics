@@ -1001,13 +1001,23 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
         </table>
   
         <div style="margin-bottom:16px;font-size:11px">
-          <table style="border-collapse:collapse;font-size:11px">
+          <div style="font-size:12px;font-weight:700;color:#022847;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:10px">Facturación meta / sal</div>
+          <table style="border-collapse:collapse;font-size:11px;width:100%;max-width:560px">
+            <thead>
+              <tr style="background:#022847">
+                <th style="padding:7px 12px;border:1px solid #b0b8c4;color:#fff;text-align:left;font-weight:700">Concepto</th>
+                <th style="padding:7px 12px;border:1px solid #b0b8c4;color:#fff;text-align:right;font-weight:700">Cantidad</th>
+                <th style="padding:7px 12px;border:1px solid #b0b8c4;color:#fff;text-align:right;font-weight:700">Tarifa USD</th>
+                <th style="padding:7px 12px;border:1px solid #b0b8c4;color:#fff;text-align:right;font-weight:700">Total a cobrar</th>
+              </tr>
+            </thead>
             <tbody>
-              <tr><td style="padding:4px 12px 4px 0;font-weight:700;border:none">TOTAL METABISULFITO</td><td style="padding:4px 16px;text-align:right;color:#dc2626;font-weight:700;border:none">${liqData.totales.meta}</td><td style="padding:4px 16px;text-align:right;color:#6b7280;border:none">$ ${(liqData.tarifa_meta || 0).toFixed(4)}</td><td style="padding:4px 16px;text-align:right;font-weight:700;border:none">$ ${fP(liqData.totales.meta * (liqData.tarifa_meta || 0))}</td></tr>
-              <tr><td style="padding:4px 12px 4px 0;font-weight:700;border:none">SAL</td><td style="padding:4px 16px;text-align:right;color:#dc2626;font-weight:700;border:none">${liqData.totales.sal || '—'}</td><td style="padding:4px 16px;text-align:right;color:#6b7280;border:none">$ ${(liqData.tarifa_sal || 0).toFixed(4)}</td><td style="padding:4px 16px;text-align:right;font-weight:700;border:none">$ ${fP(liqData.totales.sal * (liqData.tarifa_sal || 0))}</td></tr>
+              <tr><td style="padding:7px 12px;border:1px solid #dde1e6;font-weight:700">Metabisulfito</td><td style="padding:7px 12px;border:1px solid #dde1e6;text-align:right;color:#dc2626;font-weight:700">${liqData.totales.meta}</td><td style="padding:7px 12px;border:1px solid #dde1e6;text-align:right">$ ${(liqData.tarifa_meta || 0).toFixed(4)}</td><td style="padding:7px 12px;border:1px solid #dde1e6;text-align:right;font-weight:700">$ ${fP(liqData.totales.meta * (liqData.tarifa_meta || 0))}</td></tr>
+              <tr><td style="padding:7px 12px;border:1px solid #dde1e6;font-weight:700">Sal</td><td style="padding:7px 12px;border:1px solid #dde1e6;text-align:right;color:${liqData.totales.sal ? '#dc2626' : '#9ca3af'};font-weight:700">${liqData.totales.sal || '—'}</td><td style="padding:7px 12px;border:1px solid #dde1e6;text-align:right">$ ${(liqData.tarifa_sal || 0).toFixed(4)}</td><td style="padding:7px 12px;border:1px solid #dde1e6;text-align:right;font-weight:700">$ ${fP(liqData.totales.sal * (liqData.tarifa_sal || 0))}</td></tr>
+              <tr style="background:#e8edf2;font-weight:700"><td colspan="3" style="padding:7px 12px;border:1px solid #ccc;text-align:right">Total meta + sal a facturar</td><td style="padding:7px 12px;border:1px solid #ccc;text-align:right">$ ${fP((liqData.totales.meta * (liqData.tarifa_meta || 0)) + (liqData.totales.sal * (liqData.tarifa_sal || 0)))}</td></tr>
             </tbody>
           </table>
-          ${liqData.repone_meta_sal ? '<div style="color:#dc2626;font-weight:700;margin-top:6px;font-size:11px">NOTA: CLIENTE REPONE EL META Y LA SAL</div>' : ''}
+          ${liqData.repone_meta_sal ? '<div style="color:#dc2626;font-weight:700;margin-top:6px;font-size:11px">NOTA: CLIENTE REPONE EL META Y LA SAL — no suma al total.</div>' : ''}
         </div>
   
       <div style="background:#022847;border-radius:10px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;margin-top:16px">
@@ -1491,31 +1501,44 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                   </table>
                 </div>
                 <div style={{ marginBottom: '28px', fontSize: '11px' }}>
-                  <table className="meta-table" style={{ borderCollapse: 'collapse', fontSize: '11px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Facturación meta / sal</div>
+                  <table className="meta-table" style={{ borderCollapse: 'collapse', fontSize: '11px', width: '100%', maxWidth: '560px' }}>
+                    <thead>
+                      <tr style={{ background: '#022847' }}>
+                        <th style={{ padding: '7px 12px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'left', fontWeight: '700' }}>Concepto</th>
+                        <th style={{ padding: '7px 12px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontWeight: '700' }}>Cantidad</th>
+                        <th style={{ padding: '7px 12px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontWeight: '700' }}>Tarifa USD</th>
+                        <th style={{ padding: '7px 12px', border: '1px solid #b0b8c4', color: '#fff', textAlign: 'right', fontWeight: '700' }}>Total a cobrar</th>
+                      </tr>
+                    </thead>
                     <tbody>
                       <tr>
-                        <td style={{ padding: '4px 12px 4px 0', fontWeight: '700', border: 'none' }}>TOTAL METABISULFITO</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#dc2626', fontWeight: '700', border: 'none' }}>{liqData.totales.meta}</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', border: 'none', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '7px 12px', border: '1px solid #dde1e6', fontWeight: '700' }}>Metabisulfito</td>
+                        <td style={{ padding: '7px 12px', border: '1px solid #dde1e6', textAlign: 'right', color: '#dc2626', fontWeight: '700' }}>{liqData.totales.meta}</td>
+                        <td style={{ padding: '7px 12px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap' }}>
                           $ <input key={`meta-${liqClienteId}`} type="number" step="0.0001" defaultValue={liqData.tarifa_meta || ''} placeholder="0.0000"
                             onBlur={e => actualizarTarifaMetaSal(liqClienteId, 'tarifa_meta', e.target.value)}
-                            style={{ width: '72px', textAlign: 'right', border: '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
+                            style={{ width: '74px', textAlign: 'right', border: '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
                         </td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', fontWeight: '700', border: 'none', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.meta * (liqData.tarifa_meta || 0))}</td>
+                        <td style={{ padding: '7px 12px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.meta * (liqData.tarifa_meta || 0))}</td>
                       </tr>
                       <tr>
-                        <td style={{ padding: '4px 12px 4px 0', fontWeight: '700', border: 'none' }}>SAL</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#dc2626', fontWeight: '700', border: 'none' }}>{liqData.totales.sal || '—'}</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', border: 'none', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '7px 12px', border: '1px solid #dde1e6', fontWeight: '700' }}>Sal</td>
+                        <td style={{ padding: '7px 12px', border: '1px solid #dde1e6', textAlign: 'right', color: liqData.totales.sal ? '#dc2626' : '#9ca3af', fontWeight: '700' }}>{liqData.totales.sal || '—'}</td>
+                        <td style={{ padding: '7px 12px', border: '1px solid #dde1e6', textAlign: 'right', whiteSpace: 'nowrap' }}>
                           $ <input key={`sal-${liqClienteId}`} type="number" step="0.0001" defaultValue={liqData.tarifa_sal || ''} placeholder="0.0000"
                             onBlur={e => actualizarTarifaMetaSal(liqClienteId, 'tarifa_sal', e.target.value)}
-                            style={{ width: '72px', textAlign: 'right', border: '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
+                            style={{ width: '74px', textAlign: 'right', border: '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
                         </td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', fontWeight: '700', border: 'none', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.sal * (liqData.tarifa_sal || 0))}</td>
+                        <td style={{ padding: '7px 12px', border: '1px solid #dde1e6', textAlign: 'right', fontWeight: '700', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.sal * (liqData.tarifa_sal || 0))}</td>
+                      </tr>
+                      <tr style={{ background: '#e8edf2', fontWeight: '700' }}>
+                        <td colSpan={3} style={{ padding: '7px 12px', border: '1px solid #ccc', textAlign: 'right' }}>Total meta + sal a facturar</td>
+                        <td style={{ padding: '7px 12px', border: '1px solid #ccc', textAlign: 'right', whiteSpace: 'nowrap' }}>$ {fmt((liqData.totales.meta * (liqData.tarifa_meta || 0)) + (liqData.totales.sal * (liqData.tarifa_sal || 0)))}</td>
                       </tr>
                     </tbody>
                   </table>
-                  {liqData.repone_meta_sal && <div className="nota" style={{ color: '#dc2626', fontWeight: '700', marginTop: '6px', fontSize: '11px' }}>NOTA: CLIENTE REPONE EL META Y LA SAL</div>}
+                  {liqData.repone_meta_sal && <div className="nota" style={{ color: '#dc2626', fontWeight: '700', marginTop: '6px', fontSize: '11px' }}>NOTA: CLIENTE REPONE EL META Y LA SAL — no suma al total.</div>}
                 </div>
 
                 {liqData.tarifa_m > 0 && liqData.maritimoDetalle?.length > 0 && (
