@@ -191,6 +191,22 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     cargarTarifas(aguajeActivo.id)
   }
 
+  // Tarifa editable de meta / sal por liquidación (cliente + aguaje). Total = cantidad × tarifa.
+  async function actualizarTarifaMetaSal(clienteId, campo, valor) {
+    const valorNum = valor === '' ? 0 : (parseFloat(valor) || 0)
+    const aguajeId = aguajeSeleccionado?.id || aguajeActivo?.id
+    const existente = dashTarifas.find(t => t.cliente_id === clienteId)
+    if (existente?.id) {
+      await supabaseCL.from('tarifas_cliente_aguaje').update({ [campo]: valorNum }).eq('id', existente.id)
+      setDashTarifas(prev => prev.map(t => t.id === existente.id ? { ...t, [campo]: valorNum } : t))
+    } else {
+      const { data } = await supabaseCL.from('tarifas_cliente_aguaje')
+        .insert({ aguaje_id: aguajeId, cliente_id: clienteId, tarifa_terrestre_usd_lb: 0, tarifa_maritima_usd_lb: 0, [campo]: valorNum })
+        .select().single()
+      if (data) setDashTarifas(prev => [...prev, data])
+    }
+  }
+
   async function toggleReponeMeta(clienteId, valorActual) {
     await supabaseCL.from('clientes').update({ repone_meta_sal: !valorActual }).eq('id', clienteId)
     const { data: cl } = await supabaseCL.from('clientes').select('id, nombre, repone_meta_sal').eq('activo', true).order('nombre')
@@ -336,6 +352,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     const tarifa = dashTarifas.find(t => t.cliente_id === clienteId)
     const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
     const tarifa_m = tarifa?.tarifa_maritima_usd_lb || 0
+    const tarifa_meta = tarifa?.tarifa_meta || 0
+    const tarifa_sal = tarifa?.tarifa_sal || 0
     const aguajeId = aguajeSeleccionado?.id || aguajeActivo?.id
     const desps = dashDespachos.filter(d => d.cliente_id === clienteId && d.aguaje_id === aguajeId).sort((a, b) => a.fecha.localeCompare(b.fecha))
     const filas = desps.map(d => {
@@ -432,7 +450,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       else maritimoDetalle.push({ zona, finca, lbs, total: lbs * tarifa_m })
     })
     maritimoDetalle.sort((a, b) => a.zona.localeCompare(b.zona) || a.finca.localeCompare(b.finca))
-    return { cliente, tarifa_t, tarifa_m, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false, maritimoDetalle }
+    return { cliente, tarifa_t, tarifa_m, tarifa_meta, tarifa_sal, tarifaRowId: tarifa?.id || null, filas, totales, repone_meta_sal: cliente?.repone_meta_sal || false, maritimoDetalle }
   }
   
   async function actualizarTarifaOverride(despachoId, campo, valor) {
@@ -977,8 +995,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
         <div style="margin-bottom:16px;font-size:11px">
           <table style="border-collapse:collapse;font-size:11px">
             <tbody>
-              <tr><td style="padding:4px 12px 4px 0;font-weight:700;border:none">TOTAL METABISULFITO</td><td style="padding:4px 16px;text-align:right;color:#dc2626;font-weight:700;border:none">${liqData.totales.meta}</td><td style="padding:4px 16px;color:#6b7280;border:none">$ 0.00</td></tr>
-              <tr><td style="padding:4px 12px 4px 0;font-weight:700;border:none">SAL</td><td style="padding:4px 16px;text-align:right;color:#dc2626;font-weight:700;border:none">${liqData.totales.sal || '—'}</td><td style="padding:4px 16px;color:#6b7280;border:none">$ 0.00</td></tr>
+              <tr><td style="padding:4px 12px 4px 0;font-weight:700;border:none">TOTAL METABISULFITO</td><td style="padding:4px 16px;text-align:right;color:#dc2626;font-weight:700;border:none">${liqData.totales.meta}</td><td style="padding:4px 16px;text-align:right;color:#6b7280;border:none">$ ${(liqData.tarifa_meta || 0).toFixed(4)}</td><td style="padding:4px 16px;text-align:right;font-weight:700;border:none">$ ${fP(liqData.totales.meta * (liqData.tarifa_meta || 0))}</td></tr>
+              <tr><td style="padding:4px 12px 4px 0;font-weight:700;border:none">SAL</td><td style="padding:4px 16px;text-align:right;color:#dc2626;font-weight:700;border:none">${liqData.totales.sal || '—'}</td><td style="padding:4px 16px;text-align:right;color:#6b7280;border:none">$ ${(liqData.tarifa_sal || 0).toFixed(4)}</td><td style="padding:4px 16px;text-align:right;font-weight:700;border:none">$ ${fP(liqData.totales.sal * (liqData.tarifa_sal || 0))}</td></tr>
             </tbody>
           </table>
           ${liqData.repone_meta_sal ? '<div style="color:#dc2626;font-weight:700;margin-top:6px;font-size:11px">NOTA: CLIENTE REPONE EL META Y LA SAL</div>' : ''}
@@ -1469,14 +1487,22 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
                       <tr>
                         <td style={{ padding: '4px 12px 4px 0', fontWeight: '700', border: 'none' }}>TOTAL METABISULFITO</td>
                         <td style={{ padding: '4px 16px', textAlign: 'right', color: '#dc2626', fontWeight: '700', border: 'none' }}>{liqData.totales.meta}</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280', border: 'none' }}>$ 0.00</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280', border: 'none' }}>$ —</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', border: 'none', whiteSpace: 'nowrap' }}>
+                          $ <input key={`meta-${liqClienteId}`} type="number" step="0.0001" defaultValue={liqData.tarifa_meta || ''} placeholder="0.0000"
+                            onBlur={e => actualizarTarifaMetaSal(liqClienteId, 'tarifa_meta', e.target.value)}
+                            style={{ width: '72px', textAlign: 'right', border: '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
+                        </td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', fontWeight: '700', border: 'none', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.meta * (liqData.tarifa_meta || 0))}</td>
                       </tr>
                       <tr>
                         <td style={{ padding: '4px 12px 4px 0', fontWeight: '700', border: 'none' }}>SAL</td>
                         <td style={{ padding: '4px 16px', textAlign: 'right', color: '#dc2626', fontWeight: '700', border: 'none' }}>{liqData.totales.sal || '—'}</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280', border: 'none' }}>$ 0.00</td>
-                        <td style={{ padding: '4px 16px', textAlign: 'right', color: '#6b7280', border: 'none' }}>$ —</td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', border: 'none', whiteSpace: 'nowrap' }}>
+                          $ <input key={`sal-${liqClienteId}`} type="number" step="0.0001" defaultValue={liqData.tarifa_sal || ''} placeholder="0.0000"
+                            onBlur={e => actualizarTarifaMetaSal(liqClienteId, 'tarifa_sal', e.target.value)}
+                            style={{ width: '72px', textAlign: 'right', border: '1px solid #d1d5db', borderRadius: '4px', padding: '2px 4px', fontSize: '11px' }} />
+                        </td>
+                        <td style={{ padding: '4px 16px', textAlign: 'right', fontWeight: '700', border: 'none', whiteSpace: 'nowrap' }}>$ {fmt(liqData.totales.sal * (liqData.tarifa_sal || 0))}</td>
                       </tr>
                     </tbody>
                   </table>
