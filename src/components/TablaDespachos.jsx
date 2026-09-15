@@ -2946,7 +2946,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                               { label: 'Kavetas caladas', mKey: 'kavetas_caladas', tKey: 'kavetas_caladas' },
                               { label: 'Kavetas cónicas', mKey: 'kavetas_conicas', tKey: 'kavetas_conicas' },
                               { label: 'Metabisulfito', mKey: 'meta_entregado', tKey: 'meta_entregado' },
-                              { label: 'Sal (kg)', mKey: 'sal_entregada', tKey: 'sal_entregada' },
+                              { label: 'Sal', mKey: 'sal_entregada', tKey: 'sal_entregada' },
                             ]
                             const planificado = {}
                             const despachado = {}
