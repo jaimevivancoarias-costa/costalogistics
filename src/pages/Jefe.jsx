@@ -1019,8 +1019,12 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
           </table>
           ${liqData.repone_meta_sal ? '<div style="color:#dc2626;font-weight:700;margin-top:6px;font-size:11px">NOTA: CLIENTE REPONE EL META Y LA SAL — no suma al total.</div>' : ''}
         </div>
-  
-      <div style="background:#022847;border-radius:10px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;margin-top:16px">
+      </div>
+    `
+
+    // CUADRO TOTAL GENERAL — va al FINAL del PDF (igual que en pantalla)
+    const totalCard = `
+      <div style="background:#022847;border-radius:10px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;margin-top:16px;page-break-inside:avoid">
           <div style="color:#B5D4F4;font-size:13px;font-weight:700">TOTAL ${liqData.cliente?.nombre?.toUpperCase()} — AGUAJE #${aguajeParaReportes?.numero}</div>
           <div style="display:flex;gap:32px">
             <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">Lbs recibidas</div><div style="font-size:16px;font-weight:700;color:#fff">${fL(liqData.totales.lbs_recib)}</div></div>
@@ -1030,9 +1034,8 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
             <div style="text-align:right"><div style="font-size:9px;color:#B5D4F4;margin-bottom:3px">TOTAL GENERAL</div><div style="font-size:20px;font-weight:700;color:#fde047;white-space:nowrap">$ ${fP(liqData.totales.total_t + liqData.totales.total_m + liqData.totales.stand_by + liqData.totales.meta_sal_cobro)}</div></div>
           </div>
         </div>
-      </div>
     `
-  
+
     // HOJA 1B — TRANSPORTE MARÍTIMO (pagina propia)
     const hoja1b = liqData.tarifa_m > 0 ? `
       <div style=\"page-break-after:always\">
@@ -1169,7 +1172,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; padding: 20px 24px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     @media print { body { padding: 10px 14px; } @page { margin: 1cm; size: A4 portrait; } }
   </style>
-  </head><body>${hoja1}${hoja1b}${hoja2}</body></html>`)
+  </head><body>${hoja1}${hoja1b}${hoja2}${totalCard}</body></html>`)
     w.document.close()
     setTimeout(() => { w.print(); w.addEventListener('afterprint', () => w.close()) }, 800)
   }
