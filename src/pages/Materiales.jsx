@@ -136,7 +136,7 @@ export default function Materiales({ embed = false }) {
     supabaseCL.from('sellos_fisico').select('material_key, cantidad').eq('aguaje_id', id)
       .then(({ data }) => { const m = {}; (data || []).forEach(r => { m[r.material_key] = r.cantidad }); setFisico(m) })
     const { data: desps } = await supabaseCL.from('despachos')
-      .select('id, fecha, cliente_id, clientes(id, nombre), fincas(id, nombre)')
+      .select('id, fecha, cliente_id, tipo_despacho, clientes(id, nombre), fincas(id, nombre)')
       .eq('aguaje_id', id).order('fecha').limit(100000)
     setDespachos(desps || [])
     if (desps?.length) {
@@ -240,8 +240,24 @@ export default function Materiales({ embed = false }) {
       const acc = ff[fecha][key] || (ff[fecha][key] = { plan: 0, desp: 0, dev: 0, dan: 0 })
       acc.plan += plan; acc.desp += desp; acc.dev += dev; acc.dan += dan
     }
+    // Columnas por finca (usado = entregado / devuelto) para el cobro por finca.
+    const USO_COL = { sacos_hielo: 'sacos_hielo_usado', sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }
+    const DEV_COL = { bins_total: 'bins_devueltos', sacos_hielo: 'sacos_hielo_devueltos', sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }
     despFiltrados.forEach(d => {
       const dfRows = devFincaData.filter(x => x.despacho_id === d.id)
+      // Despacho EXTERNO (cliente) con material de CostaMarket: se cobra por finca = entregado − devuelto (mismas tarifas).
+      // Entregado se guarda en las columnas *_usado; devuelto en *_devueltos. al aire = entregado − 0 − devuelto.
+      if (d.tipo_despacho === 'externo') {
+        cobroCampos.forEach(c => {
+          const usoCol = USO_COL[c.key]; const devCol = DEV_COL[c.key]
+          dfRows.forEach(r => {
+            const ent = usoCol ? (parseInt(r[usoCol]) || 0) : 0
+            const dev = devCol ? (parseInt(r[devCol]) || 0) : 0
+            if (ent || dev) addFinca(r.finca_id, d.fecha, c.key, ent, 0, dev, 0)
+          })
+        })
+        return
+      }
       const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
       const gs = guias.filter(x => x.despacho_id === d.id)
       const fincasIds = [...new Set([...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean), ...dfRows.map(r => r.finca_id).filter(Boolean)])]
@@ -315,9 +331,20 @@ export default function Materiales({ embed = false }) {
       const lbs_recib = gs.reduce((s, g) => s + (parseFloat(g.lbs_recibidas) || 0), 0)
       // Bins con producto = los que van con el transporte terrestre (los mismos que se le pagan al transportista).
       const bins = terr.reduce((s, x) => s + (parseInt(x.bins_total) || 0), 0)
+      const esExtInv = d.tipo_despacho === 'externo'
+      const dfInv = esExtInv ? devFincaData.filter(x => x.despacho_id === d.id) : []
       const mats = {}
       matSel.forEach(k => {
         const c = SELLOS_CAMPOS.find(x => x.key === k)
+        // Externo con material de CostaMarket: despachado = entregado (col *_usado), devuelto = *_devueltos. Descuenta inventario.
+        if (esExtInv) {
+          const usoCol = { sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }[k]
+          const devCol = { sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }[k]
+          const ent = usoCol ? dfInv.reduce((s, r) => s + (parseInt(r[usoCol]) || 0), 0) : 0
+          const dv = devCol ? dfInv.reduce((s, r) => s + (parseInt(r[devCol]) || 0), 0) : 0
+          mats[k] = { desp: ent, dev: dv, dan: 0, bins: null, util: Math.max(0, ent - dv), faltante: null, provisional: false, salida: ent }
+          return
+        }
         // Despachado (columna) = siempre lo del marítimo (carros). El terrestre se usa para fajas (lo que realmente salió).
         const despMar = carros.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
         const despTer = terr.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
@@ -355,7 +382,7 @@ export default function Materiales({ embed = false }) {
     })
     tot.dif = tot.lbs_recib - tot.lbs_prog
     return { rows, tot }
-  }, [despFiltrados, guias, dts, matSel, invFechasActivas])
+  }, [despFiltrados, guias, dts, matSel, invFechasActivas, devFincaData])
 
   // Inicial (entradas) por material del aguaje
   const inicialPorMat = useMemo(() => {
