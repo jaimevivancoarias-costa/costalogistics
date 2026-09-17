@@ -499,7 +499,40 @@ function TablaPorFinca({ titulo, sub, pal, fincas, valores, onSet, materiales })
   )
 }
 
+// Materiales que CostaMarket puede poner en un despacho EXTERNO (cliente). Se guardan APARTE en materiales_externos.
+// Se cobran en su propio reporte (al cliente) y descuentan del inventario. NO tocan las tablas internas.
+const MAT_EXT = [
+  { key: 'sacos_hielo', label: 'Sacos hielo', ent: 'sacos_hielo_entregado', dev: 'sacos_hielo_devuelto' },
+  { key: 'sellos_cable', label: 'Sellos cable', ent: 'sellos_cable_entregado', dev: 'sellos_cable_devuelto' },
+  { key: 'sellos_plastico', label: 'Sellos plástico', ent: 'sellos_plastico_entregado', dev: 'sellos_plastico_devuelto' },
+  { key: 'sello_botella', label: 'Sellos botella', ent: 'sellos_botella_entregado', dev: 'sellos_botella_devuelto' },
+  { key: 'meta', label: 'Metabisulfito', ent: 'meta_entregado', dev: 'meta_devuelto' },
+  { key: 'sal', label: 'Sal', ent: 'sal_entregada', dev: 'sal_devuelta' },
+]
+
 function FormTransportista({ despacho, transportistaExistente = null, transportistas, fincas, onGuardado, onCancelar, modoMateriales = false, aguajeNuevo = false }) {
+  const esExternoMat = despacho.tipo_despacho === 'externo'
+  const [matExt, setMatExt] = useState({})
+  const setMatExtVal = (col, v) => setMatExt(prev => ({ ...prev, [col]: v }))
+  useEffect(() => {
+    if (!esExternoMat) return
+    let vivo = true
+    ;(async () => {
+      const { data } = await supabaseCL.from('materiales_externos').select('*').eq('despacho_id', despacho.id).maybeSingle()
+      if (!vivo || !data) return
+      const m = {}
+      MAT_EXT.forEach(x => { m[x.ent] = data[x.ent] ?? ''; m[x.dev] = data[x.dev] ?? '' })
+      setMatExt(m)
+    })()
+    return () => { vivo = false }
+  }, [])
+  async function guardarMatExt() {
+    if (!esExternoMat) return
+    const n = v => parseFloat(v) || 0
+    const payload = { despacho_id: despacho.id }
+    MAT_EXT.forEach(x => { payload[x.ent] = n(matExt[x.ent]); payload[x.dev] = n(matExt[x.dev]) })
+    await supabaseCL.from('materiales_externos').upsert(payload, { onConflict: 'despacho_id' })
+  }
   const [multiplicador, setMultiplicador] = useState(23)
   const [transportistasState, setTransportistasState] = useState(transportistas)
   const [loading, setLoading] = useState(false)
@@ -786,7 +819,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       setLoading(true)
       const { sacos_hielo_manual: _smhM, sellos_cable_manual: _scmM, ...materialesDB } = materiales
       const { error } = await supabaseCL.from('despacho_transportistas').update(materialesDB).eq('id', transportistaExistente.id)
-      if (!error) await guardarDevFinca(transportistaExistente.id)
+      if (!error) { if (esExternoMat) await guardarMatExt(); else await guardarDevFinca(transportistaExistente.id) }
       setLoading(false)
       if (error) { alert('No se pudo guardar: ' + error.message); return }
       onGuardado()
@@ -821,7 +854,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         bins: parseInt(g.bins) || 0,
         estado: (g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined) ? 'recibido' : 'pendiente',
       })))
-      await guardarDevFinca(transportistaExistente.id)
+      if (esExternoMat) await guardarMatExt(); else await guardarDevFinca(transportistaExistente.id)
       setLoading(false)
       onGuardado()
       return
@@ -1067,6 +1100,23 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           </div>
           </>)}
 
+          {esExternoMat ? (
+            <div style={{ background: '#EAF3DE', border: '0.5px solid #97C459', borderRadius: '10px', padding: '14px', marginBottom: '12px' }}>
+              <div style={{ fontSize: '13px', fontWeight: '600', color: '#27500A', marginBottom: '2px' }}>Materiales puestos por CostaMarket</div>
+              <div style={{ fontSize: '11px', color: '#3B6D11', marginBottom: '12px' }}>Solo si el material salió de tu bodega. Se cobra al cliente aparte y descuenta del inventario. No se mezcla con lo interno.</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+                {MAT_EXT.map(m => (
+                  <div key={m.key} style={{ background: '#fff', border: '0.5px solid #C0DD97', borderRadius: '8px', padding: '9px 11px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '600', color: '#27500A', marginBottom: '6px' }}>{m.label}</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Entregado</label><input type="number" inputMode="numeric" style={inp} value={matExt[m.ent] ?? ''} onChange={e => setMatExtVal(m.ent, e.target.value)} /></div>
+                      <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Devuelto</label><input type="number" inputMode="numeric" style={inp} value={matExt[m.dev] ?? ''} onChange={e => setMatExtVal(m.dev, e.target.value)} /></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (<>
           {renderMateriales(fincasTransp, devFinca, setDevFincaVal, multiplicador, setMultiplicador, binsPorFincaGuias(guias))}
 
           <EditSeccion titulo="Devoluciones" color="#dc2626">
@@ -1075,6 +1125,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           <EditSeccion titulo="Dañados" color="#b45309">
             <TablaPorFinca titulo="Dañados" sub="Lo que se dañó por finca" pal={PAL.ambar} fincas={fincasTransp} valores={devFinca} onSet={setDevFincaVal} materiales={DAN_MATS} />
           </EditSeccion>
+          </>)}
           <div style={{ marginBottom: '12px' }}>
             <label style={lbl}>Observacion</label>
             <textarea style={{ ...inp, height: '60px', resize: 'vertical', width: '100%' }} value={materiales.observacion} onChange={e => setMat('observacion', e.target.value)} />
@@ -1477,46 +1528,8 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
   )
 }
 
-// Materiales que CostaMarket puede poner en un despacho EXTERNO (cliente), capturados POR FINCA.
-// Se cobran en Cobro por finca (entregado − devuelto), descuentan inventario y suman en detalle. Mismas tarifas.
-// entregado → columnas *_usado ; devuelto → columnas *_devueltos de devoluciones_finca.
-const MAT_EXT_FINCA = [
-  { key: 'sacos_hielo',     label: 'Sacos hielo',    usoCol: 'sacos_hielo_usado',     devCol: 'sacos_hielo_devueltos' },
-  { key: 'sellos_cable',    label: 'Sellos cable',   usoCol: 'sellos_cable_usado',    devCol: 'sellos_cable_devueltos' },
-  { key: 'sellos_plastico', label: 'Sellos plástico', usoCol: 'sellos_plastico_usado', devCol: 'sellos_plastico_devueltos' },
-  { key: 'sello_botella',   label: 'Sellos botella', usoCol: 'sello_botella_usado',   devCol: 'sellos_botella_devueltos' },
-]
-
 function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = [], onGuardado, onCancelar }) {
   const esExpotuna = despacho.clientes?.nombre?.toUpperCase().includes('EXPOTUNA')
-  const esExterno = despacho.tipo_despacho === 'externo'
-  const dtTerrestre = transportistasDespacho[0] || null
-  // Materiales de CostaMarket por finca: [{ finca_id, sacos_hielo_ent, sacos_hielo_dev, ... }] + meta/sal a nivel despacho.
-  const [matFincas, setMatFincas] = useState([])
-  const [metaSal, setMetaSal] = useState({ meta_entregado: '', meta_devuelto: '', sal_entregada: '', sal_devuelta: '' })
-  const addFincaFila = () => setMatFincas(prev => [...prev, { finca_id: '' }])
-  const setFincaFila = (i, campo, v) => setMatFincas(prev => prev.map((f, idx) => idx === i ? { ...f, [campo]: v } : f))
-  const quitarFincaFila = i => setMatFincas(prev => prev.filter((_, idx) => idx !== i))
-  useEffect(() => {
-    if (!esExterno || !dtTerrestre) return
-    let vivo = true
-    ;(async () => {
-      const { data } = await supabaseCL.from('devoluciones_finca').select('*').eq('despacho_transportista_id', dtTerrestre.id)
-      if (!vivo) return
-      if (data && data.length) {
-        setMatFincas(data.map(r => {
-          const f = { finca_id: r.finca_id }
-          MAT_EXT_FINCA.forEach(m => { f[`${m.key}_ent`] = r[m.usoCol] ?? ''; f[`${m.key}_dev`] = r[m.devCol] ?? '' })
-          return f
-        }))
-      }
-      setMetaSal({
-        meta_entregado: dtTerrestre.meta_entregado || '', meta_devuelto: dtTerrestre.meta_devuelto || '',
-        sal_entregada: dtTerrestre.sal_entregada || '', sal_devuelta: dtTerrestre.sal_devuelta || '',
-      })
-    })()
-    return () => { vivo = false }
-  }, [])
   const [trayecto_origen, setTrayectoOrigen] = useState(despacho.destino_externo || '')
   const [trayecto_destino, setTrayectoDestino] = useState(despacho.clientes?.nombre || '')
   const [rows, setRows] = useState(transportistasDespacho.map(dt => {
@@ -1574,31 +1587,6 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = []
     setLoading(true)
     await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', despacho.id)
     await supabaseCL.from('liquidacion_despacho').insert(rows.map(r => { const { bruto, descuentos, total } = calcTotales(r); return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 28.84, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, tarifa_bin_devuelto: parseFloat(r.tarifa_bin_devuelto) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, trayecto_origen: trayecto_origen || null, trayecto_destino: trayecto_destino || null, aprobada: false } }))
-    // Materiales puestos por CostaMarket, por finca (despacho externo) → devoluciones_finca + totales al transportista.
-    if (esExterno && dtTerrestre) {
-      const n = v => parseInt(v) || 0
-      await supabaseCL.from('devoluciones_finca').delete().eq('despacho_transportista_id', dtTerrestre.id)
-      const filas = matFincas.filter(f => f.finca_id).map(f => {
-        const row = { despacho_id: despacho.id, despacho_transportista_id: dtTerrestre.id, finca_id: f.finca_id }
-        MAT_EXT_FINCA.forEach(m => { row[m.usoCol] = n(f[`${m.key}_ent`]); row[m.devCol] = n(f[`${m.key}_dev`]) })
-        return row
-      })
-      if (filas.length) {
-        const { error: eDF } = await supabaseCL.from('devoluciones_finca').insert(filas)
-        if (eDF) { setLoading(false); alert('No se guardaron los materiales por finca: ' + eDF.message); return }
-      }
-      // Totales al transportista terrestre (inventario terrestre + meta/sal a detalle/liquidación).
-      const sumEnt = m => matFincas.reduce((s, f) => s + n(f[`${m.key}_ent`]), 0)
-      const sumDev = m => matFincas.reduce((s, f) => s + n(f[`${m.key}_dev`]), 0)
-      await supabaseCL.from('despacho_transportistas').update({
-        sacos_hielo: sumEnt(MAT_EXT_FINCA[0]), sacos_hielo_devueltos: sumDev(MAT_EXT_FINCA[0]),
-        sellos_cable: sumEnt(MAT_EXT_FINCA[1]), sellos_cable_devueltos: sumDev(MAT_EXT_FINCA[1]),
-        sellos_plastico: sumEnt(MAT_EXT_FINCA[2]), sellos_plastico_devueltos: sumDev(MAT_EXT_FINCA[2]),
-        sello_botella: sumEnt(MAT_EXT_FINCA[3]), sellos_botella_devueltos: sumDev(MAT_EXT_FINCA[3]),
-        meta_entregado: n(metaSal.meta_entregado), meta_devuelto: n(metaSal.meta_devuelto),
-        sal_entregada: n(metaSal.sal_entregada), sal_devuelta: n(metaSal.sal_devuelta),
-      }).eq('id', dtTerrestre.id)
-    }
     setLoading(false)
     onGuardado()
   }
@@ -1621,44 +1609,6 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = []
               <label style={{ display: 'block', fontSize: '11px', color: '#633806', marginBottom: '3px', fontWeight: '500' }}>Destino final</label>
               <input style={{ width: '100%', padding: '7px 9px', border: '1px solid #EF9F27', borderRadius: '7px', fontSize: '12px', background: '#fff', color: '#111827' }}
                 value={trayecto_destino} onChange={e => setTrayectoDestino(e.target.value)} placeholder="ej. Planta EXPALSA Machala..." />
-            </div>
-          </div>
-        </div>
-      )}
-      {esExterno && (
-        <div style={{ background: '#EAF3DE', border: '0.5px solid #97C459', borderRadius: '8px', padding: '12px', marginBottom: '14px' }}>
-          <div style={{ fontSize: '10px', fontWeight: '600', color: '#27500A', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>Materiales puestos por CostaMarket</div>
-          <div style={{ fontSize: '11px', color: '#3B6D11', marginBottom: '10px' }}>Solo si el material salió de tu bodega. Se cobra por finca (entregado − devuelto), descuenta inventario y suma en detalle. Mismas tarifas.</div>
-          {matFincas.map((f, i) => (
-            <div key={i} style={{ background: '#fff', border: '0.5px solid #C0DD97', borderRadius: '7px', padding: '10px', marginBottom: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                <select value={f.finca_id || ''} onChange={e => setFincaFila(i, 'finca_id', e.target.value)} style={{ ...inp, flex: 1 }}>
-                  <option value="">Selecciona finca...</option>
-                  {fincas.map(fi => <option key={fi.id} value={fi.id}>{fi.nombre}</option>)}
-                </select>
-                <button onClick={() => quitarFincaFila(i)} style={{ background: 'none', border: '1px solid #fca5a5', color: '#dc2626', borderRadius: '6px', padding: '5px 10px', fontSize: '12px', cursor: 'pointer' }}>Quitar</button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
-                {MAT_EXT_FINCA.map(m => (
-                  <div key={m.key} style={{ background: '#f7faf0', borderRadius: '6px', padding: '7px 9px' }}>
-                    <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '4px' }}>{m.label}</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                      <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Entregado</label><input type="number" inputMode="numeric" style={inp} value={f[`${m.key}_ent`] ?? ''} onChange={e => setFincaFila(i, `${m.key}_ent`, e.target.value)} /></div>
-                      <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Devuelto</label><input type="number" inputMode="numeric" style={inp} value={f[`${m.key}_dev`] ?? ''} onChange={e => setFincaFila(i, `${m.key}_dev`, e.target.value)} /></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-          <button onClick={addFincaFila} style={{ background: '#fff', border: '1px dashed #97C459', color: '#27500A', borderRadius: '7px', padding: '8px 14px', fontSize: '12px', cursor: 'pointer', fontWeight: '500', marginBottom: '10px' }}>+ Agregar finca</button>
-          <div style={{ borderTop: '0.5px solid #C0DD97', paddingTop: '10px' }}>
-            <div style={{ fontSize: '11px', fontWeight: '600', color: '#27500A', marginBottom: '6px' }}>Metabisulfito y sal (total del viaje)</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-              <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Meta entregado</label><input type="number" inputMode="numeric" style={inp} value={metaSal.meta_entregado} onChange={e => setMetaSal(p => ({ ...p, meta_entregado: e.target.value }))} /></div>
-              <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Meta devuelto</label><input type="number" inputMode="numeric" style={inp} value={metaSal.meta_devuelto} onChange={e => setMetaSal(p => ({ ...p, meta_devuelto: e.target.value }))} /></div>
-              <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Sal entregada</label><input type="number" inputMode="numeric" style={inp} value={metaSal.sal_entregada} onChange={e => setMetaSal(p => ({ ...p, sal_entregada: e.target.value }))} /></div>
-              <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Sal devuelta</label><input type="number" inputMode="numeric" style={inp} value={metaSal.sal_devuelta} onChange={e => setMetaSal(p => ({ ...p, sal_devuelta: e.target.value }))} /></div>
             </div>
           </div>
         </div>
