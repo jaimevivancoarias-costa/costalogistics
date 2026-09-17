@@ -193,9 +193,12 @@ export default function Materiales({ embed = false }) {
       for (let i = 0; i < resto && raw.length; i++) res[raw[i % raw.length].id]++
       return res
     }
+    // El cobro se calcula sobre TODOS los despachos del cliente (sin filtrar por finca principal),
+    // porque un despacho puede llevar varias fincas. El filtro de finca se aplica luego a las tarjetas.
+    const despCobro = despachos.filter(d => !filtroCliente || d.cliente_id === filtroCliente)
     // Pre-cálculo por despacho: plan (carro marítimo), desp (terrestre / guías para bins), dev (terrestre devueltos)
     const calc = {}
-    despFiltrados.forEach(d => {
+    despCobro.forEach(d => {
       const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
       const terr = dts.filter(x => x.despacho_id === d.id && x.tipo === 'terrestre')
       const binsDesp = guias.filter(g => g.despacho_id === d.id).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
@@ -243,7 +246,7 @@ export default function Materiales({ embed = false }) {
     // Columnas por finca (usado = entregado / devuelto) para el cobro por finca.
     const USO_COL = { sacos_hielo: 'sacos_hielo_usado', sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }
     const DEV_COL = { bins_total: 'bins_devueltos', sacos_hielo: 'sacos_hielo_devueltos', sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }
-    despFiltrados.forEach(d => {
+    despCobro.forEach(d => {
       const dfRows = devFincaData.filter(x => x.despacho_id === d.id)
       // Despacho EXTERNO (cliente) con material de CostaMarket: se cobra por finca = entregado − devuelto (mismas tarifas).
       // Entregado se guarda en las columnas *_usado; devuelto en *_devueltos. al aire = entregado − 0 − devuelto.
@@ -283,8 +286,7 @@ export default function Materiales({ embed = false }) {
         cobroCampos.forEach(c => { const v = calc[d.id][c.key]; addFinca(d.fincas?.id, d.fecha, c.key, v.plan, v.desp, v.dev) })
       }
     })
-    let cobroTotalGeneral = 0
-    const cobroFincas = Object.values(fMap).map(f => {
+    const cobroFincas = Object.values(fMap).filter(f => !filtroFinca || f.id === filtroFinca).map(f => {
       const fechas = Object.keys(f.fechas).sort()
       let cobroFinca = 0
       const cobrablePorMat = {}
@@ -301,9 +303,9 @@ export default function Materiales({ embed = false }) {
         }).filter(m => m.plan || m.desp || m.dev)
         return { fecha: fe, mats }
       }).filter(fl => fl.mats.length)
-      cobroTotalGeneral += cobroFinca
       return { ...f, filas, cobroFinca, cobrablePorMat }
     }).filter(f => f.cobroFinca > 0).sort((a, b) => b.cobroFinca - a.cobroFinca)
+    const cobroTotalGeneral = cobroFincas.reduce((s, f) => s + f.cobroFinca, 0)
 
     const cobroTotales = cobroCampos.map(c => ({
       key: c.key, label: c.label, tarifa: c.tarifa, base: c.base,
