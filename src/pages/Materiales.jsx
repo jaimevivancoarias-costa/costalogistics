@@ -35,6 +35,17 @@ const COBRO_CAMPOS = [
   { label: 'Sellos botella',   key: 'sello_botella',  tarifa: 0.42, base: 'aire' },
   { label: 'Fajas',            key: 'fajas',          tarifa: 0.11, base: 'aire' },
 ]
+
+// Cobro de MATERIALES EXTERNOS (material puesto por CostaMarket en despachos externos). Se cobra al cliente.
+// A cobrar = (entregado − devuelto) × tarifa. Tarifa editable por cliente/aguaje.
+const MAT_EXT_COBRO = [
+  { key: 'sacos_hielo',     label: 'Sacos de hielo',  ent: 'sacos_hielo_entregado',     dev: 'sacos_hielo_devuelto',  tcol: 'sacos_hielo',     def: 0.80 },
+  { key: 'sellos_cable',    label: 'Sellos cable',    ent: 'sellos_cable_entregado',    dev: 'sellos_cable_devuelto', tcol: 'sellos_cable',    def: 0.28 },
+  { key: 'sellos_plastico', label: 'Sellos plástico', ent: 'sellos_plastico_entregado', dev: 'sellos_plastico_devuelto', tcol: 'sellos_plastico', def: 0.11 },
+  { key: 'sello_botella',   label: 'Sellos botella',  ent: 'sellos_botella_entregado',  dev: 'sellos_botella_devuelto', tcol: 'sellos_botella',  def: 0.42 },
+  { key: 'meta',            label: 'Metabisulfito',   ent: 'meta_entregado',            dev: 'meta_devuelto',         tcol: 'meta',            def: 0 },
+  { key: 'sal',             label: 'Sal',             ent: 'sal_entregada',             dev: 'sal_devuelta',          tcol: 'sal',             def: 0 },
+]
 const fmtUSD = n => '$ ' + (Math.round((n || 0) * 100) / 100).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const _r2 = n => Math.round((n || 0) * 100) / 100
 const _csvDL = (rows, name) => {
@@ -87,6 +98,8 @@ export default function Materiales({ embed = false }) {
   const [dts, setDts] = useState([])
   const [guias, setGuias] = useState([])
   const [devFincaData, setDevFincaData] = useState([])
+  const [matExtData, setMatExtData] = useState([])
+  const [tarifasExt, setTarifasExt] = useState([])
   const [fincasMap, setFincasMap] = useState({})
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroFinca, setFiltroFinca] = useState('')
@@ -135,6 +148,11 @@ export default function Materiales({ embed = false }) {
       .then(({ data }) => setEntradas(data || []))
     supabaseCL.from('sellos_fisico').select('material_key, cantidad').eq('aguaje_id', id)
       .then(({ data }) => { const m = {}; (data || []).forEach(r => { m[r.material_key] = r.cantidad }); setFisico(m) })
+    // Materiales externos (material puesto por CostaMarket en despachos externos) + sus tarifas por cliente.
+    supabaseCL.from('materiales_externos').select('*, despachos!inner(cliente_id, fecha, aguaje_id, clientes(nombre))').eq('despachos.aguaje_id', id)
+      .then(({ data }) => setMatExtData(data || []))
+    supabaseCL.from('tarifas_materiales_externos').select('*').eq('aguaje_id', id)
+      .then(({ data }) => setTarifasExt(data || []))
     const { data: desps } = await supabaseCL.from('despachos')
       .select('id, fecha, cliente_id, tipo_despacho, clientes(id, nombre), fincas(id, nombre)')
       .eq('aguaje_id', id).order('fecha').limit(100000)
@@ -243,24 +261,10 @@ export default function Materiales({ embed = false }) {
       const acc = ff[fecha][key] || (ff[fecha][key] = { plan: 0, desp: 0, dev: 0, dan: 0 })
       acc.plan += plan; acc.desp += desp; acc.dev += dev; acc.dan += dan
     }
-    // Columnas por finca (usado = entregado / devuelto) para el cobro por finca.
-    const USO_COL = { sacos_hielo: 'sacos_hielo_usado', sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }
-    const DEV_COL = { bins_total: 'bins_devueltos', sacos_hielo: 'sacos_hielo_devueltos', sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }
     despCobro.forEach(d => {
+      // Los despachos EXTERNOS (material puesto por CostaMarket) NO van al cobro por finca — tienen su propio reporte.
+      if (d.tipo_despacho === 'externo') return
       const dfRows = devFincaData.filter(x => x.despacho_id === d.id)
-      // Despacho EXTERNO (cliente) con material de CostaMarket: se cobra por finca = entregado − devuelto (mismas tarifas).
-      // Entregado se guarda en las columnas *_usado; devuelto en *_devueltos. al aire = entregado − 0 − devuelto.
-      if (d.tipo_despacho === 'externo') {
-        cobroCampos.forEach(c => {
-          const usoCol = USO_COL[c.key]; const devCol = DEV_COL[c.key]
-          dfRows.forEach(r => {
-            const ent = usoCol ? (parseInt(r[usoCol]) || 0) : 0
-            const dev = devCol ? (parseInt(r[devCol]) || 0) : 0
-            if (ent || dev) addFinca(r.finca_id, d.fecha, c.key, ent, 0, dev, 0)
-          })
-        })
-        return
-      }
       const carros = dts.filter(x => x.despacho_id === d.id && x.tipo === 'maritimo_carro')
       const gs = guias.filter(x => x.despacho_id === d.id)
       const fincasIds = [...new Set([...carros.map(c => c.finca_id).filter(Boolean), ...gs.map(g => g.finca_id).filter(Boolean), ...dfRows.map(r => r.finca_id).filter(Boolean)])]
@@ -335,20 +339,9 @@ export default function Materiales({ embed = false }) {
       const lbs_recib = gs.reduce((s, g) => s + (parseFloat(g.lbs_recibidas) || 0), 0)
       // Bins con producto = los que van con el transporte terrestre (los mismos que se le pagan al transportista).
       const bins = terr.reduce((s, x) => s + (parseInt(x.bins_total) || 0), 0)
-      const esExtInv = d.tipo_despacho === 'externo'
-      const dfInv = esExtInv ? devFincaData.filter(x => x.despacho_id === d.id) : []
       const mats = {}
       matSel.forEach(k => {
         const c = SELLOS_CAMPOS.find(x => x.key === k)
-        // Externo con material de CostaMarket: despachado = entregado (col *_usado), devuelto = *_devueltos. Descuenta inventario.
-        if (esExtInv) {
-          const usoCol = { sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }[k]
-          const devCol = { sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }[k]
-          const ent = usoCol ? dfInv.reduce((s, r) => s + (parseInt(r[usoCol]) || 0), 0) : 0
-          const dv = devCol ? dfInv.reduce((s, r) => s + (parseInt(r[devCol]) || 0), 0) : 0
-          mats[k] = { desp: ent, dev: dv, dan: 0, bins: null, util: Math.max(0, ent - dv), faltante: null, provisional: false, salida: ent }
-          return
-        }
         // Despachado (columna) = siempre lo del marítimo (carros). El terrestre se usa para fajas (lo que realmente salió).
         const despMar = carros.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
         const despTer = terr.reduce((s, x) => s + (parseInt(x[c.key]) || 0), 0)
@@ -386,7 +379,7 @@ export default function Materiales({ embed = false }) {
     })
     tot.dif = tot.lbs_recib - tot.lbs_prog
     return { rows, tot }
-  }, [despFiltrados, guias, dts, matSel, invFechasActivas, devFincaData])
+  }, [despFiltrados, guias, dts, matSel, invFechasActivas])
 
   // Inicial (entradas) por material del aguaje
   const inicialPorMat = useMemo(() => {
@@ -394,6 +387,73 @@ export default function Materiales({ embed = false }) {
     entradas.forEach(e => { m[e.material_key] = (m[e.material_key] || 0) + (parseFloat(e.cantidad) || 0) })
     return m
   }, [entradas])
+
+  // ── Cobro de materiales externos (al cliente) ──
+  const tarifaExtDe = (cid, tcol, def) => {
+    const t = tarifasExt.find(x => x.cliente_id === cid)
+    const v = t?.[tcol]
+    return (v === null || v === undefined || v === '') ? def : parseFloat(v)
+  }
+  const cobroExt = useMemo(() => {
+    const porCliente = {}
+    matExtData.forEach(r => {
+      const cid = r.despachos?.cliente_id
+      const nombre = r.despachos?.clientes?.nombre || 'Sin cliente'
+      if (!porCliente[cid]) porCliente[cid] = { cliente_id: cid, nombre, mats: {}, nDesp: 0 }
+      porCliente[cid].nDesp++
+      MAT_EXT_COBRO.forEach(m => {
+        if (!porCliente[cid].mats[m.key]) porCliente[cid].mats[m.key] = { ent: 0, dev: 0 }
+        porCliente[cid].mats[m.key].ent += parseFloat(r[m.ent]) || 0
+        porCliente[cid].mats[m.key].dev += parseFloat(r[m.dev]) || 0
+      })
+    })
+    let totalGeneral = 0
+    const clientes = Object.values(porCliente)
+      .filter(c => !filtroCliente || c.cliente_id === filtroCliente)
+      .map(c => {
+        let totalCliente = 0
+        const filas = MAT_EXT_COBRO.filter(m => matFiltrado(m.key)).map(m => {
+          const { ent, dev } = c.mats[m.key] || { ent: 0, dev: 0 }
+          const aire = Math.max(0, ent - dev)
+          const tarifa = tarifaExtDe(c.cliente_id, m.tcol, m.def)
+          const cobro = aire * tarifa
+          totalCliente += cobro
+          return { ...m, ent, dev, aire, tarifa, cobro }
+        }).filter(f => f.ent || f.dev)
+        totalGeneral += totalCliente
+        return { ...c, filas, totalCliente }
+      }).filter(c => c.filas.length).sort((a, b) => b.totalCliente - a.totalCliente)
+    return { clientes, totalGeneral }
+  }, [matExtData, tarifasExt, filtroMaterial, filtroCliente])
+
+  // Aporte de los materiales externos al inventario (Control de Sellos): descuentan el mismo stock, marcados aparte.
+  const extInv = useMemo(() => {
+    const cols = {
+      sellos_cable:    { ent: 'sellos_cable_entregado',    dev: 'sellos_cable_devuelto' },
+      sellos_plastico: { ent: 'sellos_plastico_entregado', dev: 'sellos_plastico_devuelto' },
+      sello_botella:   { ent: 'sellos_botella_entregado',  dev: 'sellos_botella_devuelto' },
+    }
+    const map = {}
+    const rows = matExtData.filter(r => !filtroCliente || r.despachos?.cliente_id === filtroCliente)
+    Object.entries(cols).forEach(([k, c]) => {
+      map[k] = { desp: 0, dev: 0 }
+      rows.forEach(r => { map[k].desp += parseFloat(r[c.ent]) || 0; map[k].dev += parseFloat(r[c.dev]) || 0 })
+    })
+    return map
+  }, [matExtData, filtroCliente])
+
+  async function guardarTarifaExt(clienteId, tcol, valor) {
+    const v = valor === '' ? 0 : (parseFloat(valor) || 0)
+    const existente = tarifasExt.find(t => t.cliente_id === clienteId)
+    if (existente?.id) {
+      await supabaseCL.from('tarifas_materiales_externos').update({ [tcol]: v }).eq('id', existente.id)
+      setTarifasExt(prev => prev.map(t => t.id === existente.id ? { ...t, [tcol]: v } : t))
+    } else {
+      const { data } = await supabaseCL.from('tarifas_materiales_externos')
+        .insert({ aguaje_id: aguajeId, cliente_id: clienteId, [tcol]: v }).select().single()
+      if (data) setTarifasExt(prev => [...prev, data])
+    }
+  }
 
   async function agregarEntrada(materialKey) {
     const cantidad = parseFloat(nuevaEntrada[materialKey]) || 0
@@ -607,7 +667,7 @@ export default function Materiales({ embed = false }) {
 
         {/* Sub-vistas: Materiales / Cobro por finca */}
         <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-          {[['materiales', 'Materiales'], ['cobro', 'Cobro por finca'], ['inventario', 'Control de Sellos']].map(([id, label]) => (
+          {[['materiales', 'Materiales'], ['cobro', 'Cobro por finca'], ['inventario', 'Control de Sellos'], ['cobro_ext', 'Cobro externos']].map(([id, label]) => (
             <button key={id} onClick={() => setSubvista(id)}
               style={{ padding: '8px 16px', borderRadius: 8, border: subvista === id ? '1px solid #022847' : '0.5px solid #e5e7eb',
                 background: subvista === id ? '#022847' : '#fff', color: subvista === id ? '#fff' : '#374151',
@@ -1018,21 +1078,36 @@ export default function Materiales({ embed = false }) {
                   {matCols.map(c => {
                     const m = inv.tot.mats[c.key]
                     const ini = inicialPorMat[c.key] || 0
-                    const saldo = ini - m.desp + m.dev
+                    const ext = extInv[c.key] || { desp: 0, dev: 0 }
+                    const despTot = m.desp + ext.desp
+                    const devTot = m.dev + ext.dev
+                    const saldo = ini - despTot + devTot
+                    const saldoSinExt = ini - m.desp + m.dev
+                    const netExt = -ext.desp + ext.dev
                     const fis = fisico[c.key]
                     const tieneFis = fis !== undefined && fis !== ''
                     const descuadre = tieneFis ? (parseFloat(fis) || 0) - saldo : null
                     const falt = m.faltante
+                    const subExt = { fontSize: 9.5, color: '#27500A', marginTop: 2 }
                     return (
                       <tr key={c.key} style={{ borderTop: '0.5px solid #f0f2f5' }}>
                         <td style={{ padding: '8px 16px', fontWeight: 500 }}>{c.label}</td>
                         <td style={{ textAlign: 'right', padding: '8px 10px', fontWeight: 600 }}>{fmtN(ini)}</td>
-                        <td style={{ textAlign: 'right', padding: '8px 10px', color: '#022847' }}>{fmtN(m.desp)}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 10px', color: '#022847' }}>
+                          {fmtN(despTot)}
+                          {ext.desp > 0 && <div style={subExt}>{fmtN(m.desp)} + {fmtN(ext.desp)} ext</div>}
+                        </td>
                         <td style={{ textAlign: 'right', padding: '8px 10px', color: m.bins ? '#0e7490' : '#c9ced4' }}>{m.bins === null ? '—' : fmtN(m.bins)}</td>
                         <td style={{ textAlign: 'right', padding: '8px 10px', fontWeight: 600, color: '#0C447C' }}>{fmtN(m.util)}{m.utilProv ? <span style={{ fontSize: 9.5, fontWeight: 500, color: '#9aa5b1', marginLeft: 4 }}>({fmtN(m.utilProv)} pend)</span> : ''}</td>
-                        <td style={{ textAlign: 'right', padding: '8px 10px', color: m.dev ? '#15803d' : '#c9ced4' }}>{fmtN(m.dev)}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 10px', color: devTot ? '#15803d' : '#c9ced4' }}>
+                          {fmtN(devTot)}
+                          {ext.dev > 0 && <div style={subExt}>{fmtN(m.dev)} + {fmtN(ext.dev)} ext</div>}
+                        </td>
                         <td style={{ textAlign: 'right', padding: '8px 10px', fontWeight: 600, color: falt === null || falt === 0 ? '#c9ced4' : falt < 0 ? '#A32D2D' : '#0D6CB0' }} title={falt > 0 ? 'Devolvieron de más' : ''}>{falt === null ? '—' : falt > 0 ? '+' + fmtN(falt) : fmtN(falt)}</td>
-                        <td style={{ textAlign: 'right', padding: '8px 10px', fontWeight: 700, color: saldo < 0 ? '#A32D2D' : '#022847' }}>{fmtN(saldo)}</td>
+                        <td style={{ textAlign: 'right', padding: '8px 10px', fontWeight: 700, color: saldo < 0 ? '#A32D2D' : '#022847' }}>
+                          {fmtN(saldo)}
+                          {netExt !== 0 && <div style={subExt}>{fmtN(saldoSinExt)} {netExt < 0 ? '−' : '+'} {fmtN(Math.abs(netExt))} ext</div>}
+                        </td>
                         <td style={{ textAlign: 'right', padding: '8px 10px' }}>
                           <input type="number" defaultValue={fis ?? ''} onBlur={e => guardarFisico(c.key, e.target.value)}
                             style={{ width: 72, textAlign: 'right', border: '1px solid #9db8d4', borderRadius: 6, padding: '4px 8px', fontSize: 12 }} />
@@ -1048,6 +1123,61 @@ export default function Materiales({ embed = false }) {
           </div>
           )
         })())}
+
+        {subvista === 'cobro_ext' && (loading ? (
+          <div style={{ textAlign: 'center', padding: 40, color: '#6b7280' }}>Cargando…</div>
+        ) : cobroExt.clientes.length === 0 ? (
+          <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, padding: 32, textAlign: 'center', color: '#6b7280', fontSize: 13 }}>
+            No hay materiales externos registrados en {aguajeSel ? `el aguaje ${aguajeSel.numero}` : 'este aguaje'}. Se registran en el despacho externo, en "Editar transportista".
+          </div>
+        ) : (
+          <div>
+            <div style={{ background: '#022847', borderRadius: '12px 12px 0 0', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ color: '#fff', fontSize: 14, fontWeight: 600 }}>Cobro de materiales externos</div>
+                <div style={{ color: '#B5D4F4', fontSize: 11 }}>Se cobra al cliente · (entregado − devuelto) × tarifa · tarifa editable</div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ color: '#B5D4F4', fontSize: 10 }}>Total general</div>
+                <div style={{ color: '#fde047', fontSize: 18, fontWeight: 700 }}>{fmtUSD(cobroExt.totalGeneral)}</div>
+              </div>
+            </div>
+            {cobroExt.clientes.map(c => (
+              <div key={c.cliente_id} style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderTop: 'none' }}>
+                <div style={{ background: '#E6F1FB', padding: '9px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: '#022847' }}>{c.nombre} <span style={{ fontSize: 11, color: '#0C447C', fontWeight: 400 }}>· {c.nDesp} despacho(s) externo(s)</span></div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: '#022847' }}>{fmtUSD(c.totalCliente)}</div>
+                </div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead><tr style={{ background: '#f4f7fa', color: '#6b7280' }}>
+                    <th style={{ textAlign: 'left', padding: '6px 14px', fontWeight: 500 }}>Material</th>
+                    <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>Entregado</th>
+                    <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>Devuelto</th>
+                    <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>Al aire</th>
+                    <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>Tarifa</th>
+                    <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>A cobrar</th>
+                  </tr></thead>
+                  <tbody>
+                    {c.filas.map(f => (
+                      <tr key={f.key} style={{ borderTop: '0.5px solid #f0f2f5' }}>
+                        <td style={{ padding: '7px 14px', fontWeight: 500 }}>{f.label}</td>
+                        <td style={{ padding: '7px 14px', textAlign: 'right' }}>{fmtN(f.ent)}</td>
+                        <td style={{ padding: '7px 14px', textAlign: 'right', color: f.dev ? '#A32D2D' : '#c9ced4' }}>{fmtN(f.dev)}</td>
+                        <td style={{ padding: '7px 14px', textAlign: 'right', fontWeight: 600, color: f.aire ? '#B45309' : '#c9ced4' }}>{fmtN(f.aire)}</td>
+                        <td style={{ padding: '7px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>$ <input key={`${c.cliente_id}-${f.tcol}`} type="number" step="0.0001" defaultValue={f.tarifa || ''} placeholder="0.0000" onBlur={e => guardarTarifaExt(c.cliente_id, f.tcol, e.target.value)} style={{ width: 64, textAlign: 'right', border: '1px solid #9db8d4', borderRadius: 6, padding: '3px 6px', fontSize: 12 }} /></td>
+                        <td style={{ padding: '7px 14px', textAlign: 'right', fontWeight: 600 }}>{fmtUSD(f.cobro)}</td>
+                      </tr>
+                    ))}
+                    <tr style={{ background: '#e8edf2', fontWeight: 600 }}>
+                      <td colSpan={5} style={{ padding: '7px 14px', textAlign: 'right' }}>Subtotal {c.nombre}</td>
+                      <td style={{ padding: '7px 14px', textAlign: 'right' }}>{fmtUSD(c.totalCliente)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   )
