@@ -268,12 +268,14 @@ export default function Materiales({ embed = false }) {
           const devCol = { bins_total: 'bins_devueltos', sacos_hielo: 'sacos_hielo_devueltos', sellos_cable: 'sellos_cable_devueltos', sellos_plastico: 'sellos_plastico_devueltos', sello_botella: 'sellos_botella_devueltos', fajas: 'fajas_devueltas' }[c.key]
           const usoCol = { sacos_hielo: 'sacos_hielo_usado', sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }[c.key]
           const danCol = { sellos_cable: 'sellos_cable_danados', sellos_plastico: 'sellos_plastico_danados', sello_botella: 'sellos_botella_danados', fajas: 'fajas_danadas' }[c.key]
-          const devF = fid => parseInt(dfRows.find(r => r.finca_id === fid)?.[devCol]) || 0
-          const danF = fid => danCol ? (parseInt(dfRows.find(r => r.finca_id === fid)?.[danCol]) || 0) : 0
+          // Suma TODAS las filas por finca (un despacho puede tener varios transportistas de la misma finca).
+          const usoF = fid => usoCol ? dfRows.filter(r => r.finca_id === fid).reduce((s, r) => s + (parseInt(r[usoCol]) || 0), 0) : 0
+          const devF = fid => dfRows.filter(r => r.finca_id === fid).reduce((s, r) => s + (parseInt(r[devCol]) || 0), 0)
+          const danF = fid => danCol ? dfRows.filter(r => r.finca_id === fid).reduce((s, r) => s + (parseInt(r[danCol]) || 0), 0) : 0
           if (c.key === 'bins_total') {
             fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], gs.filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0), devF(fid), 0))
           } else {
-            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], parseInt(dfRows.find(r => r.finca_id === fid)?.[usoCol]) || 0, devF(fid), danF(fid)))
+            fincasIds.forEach(fid => addFinca(fid, d.fecha, c.key, planF[fid], usoF(fid), devF(fid), danF(fid)))
           }
         })
       } else {
