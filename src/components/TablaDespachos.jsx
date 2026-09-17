@@ -3150,21 +3150,23 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                       // Despachado por finca: bins exacto (guías); los demás no se capturan por finca → reparto entero por lo planificado.
                                       const idsDet = devFincaRows.map(r => r.finca_id)
                                       const pesoPlan = {}; idsDet.forEach(fid => { pesoPlan[fid] = carrosMaritimos.filter(c => c.finca_id === fid).reduce((s, c) => s + (parseInt(c[f.mKey]) || 0), 0) })
-                                      const detalle = mapa ? devFincaRows.map(r => {
-                                        const fid = r.finca_id
+                                      // Agrupar por finca: un despacho puede tener varios transportistas de la misma finca.
+                                      const fidsDet = [...new Set(devFincaRows.map(r => r.finca_id))]
+                                      const detalle = mapa ? fidsDet.map(fid => {
+                                        const rowsFid = devFincaRows.filter(r => r.finca_id === fid)
                                         const planF = pesoPlan[fid]
-                                        // Despachado por finca: bins = guías de la finca; sacos/sellos = lo USADO capturado por finca.
+                                        // Despachado por finca: bins = guías de la finca; sacos/sellos = lo USADO capturado por finca (suma de sus transportistas).
                                         const usoCol = { sacos_hielo: 'sacos_hielo_usado', sellos_cable: 'sellos_cable_usado', sellos_plastico: 'sellos_plastico_usado', sello_botella: 'sello_botella_usado', fajas: 'fajas_usado' }[f.mKey]
                                         const usarUsado = aguajeNuevo
                                         const despF = f.mKey === 'bins_total'
                                           ? dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).flatMap(dt => dt.guias || []).filter(g => g.finca_id === fid).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
-                                          : (usoCol && usarUsado ? (parseInt(r[usoCol]) || 0) : pesoPlan[fid])
+                                          : (usoCol && usarUsado ? rowsFid.reduce((s, r) => s + (parseInt(r[usoCol]) || 0), 0) : pesoPlan[fid])
                                         return {
                                           finca: nombreDeFinca(fid),
                                           plan: planF,
                                           desp: despF,
-                                          dev: mapa.dev ? (parseInt(r[mapa.dev]) || 0) : null,
-                                          dan: mapa.dan ? (parseInt(r[mapa.dan]) || 0) : null,
+                                          dev: mapa.dev ? rowsFid.reduce((s, r) => s + (parseInt(r[mapa.dev]) || 0), 0) : null,
+                                          dan: mapa.dan ? rowsFid.reduce((s, r) => s + (parseInt(r[mapa.dan]) || 0), 0) : null,
                                         }
                                       }).filter(x => (x.dev || 0) > 0 || (x.dan || 0) > 0 || (x.plan || 0) > 0) : []
                                       const key = `${d.id}|${f.mKey}`
