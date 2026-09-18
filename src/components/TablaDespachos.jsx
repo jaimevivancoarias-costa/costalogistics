@@ -3074,7 +3074,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                               const ent = parseInt(me[c.ent]) || 0
                               const dev = parseInt(me[c.dev]) || 0
                               const dan = parseInt(me[c.dan]) || 0
-                              return { label: c.label, plan, ent, dev, dan, dif: plan - ent - dev - dan }
+                              return { label: c.label, plan, ent, dev, dan, dif: plan - ent }
                             }).filter(f => f.plan || f.ent || f.dev || f.dan)
                             if (!filasE.length) return null
                             const hayDif = filasE.some(f => f.dif !== 0)
