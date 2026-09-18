@@ -754,7 +754,7 @@ export default function Materiales({ embed = false }) {
 
         {subvista === 'materiales' && (loading ? (
           <div style={{ padding: 60, textAlign: 'center', color: '#6b7280' }}>Cargando materiales…</div>
-        ) : !finalRows.length ? (
+        ) : (!finalRows.length && !matExtMateriales) ? (
           <div style={{ padding: 60, textAlign: 'center', color: '#6b7280', background: '#fff', borderRadius: 12, border: '1px solid #eee' }}>
             No hay materiales registrados para {nombreCliente} en {aguajeSel ? `el aguaje ${aguajeSel.numero}` : 'este aguaje'}.
           </div>
@@ -766,7 +766,7 @@ export default function Materiales({ embed = false }) {
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, tableLayout: 'fixed' }}>
               <colgroup>
-                <col style={{ width: '34%' }} /><col style={{ width: '16%' }} /><col style={{ width: '16%' }} /><col style={{ width: '16%' }} /><col style={{ width: '18%' }} />
+                <col style={{ width: '28%' }} /><col style={{ width: '14%' }} /><col style={{ width: '14%' }} /><col style={{ width: '14%' }} /><col style={{ width: '14%' }} /><col style={{ width: '16%' }} />
               </colgroup>
               <thead>
                 <tr style={{ background: '#eef4fa', color: '#0C447C' }}>
@@ -774,6 +774,7 @@ export default function Materiales({ embed = false }) {
                   <th style={thNum}>Planif.</th>
                   <th style={thNum}>Despach.</th>
                   <th style={thNum}>Devuelto</th>
+                  <th style={thNum}>Dañado</th>
                   <th style={{ ...thNum, paddingRight: 16 }}>Al aire</th>
                 </tr>
               </thead>
@@ -786,7 +787,7 @@ export default function Materiales({ embed = false }) {
                     <Fragment key={fecha}>
                       <tr onClick={() => toggle(fecha)}
                         style={{ background: '#dfeaf5', cursor: 'pointer', borderTop: '1px solid #b9cde0' }}>
-                        <td colSpan={5} style={{ padding: '7px 16px', fontSize: 12, fontWeight: 500, color: '#022847' }}>
+                        <td colSpan={6} style={{ padding: '7px 16px', fontSize: 12, fontWeight: 500, color: '#022847' }}>
                           <span style={{ display: 'inline-block', width: 14, transform: abierto ? 'rotate(90deg)' : 'none' }}>▸</span>
                           <span style={{ marginLeft: 6 }}>{fmtFecha(fecha)}</span>
                           {!abierto && (
@@ -805,6 +806,7 @@ export default function Materiales({ embed = false }) {
                           <td style={cellP}>{m.plan ? fmtN(m.plan) : '·'}</td>
                           <td style={cellD}>{m.desp ? fmtN(m.desp) : '·'}</td>
                           <td style={cellV(m.dev)}>{m.dev ? fmtN(m.dev) : '—'}</td>
+                          <td style={{ textAlign: 'right', padding: '6px 12px', color: '#c9ced4' }}>—</td>
                           <td style={cellA(sinAire ? 0 : aire)}>{sinAire ? '—' : (aire ? fmtN(aire) : '0')}</td>
                         </tr>
                         )
@@ -813,9 +815,10 @@ export default function Materiales({ embed = false }) {
                   )
                 })}
 
+                {!!finalRows.length && (
                 <tr style={{ background: '#064979' }}>
-                  <td colSpan={5} style={{ padding: '9px 16px', fontSize: 13, fontWeight: 500, color: '#fff' }}>Σ  TOTAL FINAL — {nombreCliente}</td>
-                </tr>
+                  <td colSpan={6} style={{ padding: '9px 16px', fontSize: 13, fontWeight: 500, color: '#fff' }}>Σ  TOTAL FINAL — {nombreCliente}</td>
+                </tr>)}
                 {finalRows.filter(m => matFiltrado(m.key)).map(m => {
                   const sinAire = m.key === 'fajas'
                   const aire = m.plan - m.desp - m.dev
@@ -825,46 +828,30 @@ export default function Materiales({ embed = false }) {
                     <td style={{ ...cellP, padding: '8px 12px', fontWeight: 500 }}>{fmtN(m.plan)}</td>
                     <td style={{ ...cellD, padding: '8px 12px' }}>{fmtN(m.desp)}</td>
                     <td style={{ ...cellV(m.dev), padding: '8px 12px' }}>{m.dev ? fmtN(m.dev) : '—'}</td>
+                    <td style={{ textAlign: 'right', padding: '8px 12px', color: '#c9ced4' }}>—</td>
                     <td style={{ ...cellA(sinAire ? 0 : aire), padding: '8px 16px' }}>{sinAire ? '—' : (aire ? fmtN(aire) : '0')}</td>
                   </tr>
                   )
                 })}
-              </tbody>
-            </table>
-          </div>
-        ))}
-
-        {/* Materiales EXTERNOS (CostaMarket) — se muestran aparte, son material tuyo */}
-        {subvista === 'materiales' && matExtMateriales && (
-          <div style={{ background: '#fff', border: '0.5px solid #97C459', borderRadius: 12, overflow: 'hidden', marginTop: 16 }}>
-            <div style={{ background: '#27500A', color: '#fff', padding: '9px 16px' }}>
-              <div style={{ fontSize: 13.5, fontWeight: 600 }}>Materiales externos (CostaMarket)</div>
-              <div style={{ fontSize: 11, opacity: 0.85 }}>Material puesto por CostaMarket en despachos externos · Al aire = Planificado − Entregado − Devuelto − Dañado</div>
-            </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-              <thead><tr style={{ background: '#EAF3DE', color: '#27500A' }}>
-                <th style={{ textAlign: 'left', padding: '6px 16px', fontWeight: 500 }}>Material</th>
-                <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Planificado</th>
-                <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Entregado</th>
-                <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Devuelto</th>
-                <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Dañado</th>
-                <th style={{ textAlign: 'right', padding: '6px 16px', fontWeight: 500 }}>Al aire</th>
-              </tr></thead>
-              <tbody>
-                {matExtMateriales.map(f => (
-                  <tr key={f.label} style={{ borderTop: '0.5px solid #f0f2f5' }}>
-                    <td style={{ padding: '8px 16px', fontWeight: 500 }}>{f.label}</td>
+                {matExtMateriales && (
+                  <tr style={{ background: '#27500A' }}>
+                    <td colSpan={6} style={{ padding: '9px 16px', fontSize: 13, fontWeight: 500, color: '#fff' }}>Material puesto por CostaMarket (externos)</td>
+                  </tr>
+                )}
+                {(matExtMateriales || []).map(f => (
+                  <tr key={'ext' + f.label} style={{ background: '#f4f9ee', borderTop: '0.5px solid #e5e7eb' }}>
+                    <td style={{ padding: '8px 16px', fontWeight: 500 }}>{f.label} <span style={{ fontSize: 9.5, background: '#EAF3DE', color: '#27500A', padding: '1px 6px', borderRadius: 20, fontWeight: 600 }}>ext</span></td>
                     <td style={{ ...cellP, padding: '8px 12px', fontWeight: 500 }}>{fmtN(f.plan)}</td>
                     <td style={{ ...cellD, padding: '8px 12px' }}>{fmtN(f.desp)}</td>
                     <td style={{ ...cellV(f.dev), padding: '8px 12px' }}>{f.dev ? fmtN(f.dev) : '—'}</td>
-                    <td style={{ padding: '8px 12px', textAlign: 'right', color: f.dan ? '#b45309' : '#c9ced4' }}>{f.dan ? fmtN(f.dan) : '—'}</td>
+                    <td style={{ textAlign: 'right', padding: '8px 12px', color: f.dan ? '#b45309' : '#c9ced4' }}>{f.dan ? fmtN(f.dan) : '—'}</td>
                     <td style={{ ...cellA(f.aire), padding: '8px 16px' }}>{f.aire ? fmtN(f.aire) : '0'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
+        ))}
 
         {/* ── Panel: Cobro de devoluciones por finca ── */}
         {subvista === 'cobro' && (loading ? (
