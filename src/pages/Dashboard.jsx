@@ -22,6 +22,64 @@ const colorCumpl = pct => {
   return p >= 85 ? '#15803d' : p >= 70 ? '#d97706' : '#dc2626'
 }
 
+// Materiales externos: columnas + tarifa por defecto + precio (concepto de precios_materiales).
+const MAT_EXT_PL = [
+  { ent: 'sacos_hielo_entregado',     dev: 'sacos_hielo_devuelto',     dan: 'sacos_hielo_danado',     danCobra: 'sacos_hielo_danado_cobra',     tcol: 'sacos_hielo',     def: 0.80, pcio: 'sacos_hielo' },
+  { ent: 'sellos_cable_entregado',    dev: 'sellos_cable_devuelto',    dan: 'sellos_cable_danado',    danCobra: 'sellos_cable_danado_cobra',    tcol: 'sellos_cable',    def: 0.28, pcio: 'sellos_cable' },
+  { ent: 'sellos_plastico_entregado', dev: 'sellos_plastico_devuelto', dan: 'sellos_plastico_danado', danCobra: 'sellos_plastico_danado_cobra', tcol: 'sellos_plastico', def: 0.11, pcio: 'sellos_plastico' },
+  { ent: 'sellos_botella_entregado',  dev: 'sellos_botella_devuelto',  dan: 'sellos_botella_danado',  danCobra: 'sellos_botella_danado_cobra',  tcol: 'sellos_botella',  def: 0.42, pcio: 'sellos_botella' },
+  { ent: 'meta_entregado',            dev: 'meta_devuelto',            dan: 'meta_danado',            danCobra: 'meta_danado_cobra',            tcol: 'meta',            def: 0,    pcio: 'metabisulfito' },
+  { ent: 'sal_entregada',             dev: 'sal_devuelta',             dan: 'sal_danado',             danCobra: 'sal_danado_cobra',             tcol: 'sal',             def: 0,    pcio: null },
+]
+
+// P&L de los despachos EXTERNOS por cliente. Ingreso = cobro materiales (ent−dev−dañado_no_cobrado)×tarifa + flete (lbs×tarifa_externa).
+// Costo = material (entregado×precio) + transporte propio (liq, no logística cliente). Utilidad → Avaloil; materiales → CostaMarket.
+function plExterno(despsExt, guias, dts, liqs, matExtData, tarifasExt, preciosMap) {
+  const pctAdmin = (preciosMap.gastos_admin || 0) / 100
+  const dtById = {}; dts.forEach(x => { dtById[x.id] = x })
+  const meByDesp = {}; (matExtData || []).forEach(r => { meByDesp[r.despacho_id] = r })
+  const byCliente = {}
+  despsExt.forEach(d => { (byCliente[d.cliente_id] = byCliente[d.cliente_id] || []).push(d) })
+  const out = {}
+  Object.entries(byCliente).forEach(([cid, desps]) => {
+    const ids = new Set(desps.map(d => d.id))
+    const gC = (guias || []).filter(g => ids.has(g.despacho_id))
+    const liqC = (liqs || []).filter(l => ids.has(l.despacho_id))
+    const tarExt = (tarifasExt || []).find(t => t.cliente_id === cid) || {}
+    // Flete = Σ lbs_recibidas × tarifa_externa (solo choferes propios, no logística cliente)
+    let flete = 0
+    gC.forEach(g => {
+      const dtG = dtById[g.despacho_transportista_id]
+      if (!dtG || dtG.es_logistica_cliente) return
+      flete += (g.lbs_recibidas || 0) * (parseFloat(dtG.tarifa_externa) || 0)
+    })
+    // Cobro y costo de materiales
+    let cobroMat = 0, costoMat = 0
+    desps.forEach(d => {
+      const me = meByDesp[d.id]; if (!me) return
+      MAT_EXT_PL.forEach(m => {
+        const ent = parseFloat(me[m.ent]) || 0, dev = parseFloat(me[m.dev]) || 0, dan = parseFloat(me[m.dan]) || 0
+        const cobrable = Math.max(0, ent - dev - (me[m.danCobra] ? 0 : dan))
+        const tv = tarExt[m.tcol]
+        const tarifa = (tv === null || tv === undefined || tv === '') ? m.def : parseFloat(tv)
+        cobroMat += cobrable * (tarifa || 0)
+        if (m.pcio) costoMat += ent * (preciosMap[m.pcio] || 0)
+      })
+    })
+    // Transporte propio (costo): liquidaciones cuyo transportista NO es logística cliente
+    const costoTransp = liqC.reduce((s, l) => {
+      const dtL = dts.find(x => x.despacho_id === l.despacho_id && x.transportista_id === l.transportista_id)
+      if (dtL && dtL.es_logistica_cliente) return s
+      return s + (l.total_pagar || 0)
+    }, 0)
+    const ingreso = cobroMat + flete
+    const admin = ingreso * pctAdmin
+    const utilidad = ingreso - costoMat - costoTransp - admin
+    out[cid] = { ingreso, cobroMat, flete, costoMat, costoTransp, admin, utilidad, cm: costoMat, av: utilidad + costoTransp, total_general: costoMat + costoTransp + utilidad }
+  })
+  return out
+}
+
 export default function Dashboard() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -37,6 +95,8 @@ export default function Dashboard() {
   const [tarifas, setTarifas] = useState([])
   const [clientes, setClientes] = useState([])
   const [precios, setPrecios] = useState([])
+  const [matExtDash, setMatExtDash] = useState([])       // materiales_externos del aguaje (detalle)
+  const [tarifasExtDash, setTarifasExtDash] = useState([]) // tarifas_materiales_externos del aguaje (detalle)
   const [ytdData, setYtdData] = useState([])
   // Operacional — guías expandidas
   const [despExpandido, setDespExpandido] = useState(null)
@@ -86,18 +146,24 @@ export default function Dashboard() {
       const ids = desps.map(d => d.id)
       let tq = supabaseCL.from('tarifas_cliente_aguaje').select('*')
       tq = aguajeId === 'TODOS' ? tq.in('aguaje_id', idsAgAnio) : tq.eq('aguaje_id', aguajeId)
-      const [g, dt, liq, { data: tar }] = await Promise.all([
+      let teq = supabaseCL.from('tarifas_materiales_externos').select('*')
+      teq = aguajeId === 'TODOS' ? teq.in('aguaje_id', idsAgAnio) : teq.eq('aguaje_id', aguajeId)
+      const [g, dt, liq, { data: tar }, meRes, teRes] = await Promise.all([
         fetchIn('guias', '*, fincas(id, nombre, zona), piscinas(numero), despacho_transportistas(transportistas(placa, chofer_nombre))', ids),
         fetchIn('despacho_transportistas', '*, tipo', ids),
         fetchIn('liquidacion_despacho', '*, transportistas(chofer_nombre, placa)', ids),
         tq.limit(100000),
+        supabaseCL.from('materiales_externos').select('*').in('despacho_id', ids),
+        teq.limit(100000),
       ])
       setGuias(g)
       setDts(dt)
       setLiqs(liq)
       setTarifas(tar || [])
+      setMatExtDash(meRes?.data || [])
+      setTarifasExtDash(teRes?.data || [])
     } else {
-      setGuias([]); setDts([]); setLiqs([]); setTarifas([])
+      setGuias([]); setDts([]); setLiqs([]); setTarifas([]); setMatExtDash([]); setTarifasExtDash([])
     }
     setLoading(false)
   }
@@ -184,7 +250,7 @@ export default function Dashboard() {
         ingreso_bruto += ib
         utilidad += util
         total_materiales += mat
-        total_cm += util * 0.5 + mat + izaje_t
+        total_cm += util * 0.5 + mat + izaje_t + mar_cm   // CostaMarket = terrestre + marítimo Jambelí
         total_av += util * 0.5 + transp
         total_pacific += mar_pac
         maritimo_cm_total += mar_cm
@@ -218,10 +284,13 @@ export default function Dashboard() {
     const esExterno = cid => !!clientes.find(c => c.id === cid)?.externo
     const externoDespIds = new Set(despachos.filter(d => esExterno(d.cliente_id)).map(d => d.id))
     const despPendientes = despachos.filter(d => d.estado !== 'finalizado' && !esExterno(d.cliente_id))
+    // P&L de despachos con logística externa (tipo_despacho='externo') de clientes NO marcados externo → se integran al P&L del cliente.
+    const plExt = plExterno(despachos.filter(d => d.tipo_despacho === 'externo' && !esExterno(d.cliente_id)), guias, dts, liqs, matExtDash, tarifasExtDash, preciosMap)
 
     const porCliente = clienteIds.map(clienteId => {
       const cliente = clientes.find(c => c.id === clienteId)
-      const despsC = despachos.filter(d => d.cliente_id === clienteId)
+      // Los externos NO entran al P&L terrestre normal; se suman aparte con plExt.
+      const despsC = despachos.filter(d => d.cliente_id === clienteId && d.tipo_despacho !== 'externo')
       const despIdsC = despsC.map(d => d.id)
       const tarifa = tarifas.find(t => t.cliente_id === clienteId)
       const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
@@ -283,10 +352,19 @@ export default function Dashboard() {
       })
       const maritimo_cm = maritimoDetalle.filter(z => z.zona === 'Jambeli').reduce((s, z) => s + z.total, 0)
       const maritimo_pacific = maritimoDetalle.filter(z => z.zona === 'Puna').reduce((s, z) => s + z.total, 0)
-      const total_cm = utilidad * 0.5 + total_materiales + izaje_total
-      const total_av = utilidad * 0.5 + total_transporte
+      const total_cm_int = utilidad * 0.5 + total_materiales + izaje_total + maritimo_cm   // CostaMarket = terrestre + marítimo Jambelí
+      const total_av_int = utilidad * 0.5 + total_transporte
       const total_pacific = maritimo_pacific
-      const total_general = total_cm + total_av + maritimo_cm + maritimo_pacific
+      // Sumar el P&L externo del cliente (utilidad → Avaloil; materiales → CostaMarket)
+      const pe = plExt[clienteId] || { ingreso: 0, costoMat: 0, costoTransp: 0, admin: 0, utilidad: 0, cm: 0, av: 0, total_general: 0 }
+      const ingreso_bruto_f = ingreso_bruto + pe.ingreso
+      const total_materiales_f = total_materiales + pe.costoMat
+      const total_transporte_f = total_transporte + pe.costoTransp
+      const gastos_admin_f = gastos_admin + pe.admin
+      const utilidad_f = utilidad + pe.utilidad
+      const total_cm = total_cm_int + pe.cm
+      const total_av = total_av_int + pe.av
+      const total_general = total_cm + total_av + maritimo_pacific
 
       // Liquidaciones por fecha
       const liqPorFecha = {}
@@ -310,10 +388,10 @@ export default function Dashboard() {
       return {
         cliente, tarifa_t, tarifa_m, cant,
         lbs_programadas, lbs_recibidas, bins_total,
-        ingreso_bruto, total_materiales, total_transporte,
-        gastos_admin, utilidad,
+        ingreso_bruto: ingreso_bruto_f, total_materiales: total_materiales_f, total_transporte: total_transporte_f,
+        gastos_admin: gastos_admin_f, utilidad: utilidad_f,
         total_cm, total_av, total_pacific, total_general,
-        maritimo_cm, maritimo_pacific,
+        maritimo_cm, maritimo_pacific, ext: pe,
         liqPorFecha: Object.values(liqPorFecha).sort((a, b) => a.fecha.localeCompare(b.fecha)),
       }
     })
