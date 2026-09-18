@@ -502,8 +502,8 @@ function TablaPorFinca({ titulo, sub, pal, fincas, valores, onSet, materiales })
 // Materiales que CostaMarket puede poner en un despacho EXTERNO (cliente). Se guardan APARTE en materiales_externos.
 // Se cobran en su propio reporte (al cliente) y descuentan del inventario. NO tocan las tablas internas.
 const MAT_EXT = [
-  { key: 'sacos_hielo', label: 'Sacos hielo', ent: 'sacos_hielo_entregado', dev: 'sacos_hielo_devuelto', dan: 'sacos_hielo_danado', danCobra: 'sacos_hielo_danado_cobra', cliEnt: 'sacos_hielo_cli_ent', cliDev: 'sacos_hielo_cli_dev' },
-  { key: 'sellos_cable', label: 'Sellos cable', ent: 'sellos_cable_entregado', dev: 'sellos_cable_devuelto', dan: 'sellos_cable_danado', danCobra: 'sellos_cable_danado_cobra', cliEnt: 'sellos_cable_cli_ent', cliDev: 'sellos_cable_cli_dev' },
+  { key: 'sacos_hielo', label: 'Sacos hielo', auto: 'sacos', ent: 'sacos_hielo_entregado', dev: 'sacos_hielo_devuelto', dan: 'sacos_hielo_danado', danCobra: 'sacos_hielo_danado_cobra', cliEnt: 'sacos_hielo_cli_ent', cliDev: 'sacos_hielo_cli_dev' },
+  { key: 'sellos_cable', label: 'Sellos cable', auto: 'cable', ent: 'sellos_cable_entregado', dev: 'sellos_cable_devuelto', dan: 'sellos_cable_danado', danCobra: 'sellos_cable_danado_cobra', cliEnt: 'sellos_cable_cli_ent', cliDev: 'sellos_cable_cli_dev' },
   { key: 'sellos_plastico', label: 'Sellos plástico', ent: 'sellos_plastico_entregado', dev: 'sellos_plastico_devuelto', dan: 'sellos_plastico_danado', danCobra: 'sellos_plastico_danado_cobra', cliEnt: 'sellos_plastico_cli_ent', cliDev: 'sellos_plastico_cli_dev' },
   { key: 'sello_botella', label: 'Sellos botella', ent: 'sellos_botella_entregado', dev: 'sellos_botella_devuelto', dan: 'sellos_botella_danado', danCobra: 'sellos_botella_danado_cobra', cliEnt: 'sellos_botella_cli_ent', cliDev: 'sellos_botella_cli_dev' },
   { key: 'meta', label: 'Metabisulfito', ent: 'meta_entregado', dev: 'meta_devuelto', dan: 'meta_danado', danCobra: 'meta_danado_cobra', cliEnt: 'meta_cli_ent', cliDev: 'meta_cli_dev' },
@@ -525,62 +525,94 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         m[x.ent] = data[x.ent] ?? ''; m[x.dev] = data[x.dev] ?? ''; m[x.dan] = data[x.dan] ?? ''
         m[x.danCobra] = !!data[x.danCobra]
         m[x.cliEnt] = data[x.cliEnt] ?? ''; m[x.cliDev] = data[x.cliDev] ?? ''
+        // Ya guardado: respetar el valor tal cual (modo Man), no recalcular por bins.
+        if (x.auto) { m[`${x.ent}__man`] = true; m[`${x.cliEnt}__man`] = true }
       })
       setMatExt(m)
     })()
     return () => { vivo = false }
   }, [])
+  const binsExtActual = () => transportistaExistente
+    ? (guias || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
+    : (bloques || []).reduce((s, b) => s + (b.guias || []).reduce((ss, g) => ss + (parseInt(g.bins) || 0), 0), 0)
+  const autoValExt = (m, bins) => m.auto === 'sacos' ? bins * multiplicador : m.auto === 'cable' ? bins * 4 : 0
+  const entEfExt = (m, manualCol, valCol, bins) => (m.auto && !matExt[manualCol]) ? autoValExt(m, bins) : (parseFloat(matExt[valCol]) || 0)
   async function guardarMatExt() {
     if (!esExternoMat) return
     const n = v => parseFloat(v) || 0
+    const bins = binsExtActual()
     const payload = { despacho_id: despacho.id }
     MAT_EXT.forEach(x => {
-      payload[x.ent] = n(matExt[x.ent]); payload[x.dev] = n(matExt[x.dev]); payload[x.dan] = n(matExt[x.dan])
+      payload[x.ent] = entEfExt(x, `${x.key}_manual`, x.ent, bins)
+      payload[x.cliEnt] = entEfExt(x, `${x.key}_cli_manual`, x.cliEnt, bins)
+      payload[x.dev] = n(matExt[x.dev]); payload[x.dan] = n(matExt[x.dan])
       payload[x.danCobra] = !!matExt[x.danCobra]
-      payload[x.cliEnt] = n(matExt[x.cliEnt]); payload[x.cliDev] = n(matExt[x.cliDev])
+      payload[x.cliDev] = n(matExt[x.cliDev])
     })
     await supabaseCL.from('materiales_externos').upsert(payload, { onConflict: 'despacho_id' })
   }
   function renderMatExtSection() {
+    const bins = binsExtActual()
+    const multBtns = (
+      <div style={{ display: 'flex', gap: 6 }}>
+        {[[22, 'Fría ×22'], [23, 'Caliente ×23']].map(([v, l]) => (
+          <button key={v} type="button" onClick={() => setMultiplicador(v)} style={{ padding: '3px 10px', borderRadius: 20, border: 'none', cursor: 'pointer', fontSize: 11, background: multiplicador === v ? '#022847' : '#e5e7eb', color: multiplicador === v ? '#fff' : '#374151' }}>{l}</button>
+        ))}
+      </div>
+    )
+    const card = (m, entCol, devCol, opts = {}) => {
+      const { danCol, danCobraCol, color = '#27500A' } = opts
+      const esAuto = !!m.auto
+      const manualCol = `${entCol}__man`
+      const man = !!matExt[manualCol]
+      const autoNow = autoValExt(m, bins)
+      const showDan = !!danCol
+      return (
+        <div key={entCol} style={{ background: '#fff', border: `0.5px solid ${opts.bd || '#C0DD97'}`, borderRadius: '8px', padding: '9px 11px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div style={{ fontSize: '12px', fontWeight: '600', color }}>{m.label}{esAuto && !man && <span style={{ fontSize: 9, color: '#9ca3af', marginLeft: 5 }}>auto {m.auto === 'sacos' ? `×${multiplicador}` : '×4'}</span>}</div>
+            {esAuto && (
+              <div style={{ display: 'flex', gap: 3 }}>
+                {['auto', 'man'].map(mode => {
+                  const active = mode === 'man' ? man : !man
+                  return <button key={mode} type="button" onClick={() => { if (mode === 'man') { setMatExtVal(manualCol, true); if (matExt[entCol] === undefined || matExt[entCol] === '') setMatExtVal(entCol, String(autoNow)) } else setMatExtVal(manualCol, false) }} style={{ fontSize: 9, padding: '2px 7px', borderRadius: 10, border: 'none', cursor: 'pointer', background: active ? '#022847' : '#e5e7eb', color: active ? '#fff' : '#6b7280' }}>{mode === 'man' ? 'Man' : 'Auto'}</button>
+                })}
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: showDan ? 'repeat(3, 1fr)' : '1fr 1fr', gap: '6px' }}>
+            <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Entregado</label>
+              {esAuto && !man
+                ? <div style={{ ...inp, background: '#f3f4f6', color: '#6b7280' }}>{autoNow}</div>
+                : <input type="number" inputMode="numeric" style={inp} value={matExt[entCol] ?? ''} onChange={e => setMatExtVal(entCol, e.target.value)} />}
+            </div>
+            <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Devuelto</label><input type="number" inputMode="numeric" style={inp} value={matExt[devCol] ?? ''} onChange={e => setMatExtVal(devCol, e.target.value)} /></div>
+            {showDan && <div><label style={{ display: 'block', fontSize: '10px', color: '#b45309', marginBottom: '2px' }}>Dañado</label><input type="number" inputMode="numeric" style={{ ...inp, borderColor: '#f0c98a' }} value={matExt[danCol] ?? ''} onChange={e => setMatExtVal(danCol, e.target.value)} /></div>}
+          </div>
+          {showDan && (parseFloat(matExt[danCol]) || 0) > 0 && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', fontSize: '11px', color: '#b45309', cursor: 'pointer' }}>
+              <input type="checkbox" checked={!!matExt[danCobraCol]} onChange={e => setMatExtVal(danCobraCol, e.target.checked)} />
+              Cobrar el dañado al cliente
+            </label>
+          )}
+        </div>
+      )
+    }
     return (
       <div style={{ marginBottom: '12px' }}>
-        <div style={{ background: '#EAF3DE', border: '0.5px solid #97C459', borderRadius: '10px', padding: '14px', marginBottom: '10px' }}>
-          <div style={{ fontSize: '13px', fontWeight: '600', color: '#27500A', marginBottom: '2px' }}>Materiales puestos por CostaMarket</div>
-          <div style={{ fontSize: '11px', color: '#3B6D11', marginBottom: '12px' }}>Material tuyo (salió de tu bodega). Se cobra al cliente aparte y descuenta del inventario. El dañado baja del inventario; por defecto no se cobra (marca "cobrar" si aplica).</div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>{multBtns}</div>
+        <EditSeccion titulo="Materiales puestos por CostaMarket" color="#27500A">
+          <div style={{ fontSize: '11px', color: '#3B6D11', marginBottom: '10px' }}>Material tuyo (salió de tu bodega). Se cobra al cliente aparte y descuenta del inventario. El dañado baja del inventario; por defecto no se cobra.</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
-            {MAT_EXT.map(m => (
-              <div key={m.key} style={{ background: '#fff', border: '0.5px solid #C0DD97', borderRadius: '8px', padding: '9px 11px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '600', color: '#27500A', marginBottom: '6px' }}>{m.label}</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
-                  <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Entregado</label><input type="number" inputMode="numeric" style={inp} value={matExt[m.ent] ?? ''} onChange={e => setMatExtVal(m.ent, e.target.value)} /></div>
-                  <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Devuelto</label><input type="number" inputMode="numeric" style={inp} value={matExt[m.dev] ?? ''} onChange={e => setMatExtVal(m.dev, e.target.value)} /></div>
-                  <div><label style={{ display: 'block', fontSize: '10px', color: '#b45309', marginBottom: '2px' }}>Dañado</label><input type="number" inputMode="numeric" style={{ ...inp, borderColor: '#f0c98a' }} value={matExt[m.dan] ?? ''} onChange={e => setMatExtVal(m.dan, e.target.value)} /></div>
-                </div>
-                {(parseFloat(matExt[m.dan]) || 0) > 0 && (
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', fontSize: '11px', color: '#b45309', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={!!matExt[m.danCobra]} onChange={e => setMatExtVal(m.danCobra, e.target.checked)} />
-                    Cobrar el dañado al cliente
-                  </label>
-                )}
-              </div>
-            ))}
+            {MAT_EXT.map(m => card(m, m.ent, m.dev, { danCol: m.dan, danCobraCol: m.danCobra, color: '#27500A', bd: '#C0DD97' }))}
           </div>
-        </div>
-        <div style={{ background: '#f1f5f9', border: '0.5px solid #cbd5e1', borderRadius: '10px', padding: '14px' }}>
-          <div style={{ fontSize: '13px', fontWeight: '600', color: '#334155', marginBottom: '2px' }}>Material del cliente (solo control)</div>
-          <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '12px' }}>Material que NO es tuyo (lo puso el cliente). Solo se registra para control — no se cobra ni toca tu inventario.</div>
+        </EditSeccion>
+        <EditSeccion titulo="Material del cliente (solo control)" color="#334155">
+          <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '10px' }}>Material que NO es tuyo (lo puso el cliente). Solo control — no se cobra ni toca tu inventario.</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
-            {MAT_EXT.map(m => (
-              <div key={m.key} style={{ background: '#fff', border: '0.5px solid #e2e8f0', borderRadius: '8px', padding: '9px 11px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '600', color: '#334155', marginBottom: '6px' }}>{m.label}</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Entregado</label><input type="number" inputMode="numeric" style={inp} value={matExt[m.cliEnt] ?? ''} onChange={e => setMatExtVal(m.cliEnt, e.target.value)} /></div>
-                  <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Devuelto</label><input type="number" inputMode="numeric" style={inp} value={matExt[m.cliDev] ?? ''} onChange={e => setMatExtVal(m.cliDev, e.target.value)} /></div>
-                </div>
-              </div>
-            ))}
+            {MAT_EXT.map(m => card(m, m.cliEnt, m.cliDev, { color: '#334155', bd: '#e2e8f0' }))}
           </div>
-        </div>
+        </EditSeccion>
       </div>
     )
   }
@@ -1704,6 +1736,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   const [maritimoPorDespacho, setMaritimoPorDespacho] = useState({})
   const [choferesMaritimosPorDespacho, setChoferesMaritimosPorDespacho] = useState({})
   const [carrosMaritimosPorDespacho, setCarrosMaritimosPorDespacho] = useState({})
+  const [matExtPorDespacho, setMatExtPorDespacho] = useState({})
   const [agregandoMaritimo, setAgregandoMaritimo] = useState(null)
   const [agregandoChofer, setAgregandoChofer] = useState(null)
   const [editandoGabarra, setEditandoGabarra] = useState(null)
@@ -1850,6 +1883,8 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       setChoferesMaritimosPorDespacho(choferesMap)
       setLogisticaPropiaData(logisticaMap)
       setCarrosMaritimosPorDespacho(carrosMap)
+      const { data: matExtRaw } = await supabaseCL.from('materiales_externos').select('*').in('despacho_id', ids)
+      const matExtMap = {}; (matExtRaw || []).forEach(r => { matExtMap[r.despacho_id] = r }); setMatExtPorDespacho(matExtMap)
       const { data: liqsRaw } = await supabaseCL.from('liquidacion_despacho').select(`*`).in('despacho_id', ids)
       const liqs = (liqsRaw || []).map(l => ({
         ...l,
@@ -3022,7 +3057,59 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                             })}
                           </div>
 
+                          {/* Conciliación de MATERIALES EXTERNOS (solo material de CostaMarket) */}
+                          {d.tipo_despacho === 'externo' && matExtPorDespacho[d.id] && (() => {
+                            const me = matExtPorDespacho[d.id]
+                            const carros = (carrosMaritimosPorDespacho[d.id] || [])
+                            const camposE = [
+                              { label: 'Sacos hielo', plan: 'sacos_hielo', ent: 'sacos_hielo_entregado', dev: 'sacos_hielo_devuelto', dan: 'sacos_hielo_danado' },
+                              { label: 'Sellos cable', plan: 'sellos_cable', ent: 'sellos_cable_entregado', dev: 'sellos_cable_devuelto', dan: 'sellos_cable_danado' },
+                              { label: 'Sellos plástico', plan: 'sellos_plastico', ent: 'sellos_plastico_entregado', dev: 'sellos_plastico_devuelto', dan: 'sellos_plastico_danado' },
+                              { label: 'Sellos botella', plan: 'sello_botella', ent: 'sellos_botella_entregado', dev: 'sellos_botella_devuelto', dan: 'sellos_botella_danado' },
+                              { label: 'Metabisulfito', plan: 'meta_entregado', ent: 'meta_entregado', dev: 'meta_devuelto', dan: 'meta_danado' },
+                              { label: 'Sal', plan: 'sal_entregada', ent: 'sal_entregada', dev: 'sal_devuelta', dan: 'sal_danado' },
+                            ]
+                            const filasE = camposE.map(c => {
+                              const plan = carros.reduce((s, x) => s + (parseInt(x[c.plan]) || 0), 0)
+                              const ent = parseInt(me[c.ent]) || 0
+                              const dev = parseInt(me[c.dev]) || 0
+                              const dan = parseInt(me[c.dan]) || 0
+                              return { label: c.label, plan, ent, dev, dan, dif: plan - ent - dev - dan }
+                            }).filter(f => f.plan || f.ent || f.dev || f.dan)
+                            if (!filasE.length) return null
+                            const hayDif = filasE.some(f => f.dif !== 0)
+                            return (
+                              <div style={{ marginTop: '16px', marginBottom: '16px', background: '#fff', border: `0.5px solid ${hayDif ? '#fca5a5' : '#86efac'}`, borderRadius: '10px', overflow: 'hidden' }}>
+                                <div style={{ padding: '10px 14px', background: hayDif ? '#fef2f2' : '#f0fdf4' }}>
+                                  <div style={{ fontSize: '12px', fontWeight: '600', color: hayDif ? '#dc2626' : '#15803d', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                    {hayDif ? '⚠ Conciliación materiales externos (CostaMarket) — hay diferencias' : '✓ Conciliación materiales externos (CostaMarket) — cuadra'}
+                                  </div>
+                                </div>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                                  <thead><tr style={{ background: '#f9fafb' }}>
+                                    {['Material', 'Planificado', 'Entregado', 'Devuelto', 'Dañado', 'Diferencia'].map((h, i) => (
+                                      <th key={i} style={{ padding: '8px 14px', textAlign: i === 0 ? 'left' : 'right', fontWeight: '500', color: '#6b7280', fontSize: '11px', borderBottom: '0.5px solid #e5e7eb' }}>{h}</th>
+                                    ))}
+                                  </tr></thead>
+                                  <tbody>
+                                    {filasE.map((f, i) => (
+                                      <tr key={i} style={{ borderBottom: '0.5px solid #f3f4f6', background: f.dif !== 0 ? '#fef9f9' : '#fff' }}>
+                                        <td style={{ padding: '7px 14px', fontWeight: '500', color: '#374151' }}>{f.label}</td>
+                                        <td style={{ padding: '7px 14px', textAlign: 'right' }}>{f.plan}</td>
+                                        <td style={{ padding: '7px 14px', textAlign: 'right' }}>{f.ent}</td>
+                                        <td style={{ padding: '7px 14px', textAlign: 'right', color: f.dev ? '#dc2626' : '#9ca3af' }}>{f.dev || '—'}</td>
+                                        <td style={{ padding: '7px 14px', textAlign: 'right', color: f.dan ? '#b45309' : '#9ca3af' }}>{f.dan || '—'}</td>
+                                        <td style={{ padding: '7px 14px', textAlign: 'right', fontWeight: '600', color: f.dif === 0 ? '#15803d' : '#dc2626' }}>{f.dif === 0 ? '✓' : (f.dif > 0 ? '+' + f.dif : f.dif)}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )
+                          })()}
+
                           {(() => {
+                            if (d.tipo_despacho === 'externo') return null
                             const carrosMaritimos = (carrosMaritimosPorDespacho[d.id] || [])
                             const hayMaritimo = carrosMaritimos.length > 0
                             const hayTerrestre = dts.filter(dt => dt.tipo === 'terrestre' && !dt.es_logistica_cliente).length > 0
