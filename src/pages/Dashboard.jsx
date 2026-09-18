@@ -180,15 +180,17 @@ export default function Dashboard() {
       .from('despachos').select('*, clientes(id, nombre), fincas(id, nombre, zona)')
       .in('aguaje_id', agIds).limit(100000)
     const idsAll = (despAll || []).map(d => d.id)
-    let gAll = [], dtAll = [], liqAll = [], tarAll = []
+    let gAll = [], dtAll = [], liqAll = [], tarAll = [], meAll = [], teAll = []
     if (idsAll.length) {
-      const [g, dt, liq, { data: tar }] = await Promise.all([
-        fetchIn('guias', 'lbs_recibidas, bins, fincas(zona), despacho_id', idsAll),
-        fetchIn('despacho_transportistas', 'despacho_id, tipo, bins_total, sacos_hielo, sacos_hielo_devueltos, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, sellos_cable, sellos_cable_devueltos, sellos_plastico, sellos_plastico_devueltos, sello_botella, sellos_botella_devueltos, fajas, fajas_devueltas, meta_entregado, meta_devuelto', idsAll),
-        fetchIn('liquidacion_despacho', 'despacho_id, total_pagar', idsAll),
+      const [g, dt, liq, { data: tar }, meRes, { data: te }] = await Promise.all([
+        fetchIn('guias', 'lbs_recibidas, bins, fincas(zona), despacho_id, despacho_transportista_id', idsAll),
+        fetchIn('despacho_transportistas', 'id, despacho_id, transportista_id, tipo, es_logistica_cliente, tarifa_externa, bins_total, sacos_hielo, sacos_hielo_devueltos, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, sellos_cable, sellos_cable_devueltos, sellos_plastico, sellos_plastico_devueltos, sello_botella, sellos_botella_devueltos, fajas, fajas_devueltas, meta_entregado, meta_devuelto', idsAll),
+        fetchIn('liquidacion_despacho', 'despacho_id, transportista_id, total_pagar', idsAll),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').in('aguaje_id', agIds).limit(100000),
+        fetchIn('materiales_externos', '*', idsAll),
+        supabaseCL.from('tarifas_materiales_externos').select('*').in('aguaje_id', agIds).limit(100000),
       ])
-      gAll = g; dtAll = dt; liqAll = liq; tarAll = tar || []
+      gAll = g; dtAll = dt; liqAll = liq; tarAll = tar || []; meAll = meRes; teAll = te || []
     }
     const preciosMap = Object.fromEntries((prec || []).map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
     const pctAdmin = preciosMap.gastos_admin / 100
@@ -212,9 +214,10 @@ export default function Dashboard() {
       const total_liq = (liq || []).reduce((s, x) => s + (x.total_pagar || 0), 0)
       const clientes_ids = [...new Set(despsMain.map(d => d.cliente_id).filter(Boolean))]
       let ingreso_bruto = 0, utilidad = 0, total_materiales = 0, total_cm = 0, total_av = 0, total_pacific = 0, maritimo_cm_total = 0
+      const plExtAg = plExterno(desps.filter(d => d.tipo_despacho === 'externo' && !externoSet.has(d.cliente_id)), gAll, dtAll, liqAll, meAll, teAll, preciosMap)
 
       clientes_ids.forEach(clienteId => {
-        const despsC = desps.filter(d => d.cliente_id === clienteId)
+        const despsC = desps.filter(d => d.cliente_id === clienteId && d.tipo_despacho !== 'externo')
         const despIdsC = despsC.map(d => d.id)
         const tarifa = (tar || []).find(t => t.cliente_id === clienteId) || tarAll.find(t => t.cliente_id === clienteId)
         const tarifa_t = tarifa?.tarifa_terrestre_usd_lb || 0
@@ -247,15 +250,16 @@ export default function Dashboard() {
         const lbs_puna = guiasC.filter(x => x.fincas?.zona === 'Puna').reduce((s, x) => s + (x.lbs_recibidas || 0), 0)
         const mar_cm = lbs_jambeli * tarifa_m
         const mar_pac = lbs_puna * tarifa_m
-        ingreso_bruto += ib
-        utilidad += util
-        total_materiales += mat
-        total_cm += util * 0.5 + mat + izaje_t + mar_cm   // CostaMarket = terrestre + marítimo Jambelí
-        total_av += util * 0.5 + transp
+        const pe = plExtAg[clienteId] || { ingreso: 0, costoMat: 0, costoTransp: 0, utilidad: 0, cm: 0, av: 0 }
+        ingreso_bruto += ib + pe.ingreso
+        utilidad += util + pe.utilidad
+        total_materiales += mat + pe.costoMat
+        total_cm += util * 0.5 + mat + izaje_t + mar_cm + pe.cm   // CostaMarket = terrestre + marítimo Jambelí + material externo
+        total_av += util * 0.5 + transp + pe.av                   // Avaloil = transporte + 1/2 utilidad + utilidad externa
         total_pacific += mar_pac
         maritimo_cm_total += mar_cm
         if (!porClienteYTD[clienteId]) porClienteYTD[clienteId] = { id: clienteId, nombre: (clientesList.find(c => c.id === clienteId)?.nombre) || '—', aguajes: {} }
-        porClienteYTD[clienteId].aguajes[ag.id] = { agId: ag.id, agNum: ag.numero, ingreso: ib, utilidad: util, lbs: lbsC, despachos: despsC.length }
+        porClienteYTD[clienteId].aguajes[ag.id] = { agId: ag.id, agNum: ag.numero, ingreso: ib + pe.ingreso, utilidad: util + pe.utilidad, lbs: lbsC, despachos: despsC.length }
       })
 
       const activo = ag.estado === 'borrador' || ag.estado === 'reabierto'
