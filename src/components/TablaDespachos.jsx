@@ -915,7 +915,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       await supabaseCL.from('despacho_transportistas').update({ ...materialesDB, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null, es_logistica_cliente: esLogisticaCliente }).eq('id', transportistaExistente.id)
       await supabaseCL.from('transportistas').update({ chofer_cedula: choferCedula || null, chofer_celular: choferCelular || null }).eq('id', transportistaExistente.transportista_id)
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
-      const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).single()
+      const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).maybeSingle()
       if (liqExistente) {
         const tarifa = parseFloat(liqExistente.tarifa_bin) || 28.84
         const total_bruto = binsTotal * tarifa + (parseFloat(liqExistente.trasbordo) || 0) + (parseFloat(liqExistente.bins_adicionales) || 0) * tarifa + (parseFloat(liqExistente.standby) || 0)
