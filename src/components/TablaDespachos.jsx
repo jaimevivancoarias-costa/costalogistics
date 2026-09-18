@@ -3100,7 +3100,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                         <td style={{ padding: '7px 14px', textAlign: 'right' }}>{f.ent}</td>
                                         <td style={{ padding: '7px 14px', textAlign: 'right', color: f.dev ? '#dc2626' : '#9ca3af' }}>{f.dev || '—'}</td>
                                         <td style={{ padding: '7px 14px', textAlign: 'right', color: f.dan ? '#b45309' : '#9ca3af' }}>{f.dan || '—'}</td>
-                                        <td style={{ padding: '7px 14px', textAlign: 'right', fontWeight: '600', color: f.dif === 0 ? '#15803d' : '#dc2626' }}>{f.dif === 0 ? '✓' : (f.dif > 0 ? '+' + f.dif : f.dif)}</td>
+                                        <td style={{ padding: '7px 14px', textAlign: 'right', fontWeight: '600', color: f.dif === 0 ? '#15803d' : f.dif > 0 ? '#dc2626' : '#0D6CB0' }}>{f.dif === 0 ? '✓' : f.dif > 0 ? `−${f.dif} falta` : `+${-f.dif} de más`}</td>
                                       </tr>
                                     ))}
                                   </tbody>
