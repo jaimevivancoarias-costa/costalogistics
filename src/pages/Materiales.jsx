@@ -105,6 +105,7 @@ export default function Materiales({ embed = false }) {
   const [filtroFinca, setFiltroFinca] = useState('')
   const [filtroMaterial, setFiltroMaterial] = useState([])   // lista de keys; vacío = todos
   const [filtroMatDrop, setFiltroMatDrop] = useState(false)
+  const [cobroExtBase, setCobroExtBase] = useState('aire')   // 'aire' = entregado−devuelto (lo usado) · 'entregado' = todo lo entregado
   const matFiltrado = k => filtroMaterial.length === 0 || filtroMaterial.includes(k)
   const [colapsadas, setColapsadas] = useState({})
   const [subvista, setSubvista] = useState('materiales')
@@ -189,6 +190,7 @@ export default function Materiales({ embed = false }) {
 
   const despFiltrados = useMemo(
     () => despachos.filter(d =>
+      d.tipo_despacho !== 'externo' &&   // los externos van SOLO en su carril (Cobro externos + "+N ext" en sellos)
       (!filtroCliente || d.cliente_id === filtroCliente) &&
       (!filtroFinca || d.fincas?.id === filtroFinca)),
     [despachos, filtroCliente, filtroFinca]
@@ -416,7 +418,10 @@ export default function Materiales({ embed = false }) {
         const filas = MAT_EXT_COBRO.filter(m => matFiltrado(m.key)).map(m => {
           const { ent, dev, dan, danNoCobra } = c.mats[m.key] || { ent: 0, dev: 0, dan: 0, danNoCobra: 0 }
           const aire = Math.max(0, ent - dev)                       // no devuelto (incluye dañado)
-          const cobrable = Math.max(0, ent - dev - danNoCobra)      // se resta el dañado que NO se cobra
+          // Base de cobro: 'aire' = entregado − devuelto (lo usado) · 'entregado' = todo lo entregado. El dañado no marcado no se cobra.
+          const cobrable = cobroExtBase === 'entregado'
+            ? Math.max(0, ent - danNoCobra)
+            : Math.max(0, ent - dev - danNoCobra)
           const tarifa = tarifaExtDe(c.cliente_id, m.tcol, m.def)
           const cobro = cobrable * tarifa
           totalCliente += cobro
@@ -426,7 +431,7 @@ export default function Materiales({ embed = false }) {
         return { ...c, filas, totalCliente }
       }).filter(c => c.filas.length).sort((a, b) => b.totalCliente - a.totalCliente)
     return { clientes, totalGeneral }
-  }, [matExtData, tarifasExt, filtroMaterial, filtroCliente])
+  }, [matExtData, tarifasExt, filtroMaterial, filtroCliente, cobroExtBase])
 
   // Aporte de los materiales externos al inventario (Control de Sellos): descuentan el mismo stock, marcados aparte.
   const extInv = useMemo(() => {
