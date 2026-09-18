@@ -449,6 +449,23 @@ export default function Materiales({ embed = false }) {
     return map
   }, [matExtData, filtroCliente])
 
+  // Vista de materiales externos para la pestaña "Materiales" (Planificado marítimo vs Entregado/Devuelto/Al aire).
+  const matExtMateriales = useMemo(() => {
+    const rows = matExtData.filter(r => !filtroCliente || r.despachos?.cliente_id === filtroCliente)
+    if (!rows.length) return null
+    const despIds = new Set(rows.map(r => r.despacho_id))
+    const planCol = { sacos_hielo: 'sacos_hielo', sellos_cable: 'sellos_cable', sellos_plastico: 'sellos_plastico', sello_botella: 'sello_botella', meta: 'meta_entregado', sal: 'sal_entregada' }
+    const carros = dts.filter(x => despIds.has(x.despacho_id) && x.tipo === 'maritimo_carro')
+    const filas = MAT_EXT_COBRO.filter(m => matFiltrado(m.key)).map(m => {
+      const plan = carros.reduce((s, x) => s + (parseInt(x[planCol[m.key]]) || 0), 0)
+      const desp = rows.reduce((s, r) => s + (parseFloat(r[m.ent]) || 0), 0)
+      const dev = rows.reduce((s, r) => s + (parseFloat(r[m.dev]) || 0), 0)
+      const dan = rows.reduce((s, r) => s + (parseFloat(r[m.dan]) || 0), 0)
+      return { label: m.label, plan, desp, dev, dan, aire: plan - desp - dev - dan }
+    }).filter(f => f.plan || f.desp || f.dev || f.dan)
+    return filas.length ? filas : null
+  }, [matExtData, dts, filtroCliente, filtroMaterial])
+
   async function guardarTarifaExt(clienteId, tcol, valor) {
     const v = valor === '' ? 0 : (parseFloat(valor) || 0)
     const existente = tarifasExt.find(t => t.cliente_id === clienteId)
@@ -816,6 +833,38 @@ export default function Materiales({ embed = false }) {
             </table>
           </div>
         ))}
+
+        {/* Materiales EXTERNOS (CostaMarket) — se muestran aparte, son material tuyo */}
+        {subvista === 'materiales' && matExtMateriales && (
+          <div style={{ background: '#fff', border: '0.5px solid #97C459', borderRadius: 12, overflow: 'hidden', marginTop: 16 }}>
+            <div style={{ background: '#27500A', color: '#fff', padding: '9px 16px' }}>
+              <div style={{ fontSize: 13.5, fontWeight: 600 }}>Materiales externos (CostaMarket)</div>
+              <div style={{ fontSize: 11, opacity: 0.85 }}>Material puesto por CostaMarket en despachos externos · Al aire = Planificado − Entregado − Devuelto − Dañado</div>
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <thead><tr style={{ background: '#EAF3DE', color: '#27500A' }}>
+                <th style={{ textAlign: 'left', padding: '6px 16px', fontWeight: 500 }}>Material</th>
+                <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Planificado</th>
+                <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Entregado</th>
+                <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Devuelto</th>
+                <th style={{ textAlign: 'right', padding: '6px 12px', fontWeight: 500 }}>Dañado</th>
+                <th style={{ textAlign: 'right', padding: '6px 16px', fontWeight: 500 }}>Al aire</th>
+              </tr></thead>
+              <tbody>
+                {matExtMateriales.map(f => (
+                  <tr key={f.label} style={{ borderTop: '0.5px solid #f0f2f5' }}>
+                    <td style={{ padding: '8px 16px', fontWeight: 500 }}>{f.label}</td>
+                    <td style={{ ...cellP, padding: '8px 12px', fontWeight: 500 }}>{fmtN(f.plan)}</td>
+                    <td style={{ ...cellD, padding: '8px 12px' }}>{fmtN(f.desp)}</td>
+                    <td style={{ ...cellV(f.dev), padding: '8px 12px' }}>{f.dev ? fmtN(f.dev) : '—'}</td>
+                    <td style={{ padding: '8px 12px', textAlign: 'right', color: f.dan ? '#b45309' : '#c9ced4' }}>{f.dan ? fmtN(f.dan) : '—'}</td>
+                    <td style={{ ...cellA(f.aire), padding: '8px 16px' }}>{f.aire ? fmtN(f.aire) : '0'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {/* ── Panel: Cobro de devoluciones por finca ── */}
         {subvista === 'cobro' && (loading ? (
