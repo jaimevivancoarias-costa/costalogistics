@@ -17,14 +17,14 @@ function formatPiscinas(fa) {
   return grupos.join('/')
 }
 
-function EditSeccion({ titulo, color, children }) {
-  const [abierto, setAbierto] = useState(false)
+function EditSeccion({ titulo, color, children, bg = '#f9fafb', bd = '#e5e7eb', defaultOpen = false }) {
+  const [abierto, setAbierto] = useState(defaultOpen)
   return (
-    <div style={{ border: '0.5px solid #e5e7eb', borderRadius: '10px', overflow: 'hidden', marginBottom: '12px' }}>
+    <div style={{ border: `0.5px solid ${bd}`, borderRadius: '10px', overflow: 'hidden', marginBottom: '12px' }}>
       <button onClick={() => setAbierto(a => !a)}
-        style={{ width: '100%', padding: '12px 16px', background: '#f9fafb', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: '10px', fontWeight: '600', color, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{titulo}</span>
-        <span style={{ fontSize: '12px', color: '#9ca3af' }}>{abierto ? '▲ Cerrar' : '▼ Abrir'}</span>
+        style={{ width: '100%', padding: '12px 16px', background: bg, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: '12px', fontWeight: '700', color, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{titulo}</span>
+        <span style={{ fontSize: '12px', fontWeight: '600', color }}>{abierto ? '▲ Cerrar' : '▼ Abrir'}</span>
       </button>
       {abierto && <div style={{ padding: '14px 16px', background: '#fff' }}>{children}</div>}
     </div>
@@ -601,13 +601,13 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     return (
       <div style={{ marginBottom: '12px' }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>{multBtns}</div>
-        <EditSeccion titulo="Materiales puestos por CostaMarket" color="#27500A">
+        <EditSeccion titulo="Materiales puestos por CostaMarket" color="#27500A" bg="#EAF3DE" bd="#97C459">
           <div style={{ fontSize: '11px', color: '#3B6D11', marginBottom: '10px' }}>Material tuyo (salió de tu bodega). Se cobra al cliente aparte y descuenta del inventario. El dañado baja del inventario; por defecto no se cobra.</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
             {MAT_EXT.map(m => card(m, m.ent, m.dev, { danCol: m.dan, danCobraCol: m.danCobra, color: '#27500A', bd: '#C0DD97' }))}
           </div>
         </EditSeccion>
-        <EditSeccion titulo="Material del cliente (solo control)" color="#334155">
+        <EditSeccion titulo="Material del cliente (solo control)" color="#334155" bg="#e2e8f0" bd="#94a3b8">
           <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '10px' }}>Material que NO es tuyo (lo puso el cliente). Solo control — no se cobra ni toca tu inventario.</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
             {MAT_EXT.map(m => card(m, m.cliEnt, m.cliDev, { color: '#334155', bd: '#e2e8f0' }))}
@@ -3074,7 +3074,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                               const ent = parseInt(me[c.ent]) || 0
                               const dev = parseInt(me[c.dev]) || 0
                               const dan = parseInt(me[c.dan]) || 0
-                              return { label: c.label, plan, ent, dev, dan, dif: plan - ent }
+                              return { label: c.label, plan, ent, dev, dan, dif: plan - ent - dev - dan }
                             }).filter(f => f.plan || f.ent || f.dev || f.dan)
                             if (!filasE.length) return null
                             const hayDif = filasE.some(f => f.dif !== 0)
