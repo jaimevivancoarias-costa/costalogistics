@@ -754,6 +754,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         const { data } = await supabaseCL.from('devoluciones_finca')
           .select('*').eq('despacho_transportista_id', transportistaExistente.id)
         if (cancel) return
+        const fincaPrincipal = (transportistaExistente.guias || []).map(g => g.finca_id).find(Boolean)
         if (data && data.length) {
           const o = {}
           data.forEach(r => {
@@ -763,13 +764,29 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
             USADO_MATS.forEach(m => { if (r[m.col]) o2[m.key] = String(r[m.col]); if (m.mcol && r[m.mcol]) o2[m.mkey] = true })
             o[r.finca_id] = o2
           })
+          // Fallback datos viejos: meta/sal/kavetas que quedaron solo en el total del transportista (no por finca) → ponerlas en la finca principal para no perderlas.
+          const finca0 = fincaPrincipal || Object.keys(o)[0]
+          if (finca0) {
+            USADO_MATS.filter(m => !m.auto).forEach(m => {
+              const sumF = Object.values(o).reduce((s, ff) => s + (parseInt(ff[m.key]) || 0), 0)
+              const totalDt = parseInt(transportistaExistente[m.tcol]) || 0
+              if (sumF === 0 && totalDt > 0) o[finca0] = { ...(o[finca0] || {}), [m.key]: String(totalDt) }
+            })
+          }
           setDevFinca(o)
         } else {
           const tb = parseInt(transportistaExistente.bins_devueltos) || 0
           const ts = parseInt(transportistaExistente.sacos_hielo_devueltos) || 0
-          const ids = [...new Set((transportistaExistente.guias || []).map(g => g.finca_id).filter(Boolean))]
+          const finca0 = fincaPrincipal
           const o = {}
-          if ((tb || ts) && ids.length) o[ids[0]] = { bins: tb ? String(tb) : '', sacos: ts ? String(ts) : '' }
+          if (finca0) {
+            const o2 = {}
+            if (tb) o2.bins = String(tb)
+            if (ts) o2.sacos = String(ts)
+            // Fallback datos viejos: meta/sal/kavetas del total del transportista → finca principal.
+            USADO_MATS.filter(m => !m.auto).forEach(m => { const t = parseInt(transportistaExistente[m.tcol]) || 0; if (t > 0) o2[m.key] = String(t) })
+            if (Object.keys(o2).length) o[finca0] = o2
+          }
           setDevFinca(o)
         }
       }
@@ -784,11 +801,13 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     if (!devLoaded) return
     DEV_MATS.forEach(m => setMat(m.col, sumDF(m.key)))
     DAN_MATS.forEach(m => setMat(m.col, sumDF(m.key)))
-    // El "usado por finca" solo aplica desde el aguaje 18; los anteriores conservan su total tal cual.
-    if (aguajeNuevo) {
-      const binsMap = binsPorFincaGuias(guias)
-      USADO_MATS.forEach(m => setMat(m.tcol, fincasTransp.reduce((s, f) => s + usadoEfectivo(m, devFinca[f.id], binsMap[f.id], multiplicador), 0)))
-    }
+    // Propagar el usado por finca al total del transportista (para conciliación, liquidación, Control de Sellos).
+    // Auto (sacos/cable) solo desde aguaje 18; los manuales (meta/sal/kavetas/sellos/fajas) siempre.
+    const binsMap = binsPorFincaGuias(guias)
+    USADO_MATS.forEach(m => {
+      if (m.auto && !aguajeNuevo) return
+      setMat(m.tcol, fincasTransp.reduce((s, f) => s + usadoEfectivo(m, devFinca[f.id], binsMap[f.id], multiplicador), 0))
+    })
   }, [devFinca, devLoaded, multiplicador, binsTotal])
 
   useEffect(() => {
