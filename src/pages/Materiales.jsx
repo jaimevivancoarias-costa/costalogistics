@@ -39,12 +39,12 @@ const COBRO_CAMPOS = [
 // Cobro de MATERIALES EXTERNOS (material puesto por CostaMarket en despachos externos). Se cobra al cliente.
 // A cobrar = (entregado − devuelto) × tarifa. Tarifa editable por cliente/aguaje.
 const MAT_EXT_COBRO = [
-  { key: 'sacos_hielo',     label: 'Sacos de hielo',  ent: 'sacos_hielo_entregado',     dev: 'sacos_hielo_devuelto',  tcol: 'sacos_hielo',     def: 0.80 },
-  { key: 'sellos_cable',    label: 'Sellos cable',    ent: 'sellos_cable_entregado',    dev: 'sellos_cable_devuelto', tcol: 'sellos_cable',    def: 0.28 },
-  { key: 'sellos_plastico', label: 'Sellos plástico', ent: 'sellos_plastico_entregado', dev: 'sellos_plastico_devuelto', tcol: 'sellos_plastico', def: 0.11 },
-  { key: 'sello_botella',   label: 'Sellos botella',  ent: 'sellos_botella_entregado',  dev: 'sellos_botella_devuelto', tcol: 'sellos_botella',  def: 0.42 },
-  { key: 'meta',            label: 'Metabisulfito',   ent: 'meta_entregado',            dev: 'meta_devuelto',         tcol: 'meta',            def: 0 },
-  { key: 'sal',             label: 'Sal',             ent: 'sal_entregada',             dev: 'sal_devuelta',          tcol: 'sal',             def: 0 },
+  { key: 'sacos_hielo',     label: 'Sacos de hielo',  ent: 'sacos_hielo_entregado',     dev: 'sacos_hielo_devuelto',  dan: 'sacos_hielo_danado',     danCobra: 'sacos_hielo_danado_cobra',     tcol: 'sacos_hielo',     def: 0.80 },
+  { key: 'sellos_cable',    label: 'Sellos cable',    ent: 'sellos_cable_entregado',    dev: 'sellos_cable_devuelto', dan: 'sellos_cable_danado',    danCobra: 'sellos_cable_danado_cobra',    tcol: 'sellos_cable',    def: 0.28 },
+  { key: 'sellos_plastico', label: 'Sellos plástico', ent: 'sellos_plastico_entregado', dev: 'sellos_plastico_devuelto', dan: 'sellos_plastico_danado', danCobra: 'sellos_plastico_danado_cobra', tcol: 'sellos_plastico', def: 0.11 },
+  { key: 'sello_botella',   label: 'Sellos botella',  ent: 'sellos_botella_entregado',  dev: 'sellos_botella_devuelto', dan: 'sellos_botella_danado',  danCobra: 'sellos_botella_danado_cobra',  tcol: 'sellos_botella',  def: 0.42 },
+  { key: 'meta',            label: 'Metabisulfito',   ent: 'meta_entregado',            dev: 'meta_devuelto',         dan: 'meta_danado',            danCobra: 'meta_danado_cobra',            tcol: 'meta',            def: 0 },
+  { key: 'sal',             label: 'Sal',             ent: 'sal_entregada',             dev: 'sal_devuelta',          dan: 'sal_danado',             danCobra: 'sal_danado_cobra',             tcol: 'sal',             def: 0 },
 ]
 const fmtUSD = n => '$ ' + (Math.round((n || 0) * 100) / 100).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const _r2 = n => Math.round((n || 0) * 100) / 100
@@ -402,9 +402,10 @@ export default function Materiales({ embed = false }) {
       if (!porCliente[cid]) porCliente[cid] = { cliente_id: cid, nombre, mats: {}, nDesp: 0 }
       porCliente[cid].nDesp++
       MAT_EXT_COBRO.forEach(m => {
-        if (!porCliente[cid].mats[m.key]) porCliente[cid].mats[m.key] = { ent: 0, dev: 0 }
-        porCliente[cid].mats[m.key].ent += parseFloat(r[m.ent]) || 0
-        porCliente[cid].mats[m.key].dev += parseFloat(r[m.dev]) || 0
+        const acc = porCliente[cid].mats[m.key] || (porCliente[cid].mats[m.key] = { ent: 0, dev: 0, dan: 0, danNoCobra: 0 })
+        const ent = parseFloat(r[m.ent]) || 0, dev = parseFloat(r[m.dev]) || 0, dan = parseFloat(r[m.dan]) || 0
+        acc.ent += ent; acc.dev += dev; acc.dan += dan
+        if (!r[m.danCobra]) acc.danNoCobra += dan  // el dañado no marcado "cobrar" no entra al cobro
       })
     })
     let totalGeneral = 0
@@ -413,13 +414,14 @@ export default function Materiales({ embed = false }) {
       .map(c => {
         let totalCliente = 0
         const filas = MAT_EXT_COBRO.filter(m => matFiltrado(m.key)).map(m => {
-          const { ent, dev } = c.mats[m.key] || { ent: 0, dev: 0 }
-          const aire = Math.max(0, ent - dev)
+          const { ent, dev, dan, danNoCobra } = c.mats[m.key] || { ent: 0, dev: 0, dan: 0, danNoCobra: 0 }
+          const aire = Math.max(0, ent - dev)                       // no devuelto (incluye dañado)
+          const cobrable = Math.max(0, ent - dev - danNoCobra)      // se resta el dañado que NO se cobra
           const tarifa = tarifaExtDe(c.cliente_id, m.tcol, m.def)
-          const cobro = aire * tarifa
+          const cobro = cobrable * tarifa
           totalCliente += cobro
-          return { ...m, ent, dev, aire, tarifa, cobro }
-        }).filter(f => f.ent || f.dev)
+          return { ...m, ent, dev, dan, aire, cobrable, tarifa, cobro }
+        }).filter(f => f.ent || f.dev || f.dan)
         totalGeneral += totalCliente
         return { ...c, filas, totalCliente }
       }).filter(c => c.filas.length).sort((a, b) => b.totalCliente - a.totalCliente)
@@ -1153,7 +1155,8 @@ export default function Materiales({ embed = false }) {
                     <th style={{ textAlign: 'left', padding: '6px 14px', fontWeight: 500 }}>Material</th>
                     <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>Entregado</th>
                     <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>Devuelto</th>
-                    <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>Al aire</th>
+                    <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>Dañado</th>
+                    <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>A cobrar (u)</th>
                     <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>Tarifa</th>
                     <th style={{ textAlign: 'right', padding: '6px 14px', fontWeight: 500 }}>A cobrar</th>
                   </tr></thead>
@@ -1163,13 +1166,14 @@ export default function Materiales({ embed = false }) {
                         <td style={{ padding: '7px 14px', fontWeight: 500 }}>{f.label}</td>
                         <td style={{ padding: '7px 14px', textAlign: 'right' }}>{fmtN(f.ent)}</td>
                         <td style={{ padding: '7px 14px', textAlign: 'right', color: f.dev ? '#A32D2D' : '#c9ced4' }}>{fmtN(f.dev)}</td>
-                        <td style={{ padding: '7px 14px', textAlign: 'right', fontWeight: 600, color: f.aire ? '#B45309' : '#c9ced4' }}>{fmtN(f.aire)}</td>
+                        <td style={{ padding: '7px 14px', textAlign: 'right', color: f.dan ? '#b45309' : '#c9ced4' }}>{fmtN(f.dan)}</td>
+                        <td style={{ padding: '7px 14px', textAlign: 'right', fontWeight: 600, color: f.cobrable ? '#B45309' : '#c9ced4' }}>{fmtN(f.cobrable)}</td>
                         <td style={{ padding: '7px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>$ <input key={`${c.cliente_id}-${f.tcol}`} type="number" step="0.0001" defaultValue={f.tarifa || ''} placeholder="0.0000" onBlur={e => guardarTarifaExt(c.cliente_id, f.tcol, e.target.value)} style={{ width: 64, textAlign: 'right', border: '1px solid #9db8d4', borderRadius: 6, padding: '3px 6px', fontSize: 12 }} /></td>
                         <td style={{ padding: '7px 14px', textAlign: 'right', fontWeight: 600 }}>{fmtUSD(f.cobro)}</td>
                       </tr>
                     ))}
                     <tr style={{ background: '#e8edf2', fontWeight: 600 }}>
-                      <td colSpan={5} style={{ padding: '7px 14px', textAlign: 'right' }}>Subtotal {c.nombre}</td>
+                      <td colSpan={6} style={{ padding: '7px 14px', textAlign: 'right' }}>Subtotal {c.nombre}</td>
                       <td style={{ padding: '7px 14px', textAlign: 'right' }}>{fmtUSD(c.totalCliente)}</td>
                     </tr>
                   </tbody>
