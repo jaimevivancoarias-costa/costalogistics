@@ -456,15 +456,33 @@ export default function Materiales({ embed = false }) {
     const despIds = new Set(rows.map(r => r.despacho_id))
     const planCol = { sacos_hielo: 'sacos_hielo', sellos_cable: 'sellos_cable', sellos_plastico: 'sellos_plastico', sello_botella: 'sello_botella', meta: 'meta_entregado', sal: 'sal_entregada' }
     const carros = dts.filter(x => despIds.has(x.despacho_id) && x.tipo === 'maritimo_carro')
-    const filas = MAT_EXT_COBRO.filter(m => matFiltrado(m.key)).map(m => {
+    // Llave interna equivalente (para sumar en la misma fila del material)
+    const ikeyMap = { sacos_hielo: 'sacos_hielo', sellos_cable: 'sellos_cable', sellos_plastico: 'sellos_plastico', sello_botella: 'sello_botella', meta: 'meta_entregado', sal: 'sal_entregada' }
+    const filas = MAT_EXT_COBRO.map(m => {
       const plan = carros.reduce((s, x) => s + (parseInt(x[planCol[m.key]]) || 0), 0)
       const desp = rows.reduce((s, r) => s + (parseFloat(r[m.ent]) || 0), 0)
       const dev = rows.reduce((s, r) => s + (parseFloat(r[m.dev]) || 0), 0)
       const dan = rows.reduce((s, r) => s + (parseFloat(r[m.dan]) || 0), 0)
-      return { label: m.label, plan, desp, dev, dan, aire: plan - desp - dev - dan }
+      return { ikey: ikeyMap[m.key], label: m.label, plan, desp, dev, dan, aire: plan - desp - dev - dan }
     }).filter(f => f.plan || f.desp || f.dev || f.dan)
     return filas.length ? filas : null
-  }, [matExtData, dts, filtroCliente, filtroMaterial])
+  }, [matExtData, dts, filtroCliente])
+
+  // TOTAL FINAL con el material externo SUMADO en la misma fila (badge "ext"), y filas que solo son externas.
+  const finalRowsConExt = useMemo(() => {
+    const extMap = {}
+    ;(matExtMateriales || []).forEach(f => { extMap[f.ikey] = f })
+    const usados = new Set()
+    const merged = finalRows.map(m => {
+      const e = extMap[m.key]; usados.add(m.key)
+      if (!e) return { ...m, dan: 0, ext: null }
+      return { ...m, plan: m.plan + e.plan, desp: m.desp + e.desp, dev: m.dev + e.dev, dan: e.dan, ext: e }
+    })
+    ;(matExtMateriales || []).forEach(f => {
+      if (!usados.has(f.ikey)) merged.push({ key: f.ikey, label: f.label, plan: f.plan, desp: f.desp, dev: f.dev, dan: f.dan, ext: f, soloExt: true })
+    })
+    return merged
+  }, [finalRows, matExtMateriales])
 
   async function guardarTarifaExt(clienteId, tcol, valor) {
     const v = valor === '' ? 0 : (parseFloat(valor) || 0)
@@ -815,39 +833,28 @@ export default function Materiales({ embed = false }) {
                   )
                 })}
 
-                {!!finalRows.length && (
+                {!!finalRowsConExt.length && (
                 <tr style={{ background: '#064979' }}>
                   <td colSpan={6} style={{ padding: '9px 16px', fontSize: 13, fontWeight: 500, color: '#fff' }}>Σ  TOTAL FINAL — {nombreCliente}</td>
                 </tr>)}
-                {finalRows.filter(m => matFiltrado(m.key)).map(m => {
+                {finalRowsConExt.filter(m => matFiltrado(m.key)).map(m => {
                   const sinAire = m.key === 'fajas'
-                  const aire = m.plan - m.desp - m.dev
+                  const aire = m.plan - m.desp - m.dev - (m.dan || 0)
+                  const e = m.ext
                   return (
                   <tr key={'f' + m.key} style={{ background: '#f4f8fc', borderTop: '0.5px solid #e5e7eb' }}>
-                    <td style={{ padding: '8px 16px', fontWeight: 500 }}>{m.label}</td>
+                    <td style={{ padding: '8px 16px', fontWeight: 500 }}>{m.label}
+                      {e && <span style={{ fontSize: 9.5, background: '#EAF3DE', color: '#27500A', padding: '1px 6px', borderRadius: 20, fontWeight: 600, marginLeft: 6 }}>ext</span>}
+                      {e && <div style={{ fontSize: 10, color: '#27500A', marginTop: 2 }}>incl. externo: entregó {fmtN(e.desp)}{e.dev ? `, dev ${fmtN(e.dev)}` : ''}{e.dan ? `, dañó ${fmtN(e.dan)}` : ''}</div>}
+                    </td>
                     <td style={{ ...cellP, padding: '8px 12px', fontWeight: 500 }}>{fmtN(m.plan)}</td>
                     <td style={{ ...cellD, padding: '8px 12px' }}>{fmtN(m.desp)}</td>
                     <td style={{ ...cellV(m.dev), padding: '8px 12px' }}>{m.dev ? fmtN(m.dev) : '—'}</td>
-                    <td style={{ textAlign: 'right', padding: '8px 12px', color: '#c9ced4' }}>—</td>
+                    <td style={{ textAlign: 'right', padding: '8px 12px', color: m.dan ? '#b45309' : '#c9ced4' }}>{m.dan ? fmtN(m.dan) : '—'}</td>
                     <td style={{ ...cellA(sinAire ? 0 : aire), padding: '8px 16px' }}>{sinAire ? '—' : (aire ? fmtN(aire) : '0')}</td>
                   </tr>
                   )
                 })}
-                {matExtMateriales && (
-                  <tr style={{ background: '#27500A' }}>
-                    <td colSpan={6} style={{ padding: '9px 16px', fontSize: 13, fontWeight: 500, color: '#fff' }}>Material puesto por CostaMarket (externos)</td>
-                  </tr>
-                )}
-                {(matExtMateriales || []).map(f => (
-                  <tr key={'ext' + f.label} style={{ background: '#f4f9ee', borderTop: '0.5px solid #e5e7eb' }}>
-                    <td style={{ padding: '8px 16px', fontWeight: 500 }}>{f.label} <span style={{ fontSize: 9.5, background: '#EAF3DE', color: '#27500A', padding: '1px 6px', borderRadius: 20, fontWeight: 600 }}>ext</span></td>
-                    <td style={{ ...cellP, padding: '8px 12px', fontWeight: 500 }}>{fmtN(f.plan)}</td>
-                    <td style={{ ...cellD, padding: '8px 12px' }}>{fmtN(f.desp)}</td>
-                    <td style={{ ...cellV(f.dev), padding: '8px 12px' }}>{f.dev ? fmtN(f.dev) : '—'}</td>
-                    <td style={{ textAlign: 'right', padding: '8px 12px', color: f.dan ? '#b45309' : '#c9ced4' }}>{f.dan ? fmtN(f.dan) : '—'}</td>
-                    <td style={{ ...cellA(f.aire), padding: '8px 16px' }}>{f.aire ? fmtN(f.aire) : '0'}</td>
-                  </tr>
-                ))}
               </tbody>
             </table>
           </div>
