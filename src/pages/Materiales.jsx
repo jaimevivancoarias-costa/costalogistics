@@ -1139,14 +1139,24 @@ export default function Materiales({ embed = false }) {
           </div>
         ) : (
           <div>
-            <div style={{ background: '#022847', borderRadius: '12px 12px 0 0', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ background: '#022847', borderRadius: '12px 12px 0 0', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <div style={{ color: '#fff', fontSize: 14, fontWeight: 600 }}>Cobro de materiales externos</div>
-                <div style={{ color: '#B5D4F4', fontSize: 11 }}>Se cobra al cliente · (entregado − devuelto) × tarifa · tarifa editable</div>
+                <div style={{ color: '#B5D4F4', fontSize: 11 }}>Se cobra al cliente · tarifa editable</div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ color: '#B5D4F4', fontSize: 10 }}>Total general</div>
-                <div style={{ color: '#fde047', fontSize: 18, fontWeight: 700 }}>{fmtUSD(cobroExt.totalGeneral)}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ color: '#B5D4F4', fontSize: 10, marginBottom: 3 }}>Cobrar sobre</div>
+                  <select value={cobroExtBase} onChange={e => setCobroExtBase(e.target.value)}
+                    style={{ padding: '5px 8px', borderRadius: 7, border: '1px solid #1e4d8c', fontSize: 12, background: '#064979', color: '#fff' }}>
+                    <option value="aire">Entregado − Devuelto (lo usado)</option>
+                    <option value="entregado">Solo Entregado (todo)</option>
+                  </select>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ color: '#B5D4F4', fontSize: 10 }}>Total general</div>
+                  <div style={{ color: '#fde047', fontSize: 18, fontWeight: 700 }}>{fmtUSD(cobroExt.totalGeneral)}</div>
+                </div>
               </div>
             </div>
             {cobroExt.clientes.map(c => (
