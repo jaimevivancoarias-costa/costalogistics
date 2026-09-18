@@ -543,13 +543,14 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     const bins = binsExtActual()
     const payload = { despacho_id: despacho.id }
     MAT_EXT.forEach(x => {
-      payload[x.ent] = entEfExt(x, `${x.key}_manual`, x.ent, bins)
-      payload[x.cliEnt] = entEfExt(x, `${x.key}_cli_manual`, x.cliEnt, bins)
+      payload[x.ent] = entEfExt(x, `${x.ent}__man`, x.ent, bins)
+      payload[x.cliEnt] = entEfExt(x, `${x.cliEnt}__man`, x.cliEnt, bins)
       payload[x.dev] = n(matExt[x.dev]); payload[x.dan] = n(matExt[x.dan])
       payload[x.danCobra] = !!matExt[x.danCobra]
       payload[x.cliDev] = n(matExt[x.cliDev])
     })
-    await supabaseCL.from('materiales_externos').upsert(payload, { onConflict: 'despacho_id' })
+    const { error } = await supabaseCL.from('materiales_externos').upsert(payload, { onConflict: 'despacho_id' })
+    if (error) alert('No se guardaron los materiales externos: ' + error.message + '\\n\\n(Revisa que corriste el ALTER con las columnas nuevas de dañado y material del cliente.)')
   }
   function renderMatExtSection() {
     const bins = binsExtActual()
