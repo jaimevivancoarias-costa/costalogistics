@@ -352,7 +352,10 @@ export default function Materiales({ embed = false }) {
   }, [despFiltrados, dts, guias, devFincaData, fincasMap, filtroMaterial, aguajes, aguajeId])
 
   // ── Inventario ──
-  const invFechasDisp = useMemo(() => [...new Set(despFiltrados.map(d => d.fecha))].sort(), [despFiltrados])
+  // Base activa del Control de Sellos: uno o varios aguajes combinados. Un solo control (invAgSel).
+  const invUsaMulti = !!(invAgSel && invAgSel.length && invMultiData)
+  const invDespsBase = invUsaMulti ? invMultiData.despachos.filter(d => d.tipo_despacho !== 'externo') : despFiltrados
+  const invFechasDisp = useMemo(() => [...new Set(invDespsBase.map(d => d.fecha))].sort(), [invDespsBase])
   const invFechasActivas = useMemo(
     () => (invFechasSel && invFechasSel.size) ? invFechasDisp.filter(f => invFechasSel.has(f)) : invFechasDisp,
     [invFechasDisp, invFechasSel]
@@ -412,17 +415,12 @@ export default function Materiales({ embed = false }) {
   }
   const inv = useMemo(() => {
     const activas = new Set(invFechasActivas)
-    const desps = despFiltrados.filter(d => activas.has(d.fecha))
+    const desps = invDespsBase.filter(d => activas.has(d.fecha))
       .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.clientes?.nombre || '').localeCompare(b.clientes?.nombre || ''))
-    return calcInv(desps, dts, guias)
-  }, [despFiltrados, guias, dts, matSel, invFechasActivas])
-
-  // Cuadre combinado de varios aguajes (Control de Sellos)
-  const invMulti = useMemo(() => {
-    if (!invMultiData) return null
-    const desps = invMultiData.despachos.filter(d => d.tipo_despacho !== 'externo').sort((a, b) => a.fecha.localeCompare(b.fecha))
-    return calcInv(desps, invMultiData.dts, invMultiData.guias)
-  }, [invMultiData, matSel])
+    const dtsA = invUsaMulti ? invMultiData.dts : dts
+    const guiasA = invUsaMulti ? invMultiData.guias : guias
+    return calcInv(desps, dtsA, guiasA)
+  }, [invDespsBase, invUsaMulti, invMultiData, guias, dts, matSel, invFechasActivas])
 
   // Inicial (entradas) por material del aguaje
   const inicialPorMat = useMemo(() => {
@@ -558,6 +556,11 @@ export default function Materiales({ embed = false }) {
       { onConflict: 'aguaje_id,material_key' }
     )
   }
+  async function guardarFechaConteo(fecha) {
+    const v = fecha || null
+    setAguajes(prev => prev.map(a => a.id === aguajeId ? { ...a, fecha_conteo_sellos: v } : a))
+    await supabaseCL.from('aguajes').update({ fecha_conteo_sellos: v }).eq('id', aguajeId)
+  }
 
   function exportarInventarioPDF(invData, matCols, ddmm) {
     const ag = aguajes.find(a => a.id === aguajeId)
@@ -591,7 +594,7 @@ export default function Materiales({ embed = false }) {
       tfoot td{background:#064979;color:#fff;font-weight:bold;font-size:10px}tfoot td.u2{background:#0C447C}
       .mini{width:auto}.mini th,.mini td{padding:4px 14px}
       @media print{@page{size:A4 landscape;margin:1cm}}</style></head><body>
-      <h1>Control de Sellos — ${cli}</h1><p class="s">Aguaje #${ag?.numero} / ${ag?.anio}${rango ? ` · ${rango}` : ''}</p>
+      <h1>Control de Sellos — ${cli}</h1><p class="s">Aguaje #${ag?.numero} / ${ag?.anio}${rango ? ` · ${rango}` : ''}${ag?.fecha_conteo_sellos ? ` · Conteo físico: ${ddmm(ag.fecha_conteo_sellos)}` : ''}</p>
       <div class="sec">Inventario inicial (aguaje)</div>
       <table class="mini"><thead><tr><th>Material</th><th>Inicial + reposiciones</th></tr></thead><tbody>${inicialHTML}</tbody></table>
       <div class="sec">Detalle por despacho</div>
@@ -762,6 +765,7 @@ export default function Materiales({ embed = false }) {
 
         {/* Filtros */}
         <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+          {subvista !== 'inventario' && (
           <div>
             <label style={{ display: 'block', fontSize: 11, color: '#6b7280', marginBottom: 4 }}>Aguaje</label>
             <select value={aguajeId || ''} onChange={e => setAguajeId(e.target.value)}
@@ -771,6 +775,7 @@ export default function Materiales({ embed = false }) {
               ))}
             </select>
           </div>
+          )}
           <div>
             <label style={{ display: 'block', fontSize: 11, color: '#6b7280', marginBottom: 4 }}>Cliente</label>
             <select value={filtroCliente} onChange={e => setFiltroCliente(e.target.value)}
@@ -1017,9 +1022,9 @@ export default function Materiales({ embed = false }) {
           const matCols = matSel.map(k => SELLOS_CAMPOS.find(c => c.key === k)).filter(Boolean)
           const cNum = { textAlign: 'right', padding: '5px 8px' }
           const bl = '0.5px solid #e4ebf2'
-          // Modo combinado (varios aguajes) vs. aguaje único
-          const multiOn = !!(invAgSel && invAgSel.length && invMulti)
-          const invAct = multiOn ? invMulti : inv
+          // Un solo control de aguaje (invAgSel). inv ya combina/aplica corte.
+          const multiOn = invUsaMulti
+          const invAct = inv
           const iniAct = multiOn ? invMultiData.inicial : inicialPorMat
           const fisAct = multiOn ? invMultiData.fisico : fisico
           const toggleAg = id => setInvAgSel(prev => {
@@ -1184,9 +1189,18 @@ export default function Materiales({ embed = false }) {
 
             {/* Cuadre de sellos */}
             <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden' }}>
-              <div style={{ background: '#022847', color: '#fff', padding: '9px 16px' }}>
-                <div style={{ fontSize: 13.5, fontWeight: 600 }}>Cuadre de sellos</div>
-                <div style={{ fontSize: 11, opacity: 0.85 }}>Utilizado = Bins × sellos/bin + Dañados (cable/plástico) · Faltante: rojo = no devolvieron todo, azul (+) = devolvieron de más, 0 = cuadra · Saldo = Inicial − Despachado + Devuelto · Descuadre = Físico − Saldo</div>
+              <div style={{ background: '#022847', color: '#fff', padding: '9px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>Cuadre de sellos</div>
+                  <div style={{ fontSize: 11, opacity: 0.85 }}>Utilizado = Bins × sellos/bin + Dañados (cable/plástico) · Faltante: rojo = no devolvieron todo, azul (+) = devolvieron de más, 0 = cuadra · Saldo = Inicial − Despachado + Devuelto · Descuadre = Físico − Saldo</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: 10, opacity: 0.85, marginBottom: 3 }}>Fecha del conteo físico</div>
+                  {multiOn
+                    ? <div style={{ fontSize: 11.5, fontWeight: 600 }}>{invAgSel.map(id => { const a = aguajes.find(x => x.id === id); return a ? `Ag${a.numero}: ${a.fecha_conteo_sellos ? ddmm(a.fecha_conteo_sellos) : '—'}` : null }).filter(Boolean).join(' · ')}</div>
+                    : <input type="date" defaultValue={aguajeSel?.fecha_conteo_sellos || ''} key={`fc-${aguajeId}`} onBlur={e => guardarFechaConteo(e.target.value)}
+                        style={{ border: '1px solid #9db8d4', borderRadius: 6, padding: '4px 8px', fontSize: 12 }} />}
+                </div>
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead><tr style={{ background: '#eef4fa', color: '#0C447C' }}>
