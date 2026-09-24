@@ -103,6 +103,8 @@ export default function Materiales({ embed = false }) {
   const [invAgSel, setInvAgSel] = useState(null)      // Control de Sellos: ids de aguajes a combinar (null = solo el aguaje actual)
   const [invMultiData, setInvMultiData] = useState(null) // datos combinados de esos aguajes
   const [invAgDrop, setInvAgDrop] = useState(false)
+  const [invAgEdit, setInvAgEdit] = useState(null)    // en modo combinado: a qué aguaje se agregan entradas/físico/fecha
+  const [invMultiRefresh, setInvMultiRefresh] = useState(0) // fuerza recargar los datos combinados tras editar
   const [fincasMap, setFincasMap] = useState({})
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroFinca, setFiltroFinca] = useState('')
@@ -151,7 +153,7 @@ export default function Materiales({ embed = false }) {
       if (vivo) setInvMultiData({ despachos: desps || [], dts: dt, guias: g, inicial, fisico })
     })()
     return () => { vivo = false }
-  }, [invAgSel])
+  }, [invAgSel, invMultiRefresh])
 
   async function cargarInicial() {
     const { data: ags } = await supabaseCL.from('aguajes').select('*')
@@ -536,30 +538,34 @@ export default function Materiales({ embed = false }) {
     }
   }
 
-  async function agregarEntrada(materialKey) {
+  async function agregarEntrada(materialKey, agId = aguajeId) {
     const cantidad = parseFloat(nuevaEntrada[materialKey]) || 0
     if (!cantidad) return
     const { data } = await supabaseCL.from('sellos_entradas')
-      .insert({ aguaje_id: aguajeId, material_key: materialKey, cantidad }).select().single()
-    if (data) setEntradas(prev => [...prev, data])
+      .insert({ aguaje_id: agId, material_key: materialKey, cantidad }).select().single()
+    if (data && agId === aguajeId) setEntradas(prev => [...prev, data])
     setNuevaEntrada(p => ({ ...p, [materialKey]: '' }))
+    setInvMultiRefresh(n => n + 1)
   }
   async function quitarEntrada(id) {
     await supabaseCL.from('sellos_entradas').delete().eq('id', id)
     setEntradas(prev => prev.filter(e => e.id !== id))
+    setInvMultiRefresh(n => n + 1)
   }
-  async function guardarFisico(materialKey, valor) {
+  async function guardarFisico(materialKey, valor, agId = aguajeId) {
     const cantidad = parseFloat(valor) || 0
-    setFisico(p => ({ ...p, [materialKey]: cantidad }))
+    if (agId === aguajeId) setFisico(p => ({ ...p, [materialKey]: cantidad }))
     await supabaseCL.from('sellos_fisico').upsert(
-      { aguaje_id: aguajeId, material_key: materialKey, cantidad },
+      { aguaje_id: agId, material_key: materialKey, cantidad },
       { onConflict: 'aguaje_id,material_key' }
     )
+    setInvMultiRefresh(n => n + 1)
   }
-  async function guardarFechaConteo(fecha) {
+  async function guardarFechaConteo(fecha, agId = aguajeId) {
     const v = fecha || null
-    setAguajes(prev => prev.map(a => a.id === aguajeId ? { ...a, fecha_conteo_sellos: v } : a))
-    await supabaseCL.from('aguajes').update({ fecha_conteo_sellos: v }).eq('id', aguajeId)
+    setAguajes(prev => prev.map(a => a.id === agId ? { ...a, fecha_conteo_sellos: v } : a))
+    const { error } = await supabaseCL.from('aguajes').update({ fecha_conteo_sellos: v }).eq('id', agId)
+    if (error) alert('No se guardó la fecha: ' + error.message + '\\n\\n(¿Corriste el ALTER que agrega la columna fecha_conteo_sellos a aguajes?)')
   }
 
   function exportarInventarioPDF(invData, matCols, ddmm) {
@@ -1027,6 +1033,9 @@ export default function Materiales({ embed = false }) {
           const invAct = inv
           const iniAct = multiOn ? invMultiData.inicial : inicialPorMat
           const fisAct = multiOn ? invMultiData.fisico : fisico
+          // En modo combinado, a qué aguaje se agregan entradas/físico/fecha.
+          const invAgTarget = multiOn ? (invAgSel.includes(invAgEdit) ? invAgEdit : invAgSel[0]) : aguajeId
+          const agTargetObj = aguajes.find(a => a.id === invAgTarget)
           const toggleAg = id => setInvAgSel(prev => {
             const base = prev && prev.length ? [...prev] : (aguajeId ? [aguajeId] : [])
             const i = base.indexOf(id)
@@ -1095,7 +1104,22 @@ export default function Materiales({ embed = false }) {
                   <div style={{ fontSize: 13.5, fontWeight: 600 }}>Inventario inicial + reposiciones</div>
                   <div style={{ fontSize: 11, opacity: 0.9 }}>Cantidad entregada al inicio del aguaje (y reposiciones). De aquí se resta lo utilizado.</div>
                 </div>
-                <span style={{ fontSize: 11.5, background: 'rgba(255,255,255,0.18)', border: '1px solid rgba(255,255,255,0.5)', padding: '3px 10px', borderRadius: 20, fontWeight: 600 }}>{multiOn ? `${invAgSel.length} aguajes combinados` : `Aguaje ${aguajeSel?.numero} — ${aguajeSel?.anio}`}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  {multiOn && (
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: 10, opacity: 0.85, marginBottom: 3 }}>Editar aguaje</div>
+                      <select value={invAgTarget} onChange={e => setInvAgEdit(e.target.value)} style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: '4px 8px', fontSize: 12, color: '#111827' }}>
+                        {invAgSel.map(id => { const a = aguajes.find(x => x.id === id); return a ? <option key={id} value={id}>Aguaje {a.numero} — {a.anio}</option> : null })}
+                      </select>
+                    </div>
+                  )}
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: 10, opacity: 0.85, marginBottom: 3 }}>Fecha del conteo físico</div>
+                    <input type="date" defaultValue={agTargetObj?.fecha_conteo_sellos || ''} key={`fc-${invAgTarget}`} onBlur={e => guardarFechaConteo(e.target.value, invAgTarget)}
+                      style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: '4px 8px', fontSize: 12, color: '#111827' }} />
+                  </div>
+                  <span style={{ fontSize: 11.5, background: 'rgba(255,255,255,0.18)', border: '1px solid rgba(255,255,255,0.5)', padding: '3px 10px', borderRadius: 20, fontWeight: 600 }}>{multiOn ? `${invAgSel.length} aguajes combinados` : `Aguaje ${aguajeSel?.numero} — ${aguajeSel?.anio}`}</span>
+                </div>
               </div>
               {matCols.map(c => {
                 const total = iniAct[c.key] || 0
@@ -1104,9 +1128,7 @@ export default function Materiales({ embed = false }) {
                   <div key={c.key} style={{ borderTop: '0.5px solid #e5e7eb', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 13, fontWeight: 600, color: '#0C447C', minWidth: 120 }}>{c.label}</span>
                     <span style={{ fontSize: 13 }}>Total: <b>{fmtN(total)}</b></span>
-                    {multiOn ? (
-                      <span style={{ fontSize: 11, color: '#6b7280', flex: 1 }}>Suma de los aguajes elegidos (para editar entradas, vuelve a un solo aguaje).</span>
-                    ) : (<>
+                    {!multiOn && (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: 1 }}>
                       {misEntradas.map(e => (
                         <span key={e.id} style={{ fontSize: 11.5, background: '#eef4fa', color: '#0C447C', padding: '3px 8px', borderRadius: 20, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -1114,11 +1136,11 @@ export default function Materiales({ embed = false }) {
                           <button onClick={() => quitarEntrada(e.id)} style={{ border: 'none', background: 'none', color: '#0C447C', cursor: 'pointer', fontSize: 12, padding: 0, lineHeight: 1 }}>×</button>
                         </span>
                       ))}
-                    </div>
+                    </div>)}
+                    {multiOn && <span style={{ fontSize: 11, color: '#6b7280', flex: 1 }}>Agregando a: Aguaje {agTargetObj?.numero}</span>}
                     <input type="number" value={nuevaEntrada[c.key] ?? ''} onChange={e => setNuevaEntrada(p => ({ ...p, [c.key]: e.target.value }))} placeholder="cantidad"
                       style={{ width: 90, border: '1px solid #9db8d4', borderRadius: 6, padding: '5px 8px', fontSize: 12 }} />
-                    <button onClick={() => agregarEntrada(c.key)} style={{ padding: '5px 12px', borderRadius: 6, border: 'none', background: '#022847', color: '#fff', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>+ Agregar</button>
-                    </>)}
+                    <button onClick={() => agregarEntrada(c.key, invAgTarget)} style={{ padding: '5px 12px', borderRadius: 6, border: 'none', background: '#022847', color: '#fff', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>+ Agregar</button>
                   </div>
                 )
               })}
@@ -1189,18 +1211,9 @@ export default function Materiales({ embed = false }) {
 
             {/* Cuadre de sellos */}
             <div style={{ background: '#fff', border: '0.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden' }}>
-              <div style={{ background: '#022847', color: '#fff', padding: '9px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div>
-                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>Cuadre de sellos</div>
-                  <div style={{ fontSize: 11, opacity: 0.85 }}>Utilizado = Bins × sellos/bin + Dañados (cable/plástico) · Faltante: rojo = no devolvieron todo, azul (+) = devolvieron de más, 0 = cuadra · Saldo = Inicial − Despachado + Devuelto · Descuadre = Físico − Saldo</div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 10, opacity: 0.85, marginBottom: 3 }}>Fecha del conteo físico</div>
-                  {multiOn
-                    ? <div style={{ fontSize: 11.5, fontWeight: 600 }}>{invAgSel.map(id => { const a = aguajes.find(x => x.id === id); return a ? `Ag${a.numero}: ${a.fecha_conteo_sellos ? ddmm(a.fecha_conteo_sellos) : '—'}` : null }).filter(Boolean).join(' · ')}</div>
-                    : <input type="date" defaultValue={aguajeSel?.fecha_conteo_sellos || ''} key={`fc-${aguajeId}`} onBlur={e => guardarFechaConteo(e.target.value)}
-                        style={{ border: '1px solid #9db8d4', borderRadius: 6, padding: '4px 8px', fontSize: 12 }} />}
-                </div>
+              <div style={{ background: '#022847', color: '#fff', padding: '9px 16px' }}>
+                <div style={{ fontSize: 13.5, fontWeight: 600 }}>Cuadre de sellos</div>
+                <div style={{ fontSize: 11, opacity: 0.85 }}>Utilizado = Bins × sellos/bin + Dañados (cable/plástico) · Faltante: rojo = no devolvieron todo, azul (+) = devolvieron de más, 0 = cuadra · Saldo = Inicial − Despachado + Devuelto · Descuadre = Físico − Saldo</div>
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead><tr style={{ background: '#eef4fa', color: '#0C447C' }}>
