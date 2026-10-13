@@ -583,9 +583,17 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     dashDTs.forEach(dt => { dtToTransp[dt.id] = dt.transportista_id })
     const transportePorDia = desps.map(d => {
       const liqsD = dashLiqs.filter(l => l.despacho_id === d.id)
+      // Un transportista puede tener varias filas de liquidación en el mismo
+      // despacho (p.ej. dos conceptos / dos pagos). Las guías se emparejan por
+      // transportista_id, así que se asignan a TODAS sus filas y los bins se
+      // contarían doble. Atribuimos las guías/bins solo a la primera fila de
+      // cada transportista; las siguientes mantienen su $ pero bins = 0.
+      const transpVisto = new Set()
       const chofers = liqsD.map(l => {
-        const guiasCh = dashGuias.filter(g => g.despacho_id === d.id && dtToTransp[g.despacho_transportista_id] === l.transportista_id)
-        const binsCh = guiasCh.reduce((s, g) => s + (g.bins || 0), 0) || (l.bins_transportados || 0)
+        const yaVisto = transpVisto.has(l.transportista_id)
+        transpVisto.add(l.transportista_id)
+        const guiasCh = yaVisto ? [] : dashGuias.filter(g => g.despacho_id === d.id && dtToTransp[g.despacho_transportista_id] === l.transportista_id)
+        const binsCh = yaVisto ? 0 : (guiasCh.reduce((s, g) => s + (g.bins || 0), 0) || (l.bins_transportados || 0))
         return {
           nombre: l.transportistas?.chofer_nombre || '—',
           placa: l.transportistas?.placa || '',
