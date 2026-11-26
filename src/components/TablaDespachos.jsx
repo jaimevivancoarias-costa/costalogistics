@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { calcularLiquidacion, sinPagoMenorDe10, recalcularPorBins, librasFincaPrincipal, sumaLibras } from '../lib/liquidacion'
 
 function formatPiscinas(fa) {
   const nums = fa.piscinas?.length > 0
@@ -935,13 +936,11 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       await supabaseCL.from('despacho_transportistas').update({ ...materialesDB, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null, es_logistica_cliente: esLogisticaCliente }).eq('id', transportistaExistente.id)
       await supabaseCL.from('transportistas').update({ chofer_cedula: choferCedula || null, chofer_celular: choferCelular || null }).eq('id', transportistaExistente.transportista_id)
       await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
-      const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, tarifa_bin, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).maybeSingle()
-      if (liqExistente) {
-        const tarifa = parseFloat(liqExistente.tarifa_bin) || 28.84
-        const total_bruto = binsTotal * tarifa + (parseFloat(liqExistente.trasbordo) || 0) + (parseFloat(liqExistente.bins_adicionales) || 0) * tarifa + (parseFloat(liqExistente.standby) || 0)
-        const total_descuentos = (parseFloat(liqExistente.bins_no_devueltos) || 0) * tarifa + (parseFloat(liqExistente.descuento_kavetas) || 0)
-        const total_pagar = total_bruto + (parseFloat(liqExistente.viatico) || 0) - total_descuentos
-        await supabaseCL.from('liquidacion_despacho').update({ bins_transportados: binsTotal, total_pagar, total_descuentos }).eq('id', liqExistente.id)
+      const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, bins_transportados, tarifa_bin, tarifa_bin_devuelto, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas, total_pagar').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).maybeSingle()
+      // El pago solo se recalcula si cambiaron los bins.
+      const cambiosLiq = liqExistente ? recalcularPorBins(liqExistente, transportistaExistente.bins_total, binsTotal) : null
+      if (cambiosLiq) {
+        await supabaseCL.from('liquidacion_despacho').update(cambiosLiq).eq('id', liqExistente.id)
       }
       await supabaseCL.from('guias').insert(guias.map(g => ({
         despacho_id: despacho.id, despacho_transportista_id: transportistaExistente.id,
@@ -1642,7 +1641,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = []
         return {
           ...r,
           bins_transportados: e.bins_transportados ?? r.bins_transportados,
-          tarifa_bin: e.tarifa_bin ?? r.tarifa_bin,
+          tarifa_bin: sinPagoMenorDe10(e) ? 0 : (e.tarifa_bin ?? r.tarifa_bin),
           trasbordo: e.trasbordo ?? 0,
           bins_adicionales: e.bins_adicionales ?? 0,
           standby: e.standby ?? 0,
@@ -1662,23 +1661,12 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = []
     return () => { vivo = false }
   }, [])
   function setRow(i, f, v) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, [f]: v } : r)) }
-  function calcTotales(r) {
-    // Suma: tarifa (bins × tarifa) + standby + trasbordo + bins adicionales (× tarifa)
-    const bruto = (parseFloat(r.bins_transportados) || 0) * (parseFloat(r.tarifa_bin) || 0)
-      + (parseFloat(r.standby) || 0)
-      + (parseFloat(r.trasbordo) || 0)
-      + (parseFloat(r.bins_adicionales) || 0) * (parseFloat(r.tarifa_bin) || 0)
-    // Resta (descuentos): bins no devueltos (× tarifa bin devuelto) + viáticos + descuento kavetas
-    const descuentos = (parseFloat(r.bins_no_devueltos) || 0) * (parseFloat(r.tarifa_bin_devuelto) || 0)
-      + (parseFloat(r.viatico) || 0)
-      + (parseFloat(r.descuento_kavetas) || 0)
-    return { bruto, descuentos, total: bruto - descuentos }
-  }
+  const calcTotales = calcularLiquidacion
   const totalGeneral = rows.reduce((s, r) => s + calcTotales(r).total, 0)
   async function guardar() {
     setLoading(true)
     await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', despacho.id)
-    await supabaseCL.from('liquidacion_despacho').insert(rows.map(r => { const { bruto, descuentos, total } = calcTotales(r); return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 28.84, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, tarifa_bin_devuelto: parseFloat(r.tarifa_bin_devuelto) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, trayecto_origen: trayecto_origen || null, trayecto_destino: trayecto_destino || null, aprobada: false } }))
+    await supabaseCL.from('liquidacion_despacho').insert(rows.map(r => { const { bruto, descuentos, total } = calcTotales(r); return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 0, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, tarifa_bin_devuelto: parseFloat(r.tarifa_bin_devuelto) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, trayecto_origen: trayecto_origen || null, trayecto_destino: trayecto_destino || null, aprobada: false } }))
     setLoading(false)
     onGuardado()
   }
@@ -1791,6 +1779,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
   const [filtroEstado, setFiltroEstado] = useState('')
   const [editFincasList, setEditFincasList] = useState([])   
   const editFincasListRef = useRef([])
+  const fincasAlAbrirRef = useRef([])
   const [editAgregandoFinca, setEditAgregandoFinca] = useState(false)
   const [editFincaForm, setEditFincaForm] = useState({ finca_id: '', piscinas: [], lbs_programadas: '' })
   const [lbsEditadoManualmente, setLbsEditadoManualmente] = useState(false)
@@ -1950,7 +1939,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       finca_id: d.finca_id,
       finca_nombre: d.fincas?.nombre || d.finca_id,
       piscinas: d.piscina_id ? [{ id: d.piscina_id, numero: d.piscinas?.numero || '?' }] : [],
-      lbs_programadas: d.finca_principal_lbs ?? '',
+      lbs_programadas: librasFincaPrincipal(d),
     }] : []
     const fincasAd = (d.fincas_adicionales || []).map(fa => ({
       finca_id: fa.finca_id,
@@ -1961,6 +1950,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     const todasFincas = [...fincasPrincipal, ...fincasAd]
     setEditFincasList(todasFincas)
     editFincasListRef.current = todasFincas
+    fincasAlAbrirRef.current = todasFincas
     todasFincas.forEach(f => { if (f.finca_id) cargarPiscinasFincaEdit(f.finca_id) })
     setEditValues({
       fecha: d.fecha || '',
@@ -1988,7 +1978,10 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
     const lbsAutoCalculado = listaFincas.reduce((s, f) => s + (parseFloat(f.lbs_programadas) || 0), 0)
     const lbsFinal = lbsEditadoManualmente
       ? (parseFloat(editValues.lbs_programadas) || 0)
-      : (lbsAutoCalculado || parseFloat(editValues.lbs_programadas) || 0)
+      // Si no se tocaron las libras por finca, se conserva el total guardado.
+      : lbsAutoCalculado === sumaLibras(fincasAlAbrirRef.current)
+        ? (parseFloat(editValues.lbs_programadas) || 0)
+        : (lbsAutoCalculado || parseFloat(editValues.lbs_programadas) || 0)
     const binsFinal = binsEditadoManualmente
       ? (parseInt(editValues.bins_programados) || 0)
       : (parseInt(editValues.bins_programados) || Math.ceil(lbsFinal / 1000) || 0)

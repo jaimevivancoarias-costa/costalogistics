@@ -328,6 +328,7 @@ export default function NuevoDespacho() {
       finca_id,
       piscina_id,
       fincas_adicionales: fincasAdicionales,
+      finca_principal_lbs: parseFloat(fincasList[0]?.lbs_programadas) || null,
       fecha: form.fecha,
       lbs_programadas: lbsTotal,
       bins_programados: bins,
