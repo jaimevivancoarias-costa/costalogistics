@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, Fragment } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { calcularLiquidacion, sinPagoMenorDe10, recalcularPorBins, librasFincaPrincipal, sumaLibras } from '../lib/liquidacion'
+import { exigir, borrarIds, reemplazar, avisoNoGuardado } from '../lib/guardado'
+import { valoresPorFinca, multiplicadorGuardado } from '../lib/porFinca'
 
 function formatPiscinas(fa) {
   const nums = fa.piscinas?.length > 0
@@ -128,22 +130,21 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
   async function guardar() {
     if (!gabarra_id) { alert('Selecciona la gabarra'); return }
     setLoading(true)
-    let dtId = gabarraExistente?.id
-    if (gabarraExistente?.id) {
-      await supabaseCL.from('despacho_transportistas').update({ observacion: observacion || null }).eq('id', gabarraExistente.id)
-      // Solo borrar los carros viejos si hay nuevos que reponer — evita perder los marítimos
-      // si se guarda con la lista vacía (bug que borraba y no reponía).
-      if (carros.length > 0) {
-        await supabaseCL.from('despacho_transportistas').delete().eq('gabarra_parent_id', gabarraExistente.id)
+    let gabarraCreada = null
+    try {
+      let dtId = gabarraExistente?.id
+      let anteriores = []
+      if (dtId) {
+        await exigir(supabaseCL.from('despacho_transportistas').update({ observacion: observacion || null }).eq('id', dtId), 'Gabarra')
+        // Solo reemplazar los carros si hay nuevos que reponer.
+        if (carros.length > 0) anteriores = (await exigir(supabaseCL.from('despacho_transportistas').select('id').eq('gabarra_parent_id', dtId), 'Carros')).map(r => r.id)
+      } else {
+        const dtGabarra = await exigir(supabaseCL.from('despacho_transportistas').insert({
+          despacho_id: despachoId, gabarra_id, tipo: 'maritimo', observacion: observacion || null
+        }).select().single(), 'Gabarra')
+        dtId = gabarraCreada = dtGabarra.id
       }
-    } else {
-      const { data: dtGabarra } = await supabaseCL.from('despacho_transportistas').insert({
-        despacho_id: despachoId, gabarra_id, tipo: 'maritimo', observacion: observacion || null
-      }).select().single()
-      dtId = dtGabarra?.id
-    }
-    if (dtId && carros.length > 0) {
-      await supabaseCL.from('despacho_transportistas').insert(carros.map(c => ({
+      const filas = carros.map(c => ({
         despacho_id: despachoId,
         transportista_id: c.transportista_id || null,
         tipo: 'maritimo_carro',
@@ -165,7 +166,13 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
         sal_entregada: parseInt(c.sal_entregada) || 0,
         observacion: c.observacion || null,
         gabarra_parent_id: dtId,
-      })))
+      }))
+      await reemplazar(supabaseCL, 'despacho_transportistas', anteriores, filas, 'Carros')
+    } catch (e) {
+      if (gabarraCreada) await supabaseCL.from('despacho_transportistas').delete().eq('id', gabarraCreada)
+      setLoading(false)
+      alert(avisoNoGuardado(e))
+      return
     }
     setLoading(false)
     onGuardado()
@@ -515,12 +522,16 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const esExternoMat = despacho.tipo_despacho === 'externo'
   const [matExt, setMatExt] = useState({})
   const setMatExtVal = (col, v) => setMatExt(prev => ({ ...prev, [col]: v }))
+  const [matExtCargado, setMatExtCargado] = useState(false)
   useEffect(() => {
     if (!esExternoMat) return
     let vivo = true
     ;(async () => {
-      const { data } = await supabaseCL.from('materiales_externos').select('*').eq('despacho_id', despacho.id).maybeSingle()
-      if (!vivo || !data) return
+      const { data, error } = await supabaseCL.from('materiales_externos').select('*').eq('despacho_id', despacho.id).maybeSingle()
+      if (!vivo) return
+      if (error) { alert('No se pudieron cargar los materiales externos. Cierra y vuelve a abrir antes de guardar.'); return }
+      setMatExtCargado(true)
+      if (!data) return
       const m = {}
       MAT_EXT.forEach(x => {
         m[x.ent] = data[x.ent] ?? ''; m[x.dev] = data[x.dev] ?? ''; m[x.dan] = data[x.dan] ?? ''
@@ -551,7 +562,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       payload[x.cliDev] = n(matExt[x.cliDev])
     })
     const { error } = await supabaseCL.from('materiales_externos').upsert(payload, { onConflict: 'despacho_id' })
-    if (error) alert('No se guardaron los materiales externos: ' + error.message + '\\n\\n(Revisa que corriste el ALTER con las columnas nuevas de dañado y material del cliente.)')
+    if (error) throw new Error('Materiales externos: ' + error.message)
   }
   function renderMatExtSection() {
     const bins = binsExtActual()
@@ -714,7 +725,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   const sumDF = k => Object.values(devFinca).reduce((s, v) => s + (parseInt(v?.[k]) || 0), 0)
   const binsPorFincaGuias = gs => (gs || []).reduce((o, g) => { if (g.finca_id) o[g.finca_id] = (o[g.finca_id] || 0) + (parseInt(g.bins) || 0); return o }, {})
   async function guardarDevFinca(dtId) {
-    await supabaseCL.from('devoluciones_finca').delete().eq('despacho_transportista_id', dtId)
+    const anteriores = await exigir(supabaseCL.from('devoluciones_finca').select('id, finca_id').eq('despacho_transportista_id', dtId), 'Devoluciones por finca')
     const binsMap = binsPorFincaGuias(guias)
     const filas = fincasTransp.map(f => {
       const row = { despacho_id: despacho.id, despacho_transportista_id: dtId, finca_id: f.id }
@@ -723,10 +734,9 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       USADO_MATS.forEach(m => { row[m.col] = usadoEfectivo(m, devFinca[f.id], binsMap[f.id], multiplicador); if (m.mcol) row[m.mcol] = !!devFinca[f.id]?.[m.mkey] })
       return row
     })
-    if (filas.length) {
-      const { error } = await supabaseCL.from('devoluciones_finca').insert(filas)
-      if (error) alert('Las devoluciones por finca NO se guardaron: ' + error.message + '\n(Revisa que corriste los ALTER de las columnas por finca.)')
-    }
+    // Primero se actualiza cada finca; solo después se quitan las que ya no están.
+    if (filas.length) await exigir(supabaseCL.from('devoluciones_finca').upsert(filas, { onConflict: 'despacho_transportista_id,finca_id' }), 'Devoluciones por finca')
+    await borrarIds(supabaseCL, 'devoluciones_finca', (anteriores || []).filter(a => !filas.some(f => f.finca_id === a.finca_id)).map(a => a.id), 'Devoluciones por finca')
   }
   const guiaInputId = (i, col) => `guia-${i}-${col}`
   const focoPendienteRef = useRef(null)
@@ -747,49 +757,18 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     }
   }, [guias.length])
 
-  // Cargar devoluciones por finca ya guardadas (o sembrar el total viejo en la primera finca, para no perder datos)
+  // Cargar lo guardado por finca sin cambiar lo que no se toque (ver lib/porFinca).
   useEffect(() => {
     let cancel = false
     async function cargarDev() {
       if (transportistaExistente) {
-        const { data } = await supabaseCL.from('devoluciones_finca')
+        const { data, error } = await supabaseCL.from('devoluciones_finca')
           .select('*').eq('despacho_transportista_id', transportistaExistente.id)
         if (cancel) return
-        const fincaPrincipal = (transportistaExistente.guias || []).map(g => g.finca_id).find(Boolean)
-        if (data && data.length) {
-          const o = {}
-          data.forEach(r => {
-            const o2 = {}
-            DEV_MATS.forEach(m => { if (r[m.col]) o2[m.key] = String(r[m.col]) })
-            DAN_MATS.forEach(m => { if (r[m.col]) o2[m.key] = String(r[m.col]) })
-            USADO_MATS.forEach(m => { if (r[m.col]) o2[m.key] = String(r[m.col]); if (m.mcol && r[m.mcol]) o2[m.mkey] = true })
-            o[r.finca_id] = o2
-          })
-          // Fallback datos viejos: meta/sal/kavetas que quedaron solo en el total del transportista (no por finca) → ponerlas en la finca principal para no perderlas.
-          const finca0 = fincaPrincipal || Object.keys(o)[0]
-          if (finca0) {
-            USADO_MATS.filter(m => !m.auto).forEach(m => {
-              const sumF = Object.values(o).reduce((s, ff) => s + (parseInt(ff[m.key]) || 0), 0)
-              const totalDt = parseInt(transportistaExistente[m.tcol]) || 0
-              if (sumF === 0 && totalDt > 0) o[finca0] = { ...(o[finca0] || {}), [m.key]: String(totalDt) }
-            })
-          }
-          setDevFinca(o)
-        } else {
-          const tb = parseInt(transportistaExistente.bins_devueltos) || 0
-          const ts = parseInt(transportistaExistente.sacos_hielo_devueltos) || 0
-          const finca0 = fincaPrincipal
-          const o = {}
-          if (finca0) {
-            const o2 = {}
-            if (tb) o2.bins = String(tb)
-            if (ts) o2.sacos = String(ts)
-            // Fallback datos viejos: meta/sal/kavetas del total del transportista → finca principal.
-            USADO_MATS.filter(m => !m.auto).forEach(m => { const t = parseInt(transportistaExistente[m.tcol]) || 0; if (t > 0) o2[m.key] = String(t) })
-            if (Object.keys(o2).length) o[finca0] = o2
-          }
-          setDevFinca(o)
-        }
+        if (error) { alert('No se pudieron cargar las devoluciones. Cierra y vuelve a abrir antes de guardar.'); return }
+        const mult = multiplicadorGuardado(data, transportistaExistente, guias)
+        setMultiplicador(mult)
+        setDevFinca(valoresPorFinca({ filas: data, transportista: transportistaExistente, guias, multiplicador: mult, DEV: DEV_MATS, DAN: DAN_MATS, USADO: USADO_MATS }))
       }
       if (!cancel) setDevLoaded(true)
     }
@@ -828,7 +807,19 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   }, [binsTotal, multiplicador])
 
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
-  function setGuia(i, f, v) { setGuias(prev => prev.map((g, idx) => idx === i ? { ...g, [f]: v } : g)) }
+  function setGuia(i, f, v) {
+    if (f === 'finca_id' && despacho.tipo_despacho !== 'externo') {
+      const anterior = guias[i]?.finca_id || guias[i]?.fincaAnterior
+      if (v && anterior && anterior !== v && !guias.some((g, x) => x !== i && g.finca_id === anterior)) {
+        setDevFinca(p => {
+          if (!p[anterior] || p[v]) return p
+          const { [anterior]: valores, ...resto } = p
+          return { ...resto, [v]: valores }
+        })
+      }
+    }
+    setGuias(prev => prev.map((g, idx) => idx !== i ? g : { ...g, [f]: v, ...(f === 'finca_id' && !v && g.finca_id ? { fincaAnterior: g.finca_id } : {}) }))
+  }
   function agregarGuia() {
     setGuias(prev => {
       const ultima = prev[prev.length - 1]
@@ -917,15 +908,20 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   }
   function quitarGuiaBloque(idx, gi) { setBloques(prev => prev.map((b, i) => i !== idx ? b : { ...b, guias: b.guias.filter((_, x) => x !== gi) })) }
 
+  const choferesGuardadosRef = useRef(new Set())
+
   async function guardar() {
+    if (transportistaExistente && (esExternoMat ? !matExtCargado : !devLoaded)) { alert('Todavía no se cargan los datos guardados. Espera un momento.'); return }
     if (modoMateriales && transportistaExistente) {
       // Jesús (rol materiales): solo actualiza columnas de materiales/devoluciones
       setLoading(true)
       const { sacos_hielo_manual: _smhM, sellos_cable_manual: _scmM, ...materialesDB } = materiales
-      const { error } = await supabaseCL.from('despacho_transportistas').update(materialesDB).eq('id', transportistaExistente.id)
-      if (!error) { if (esExternoMat) await guardarMatExt(); else await guardarDevFinca(transportistaExistente.id) }
-      setLoading(false)
-      if (error) { alert('No se pudo guardar: ' + error.message); return }
+      try {
+        const hecho = await exigir(supabaseCL.from('despacho_transportistas').update(materialesDB).eq('id', transportistaExistente.id).select('id'), 'Materiales')
+        if (!hecho?.length) throw new Error('Materiales: no se guardó (revisa tu permiso)')
+        if (esExternoMat) await guardarMatExt(); else await guardarDevFinca(transportistaExistente.id)
+      } catch (e) { alert(avisoNoGuardado(e)); return }
+      finally { setLoading(false) }
       onGuardado()
       return
     }
@@ -933,16 +929,12 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       if (guias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
       setLoading(true)
       const { sacos_hielo_manual: _smhE, sellos_cable_manual: _scmE, ...materialesDB } = materiales
-      await supabaseCL.from('despacho_transportistas').update({ ...materialesDB, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null, es_logistica_cliente: esLogisticaCliente }).eq('id', transportistaExistente.id)
-      await supabaseCL.from('transportistas').update({ chofer_cedula: choferCedula || null, chofer_celular: choferCelular || null }).eq('id', transportistaExistente.transportista_id)
-      await supabaseCL.from('guias').delete().eq('despacho_transportista_id', transportistaExistente.id)
-      const { data: liqExistente } = await supabaseCL.from('liquidacion_despacho').select('id, bins_transportados, tarifa_bin, tarifa_bin_devuelto, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas, total_pagar').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id).maybeSingle()
-      // El pago solo se recalcula si cambiaron los bins.
-      const cambiosLiq = liqExistente ? recalcularPorBins(liqExistente, transportistaExistente.bins_total, binsTotal) : null
-      if (cambiosLiq) {
-        await supabaseCL.from('liquidacion_despacho').update(cambiosLiq).eq('id', liqExistente.id)
-      }
-      await supabaseCL.from('guias').insert(guias.map(g => ({
+      try {
+        const hecho = await exigir(supabaseCL.from('despacho_transportistas').update({ ...materialesDB, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null, es_logistica_cliente: esLogisticaCliente }).eq('id', transportistaExistente.id).select('id'), 'Transportista')
+        if (!hecho?.length) throw new Error('Transportista: no se guardó (revisa tu permiso)')
+        await exigir(supabaseCL.from('transportistas').update({ chofer_cedula: choferCedula || null, chofer_celular: choferCelular || null }).eq('id', transportistaExistente.transportista_id), 'Datos del chofer')
+        const guiasAnteriores = (await exigir(supabaseCL.from('guias').select('id').eq('despacho_transportista_id', transportistaExistente.id), 'Guías')).map(r => r.id)
+        await reemplazar(supabaseCL, 'guias', guiasAnteriores, guias.map(g => ({
         despacho_id: despacho.id, despacho_transportista_id: transportistaExistente.id,
         transportista_id: transportistaExistente.transportista_id,
         cliente_id: despacho.cliente_id,
@@ -955,9 +947,14 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
         bins: parseInt(g.bins) || 0,
         estado: (g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined) ? 'recibido' : 'pendiente',
-      })))
-      if (esExternoMat) await guardarMatExt(); else await guardarDevFinca(transportistaExistente.id)
-      setLoading(false)
+      })), 'Guías')
+        const liqs = await exigir(supabaseCL.from('liquidacion_despacho').select('id, bins_transportados, tarifa_bin, tarifa_bin_devuelto, trasbordo, bins_adicionales, standby, viatico, bins_no_devueltos, descuento_kavetas, total_pagar').eq('despacho_id', despacho.id).eq('transportista_id', transportistaExistente.transportista_id), 'Liquidación')
+        // El pago solo se recalcula si cambiaron los bins (y hay una sola liquidación).
+        const cambiosLiq = liqs?.length === 1 ? recalcularPorBins(liqs[0], transportistaExistente.bins_total, binsTotal) : null
+        if (cambiosLiq) await exigir(supabaseCL.from('liquidacion_despacho').update(cambiosLiq).eq('id', liqs[0].id), 'Liquidación')
+        if (esExternoMat) await guardarMatExt(); else await guardarDevFinca(transportistaExistente.id)
+      } catch (e) { alert(avisoNoGuardado(e)); return }
+      finally { setLoading(false) }
       onGuardado()
       return
     }
@@ -967,7 +964,9 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       if (b.guias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
     }
     setLoading(true)
+    try {
     for (const b of bloques) {
+      if (choferesGuardadosRef.current.has(b.key)) continue
       const binsTotalBloque = b.guias.reduce((s, g) => s + (parseInt(g.bins) || 0), 0)
       const { sacos_hielo_manual: _smhB, sellos_cable_manual: _scmB, ...bMaterialesDB } = b.materiales
       // Totales por finca (devoluciones + dañados) para guardar el total en el transportista.
@@ -977,20 +976,20 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       ;[...DEV_MATS, ...DAN_MATS].forEach(m => { bMaterialesDB[m.col] = sum(m.key) })
       // Materiales usados (despachado) por finca → total al transportista.
       USADO_MATS.forEach(m => { bMaterialesDB[m.tcol] = dfB.reduce((s, f) => s + usadoEfectivo(m, b.devFinca?.[f.id], binsMapB[f.id], multiplicador), 0) })
-      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: b.transportistaId, tipo: 'terrestre', ...bMaterialesDB, bins_total: binsTotalBloque, chofer_nombre_despacho: b.choferNombreDespacho || null }).select().single()
+      const dt = await exigir(supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: b.transportistaId, tipo: 'terrestre', ...bMaterialesDB, bins_total: binsTotalBloque, chofer_nombre_despacho: b.choferNombreDespacho || null }).select().single(), 'Chofer')
+      try {
       await supabaseCL.from('transportistas').update({ chofer_cedula: b.choferCedula || null, chofer_celular: b.choferCelular || null }).eq('id', b.transportistaId)
-      if (dt?.id && dfB.length) {
+      if (dfB.length) {
         const filasDF = dfB.map(f => {
           const row = { despacho_id: despacho.id, despacho_transportista_id: dt.id, finca_id: f.id }
           ;[...DEV_MATS, ...DAN_MATS].forEach(m => { row[m.col] = parseInt(b.devFinca?.[f.id]?.[m.key]) || 0 })
           USADO_MATS.forEach(m => { row[m.col] = usadoEfectivo(m, b.devFinca?.[f.id], binsMapB[f.id], multiplicador); if (m.mcol) row[m.mcol] = !!b.devFinca?.[f.id]?.[m.mkey] })
           return row
         })
-        const { error: eDF } = await supabaseCL.from('devoluciones_finca').insert(filasDF)
-        if (eDF) alert('Las devoluciones por finca del chofer nuevo NO se guardaron: ' + eDF.message)
+        await exigir(supabaseCL.from('devoluciones_finca').insert(filasDF), 'Devoluciones por finca')
       }
-      await supabaseCL.from('guias').insert(b.guias.map(g => ({
-        despacho_id: despacho.id, despacho_transportista_id: dt?.id,
+      await exigir(supabaseCL.from('guias').insert(b.guias.map(g => ({
+        despacho_id: despacho.id, despacho_transportista_id: dt.id,
         transportista_id: b.transportistaId,
         cliente_id: despacho.cliente_id,
         finca_id: despacho.tipo_despacho === 'externo' ? null : (g.finca_id || despacho.finca_id || null),
@@ -1002,10 +1001,23 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         lbs_recibidas: (g.lbs_recibidas !== '' && g.lbs_recibidas !== null && g.lbs_recibidas !== undefined) ? parseFloat(g.lbs_recibidas) : null,
         bins: parseInt(g.bins) || 0,
         estado: (g.lbs_recibidas !== '' && g.lbs_recibidas !== undefined) ? 'recibido' : 'pendiente',
-      })))
+      }))), 'Guías')
+      } catch (e) {
+        // Sin guías el chofer queda incompleto: se quita para poder reintentar sin duplicar.
+        await supabaseCL.from('guias').delete().eq('despacho_transportista_id', dt.id)
+        await supabaseCL.from('despacho_transportistas').delete().eq('id', dt.id)
+        throw e
+      }
+      choferesGuardadosRef.current.add(b.key)
     }
     if (esExternoMat) await guardarMatExt()
-    await supabaseCL.from('despachos').update({ estado: 'despachado' }).eq('id', despacho.id).eq('estado', 'planificado')
+    await exigir(supabaseCL.from('despachos').update({ estado: 'despachado' }).eq('id', despacho.id).eq('estado', 'planificado'), 'Estado del despacho')
+    } catch (e) {
+      const n = choferesGuardadosRef.current.size
+      alert(avisoNoGuardado(e) + (n ? `\n\n${n} chofer(es) ya quedaron guardados y no se repetirán. Si necesitas cambiarlos, recarga la página y edítalos.` : ''))
+      setLoading(false)
+      return
+    }
     setLoading(false)
     onGuardado()
   }
@@ -1173,7 +1185,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                         placeholder="0" style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px', textAlign: 'right' }} />
                       <div>
                         {despacho.tipo_despacho === 'externo'
-                          ? <input value={g.finca_id || ''} onChange={e => setGuia(i, 'finca_id', e.target.value)} placeholder="Finca..." style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                          ? <input value={g.origen_externo || ''} onChange={e => setGuia(i, 'origen_externo', e.target.value)} placeholder="Finca..." style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
                           : <>
                               <SearchSelect options={g.otraFinca ? fincas : (fincasDelDespacho.length > 0 ? fincasDelDespacho : fincas)} value={g.finca_id} onChange={v => { setGuia(i, 'finca_id', v); if (!g.otraFinca) { const pis = fincasDelDespacho.find(f => f.id === v)?.piscinas || []; setGuia(i, 'piscina_id', pis.length === 1 ? pis[0].id : '') } }} placeholder="Finca..." renderOption={f => f.nombre} renderValue={f => f.nombre} />
                               {fincasDelDespacho.length > 0 && (
@@ -1187,7 +1199,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                       </div>
                       <div>
                         {despacho.tipo_despacho === 'externo'
-                          ? <input value={g.piscina_id || ''} onChange={e => setGuia(i, 'piscina_id', e.target.value)} placeholder="P.1..." style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
+                          ? <input value={g.piscinas_externo || ''} onChange={e => setGuia(i, 'piscinas_externo', e.target.value)} placeholder="P.1..." style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
                           : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFinca[g.finca_id] || []} value={g.piscina_id} onChange={v => setGuia(i, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
                         }
                       </div>
@@ -1405,7 +1417,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
 
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
 
-  const [choferNombresDespacho, setChoferNombresDespacho] = useState({})
+  const [choferNombresDespacho, setChoferNombresDespacho] = useState(() => Object.fromEntries((choferesExistentes || []).map(dt => [dt.transportista_id, dt.chofer_nombre_despacho || ''])))
 
   function agregarChofer(id) {
     if (!id || choferes.find(c => c?.id === id)) return
@@ -1462,18 +1474,34 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
     const todasGuias = Object.values(guiasPorChofer).flat()
     if (todasGuias.some(g => !g.numero_guia)) { alert('Todas las guias deben tener numero'); return }
     setLoading(true)
-    await supabaseCL.from('despacho_transportistas').delete().eq('despacho_id', despacho.id).eq('tipo', 'logistica_propia')
-    await supabaseCL.from('despacho_transportistas').delete().eq('despacho_id', despacho.id).eq('tipo', 'logistica_propia_chofer')
-    await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, tipo: 'logistica_propia', bins_total: binsTotal, ...materiales })
-    for (const chofer of choferes) {
-      if (!chofer?.id) continue
-      const { data: dt } = await supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: chofer.id, tipo: 'logistica_propia_chofer', chofer_nombre_despacho: choferNombresDespacho[chofer.id] || null, bins_total: (guiasPorChofer[chofer.id] || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) }).select().single()
-      const guias = guiasPorChofer[chofer.id] || []
-      if (guias.length && dt?.id) {
-        await supabaseCL.from('guias').insert(guias.map(g => ({ despacho_id: despacho.id, despacho_transportista_id: dt.id, transportista_id: chofer.id, cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null, piscina_id: g.piscina_id || null, numero_guia: g.numero_guia, lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0, lbs_recibidas: g.lbs_recibidas !== '' ? parseFloat(g.lbs_recibidas) : null, bins: parseInt(g.bins) || 0, estado: g.lbs_recibidas !== '' ? 'recibido' : 'pendiente' })))
+    const creados = []
+    let guiasBorradas = false
+    try {
+      const anteriores = (await exigir(supabaseCL.from('despacho_transportistas').select('id').eq('despacho_id', despacho.id).in('tipo', ['logistica_propia', 'logistica_propia_chofer']), 'Logística cliente')).map(r => r.id)
+      const guiasAnteriores = anteriores.length ? (await exigir(supabaseCL.from('guias').select('id').in('despacho_transportista_id', anteriores), 'Guías')).map(r => r.id) : []
+      const base = await exigir(supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, tipo: 'logistica_propia', bins_total: binsTotal, ...materiales }).select().single(), 'Logística cliente')
+      creados.push(base.id)
+      for (const chofer of choferes) {
+        if (!chofer?.id) continue
+        const dt = await exigir(supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: chofer.id, tipo: 'logistica_propia_chofer', chofer_nombre_despacho: choferNombresDespacho[chofer.id] || null, bins_total: (guiasPorChofer[chofer.id] || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) }).select().single(), 'Chofer')
+        creados.push(dt.id)
+        const guias = guiasPorChofer[chofer.id] || []
+        if (guias.length) await exigir(supabaseCL.from('guias').insert(guias.map(g => ({ despacho_id: despacho.id, despacho_transportista_id: dt.id, transportista_id: chofer.id, cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null, piscina_id: g.piscina_id || null, numero_guia: g.numero_guia, lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0, lbs_recibidas: g.lbs_recibidas !== '' ? parseFloat(g.lbs_recibidas) : null, bins: parseInt(g.bins) || 0, estado: g.lbs_recibidas !== '' ? 'recibido' : 'pendiente' }))), 'Guías')
       }
+      // Lo nuevo ya está guardado: ahora se quita lo anterior (primero las guías).
+      await borrarIds(supabaseCL, 'guias', guiasAnteriores, 'Guías')
+      guiasBorradas = true
+      await borrarIds(supabaseCL, 'despacho_transportistas', anteriores, 'Logística cliente')
+      await exigir(supabaseCL.from('despachos').update({ estado: 'finalizado', lbs_recibidas_propias: lbsRecibidasTotal || null }).eq('id', despacho.id), 'Estado del despacho')
+    } catch (e) {
+      if (!guiasBorradas && creados.length) {
+        await supabaseCL.from('guias').delete().in('despacho_transportista_id', creados)
+        await supabaseCL.from('despacho_transportistas').delete().in('id', creados)
+      }
+      setLoading(false)
+      alert(avisoNoGuardado(e) + (guiasBorradas ? '\n\nLo nuevo ya quedó guardado; recarga la página y revisa que no haya choferes repetidos.' : ''))
+      return
     }
-    await supabaseCL.from('despachos').update({ estado: 'finalizado', lbs_recibidas_propias: lbsRecibidasTotal || null }).eq('id', despacho.id)
     setLoading(false)
     onGuardado()
   }
@@ -1629,12 +1657,16 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = []
     return { transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre, transportista_placa: dt.transportistas?.placa, bins_transportados: bins, tarifa_bin: tarifa, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, tarifa_bin_devuelto: 5, descuento_kavetas: 0, observacion: '' }
   }))
   const [loading, setLoading] = useState(false)
+  const [cargada, setCargada] = useState(false)
   // Cargar los valores ya guardados para que editar NO reinicie todo
   useEffect(() => {
     let vivo = true
     ;(async () => {
-      const { data: ex } = await supabaseCL.from('liquidacion_despacho').select('*').eq('despacho_id', despacho.id)
-      if (!vivo || !ex || !ex.length) return
+      const { data: ex, error } = await supabaseCL.from('liquidacion_despacho').select('*').eq('despacho_id', despacho.id).order('id')
+      if (!vivo) return
+      if (error) { alert('No se pudo cargar la liquidación guardada. Cierra y vuelve a abrir antes de guardar.'); return }
+      setCargada(true)
+      if (!ex || !ex.length) return
       setRows(prev => prev.map(r => {
         const e = ex.find(x => x.transportista_id === r.transportista_id)
         if (!e) return r
@@ -1664,9 +1696,25 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = []
   const calcTotales = calcularLiquidacion
   const totalGeneral = rows.reduce((s, r) => s + calcTotales(r).total, 0)
   async function guardar() {
+    if (!cargada) { alert('Todavía no se carga lo guardado. Espera un momento.'); return }
     setLoading(true)
-    await supabaseCL.from('liquidacion_despacho').delete().eq('despacho_id', despacho.id)
-    await supabaseCL.from('liquidacion_despacho').insert(rows.map(r => { const { bruto, descuentos, total } = calcTotales(r); return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 0, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, tarifa_bin_devuelto: parseFloat(r.tarifa_bin_devuelto) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, trayecto_origen: trayecto_origen || null, trayecto_destino: trayecto_destino || null, aprobada: false } }))
+    const filas = rows.map(r => { const { bruto, descuentos, total } = calcTotales(r); return { despacho_id: despacho.id, transportista_id: r.transportista_id, bins_transportados: parseInt(r.bins_transportados) || 0, tarifa_bin: parseFloat(r.tarifa_bin) || 0, trasbordo: parseFloat(r.trasbordo) || 0, bins_adicionales: parseInt(r.bins_adicionales) || 0, standby: parseFloat(r.standby) || 0, viatico: parseFloat(r.viatico) || 0, bins_no_devueltos: parseInt(r.bins_no_devueltos) || 0, tarifa_bin_devuelto: parseFloat(r.tarifa_bin_devuelto) || 0, descuento_kavetas: parseFloat(r.descuento_kavetas) || 0, total_descuentos: descuentos, total_pagar: total, observacion: r.observacion || null, trayecto_origen: trayecto_origen || null, trayecto_destino: trayecto_destino || null, aprobada: false } })
+    try {
+      const previas = await exigir(supabaseCL.from('liquidacion_despacho').select('id, transportista_id').eq('despacho_id', despacho.id).order('id'), 'Liquidación')
+      // Un segundo pago del mismo transportista no está en este formulario: se conserva.
+      const vistos = new Set()
+      const reemplazables = (previas || []).filter(p => {
+        if (!rows.some(r => r.transportista_id === p.transportista_id)) return true
+        if (vistos.has(p.transportista_id)) return false
+        vistos.add(p.transportista_id)
+        return true
+      })
+      await reemplazar(supabaseCL, 'liquidacion_despacho', reemplazables.map(p => p.id), filas, 'Liquidación')
+    } catch (e) {
+      setLoading(false)
+      alert(avisoNoGuardado(e))
+      return
+    }
     setLoading(false)
     onGuardado()
   }

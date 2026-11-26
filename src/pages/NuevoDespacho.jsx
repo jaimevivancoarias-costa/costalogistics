@@ -345,19 +345,21 @@ export default function NuevoDespacho() {
     if (error) { alert('Error al guardar: ' + error.message); setLoading(false); return }
 
     // Guardar gabarras y carros
+    const fallos = []
     for (const maritimo of maritimosPorFinca) {
       for (const g of maritimo.gabarras) {
         const lbsGabarra = g.carros.reduce((s, c) => s + (parseFloat(c.lbs_programadas) || 0), 0)
-        const { data: dtGabarra } = await supabaseCL.from('despacho_transportistas').insert({
+        const { data: dtGabarra, error: errorGabarra } = await supabaseCL.from('despacho_transportistas').insert({
           despacho_id: despacho.id,
           gabarra_id: g.gabarra_id,
           tipo: 'maritimo',
           lbs_programadas: lbsGabarra,
           observacion: g.observacion || null,
         }).select().single()
+        if (errorGabarra) fallos.push('Gabarra: ' + errorGabarra.message)
 
         if (dtGabarra && g.carros?.length) {
-          await supabaseCL.from('despacho_transportistas').insert(g.carros.map(c => ({
+          const { error: errorCarros } = await supabaseCL.from('despacho_transportistas').insert(g.carros.map(c => ({
             despacho_id: despacho.id,
             transportista_id: c.transportista_id || null,
             tipo: 'maritimo_carro',
@@ -378,9 +380,12 @@ export default function NuevoDespacho() {
             gabarra_parent_id: dtGabarra.id,
             observacion: c.observacion || null,
           })))
+          if (errorCarros) fallos.push('Carros: ' + errorCarros.message)
         }
       }
     }
+
+    if (fallos.length) alert('El despacho se creó, pero esto NO se guardó:\n' + fallos.join('\n') + '\n\nÁbrelo y agrega la gabarra otra vez. No crees el despacho de nuevo.')
 
     setLoading(false)
     navigate('/')
