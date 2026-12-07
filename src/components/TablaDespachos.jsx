@@ -254,8 +254,8 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
                 : <SearchSelect options={piscinasPorFinca[carro.finca_id] || []} value={carro.piscina_id || ''} onChange={v => setCarro(ci, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
               }
             </div>
-            <div><label style={lbl}>Lbs programadas</label><input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setCarro(ci, 'lbs_programadas', e.target.value); setCarro(ci, 'bins', b); if (!carro.sacos_hielo_manual) setCarro(ci, 'sacos_hielo', b * multiplicador); if (!carro.sellos_cable_manual) setCarro(ci, 'sellos_cable', cableAuto(b, carro.sellos_plastico)) }} placeholder="0" /></div>
-            <div><label style={lbl}>Bins (auto)</label><input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setCarro(ci, 'bins', e.target.value); if (!carro.sacos_hielo_manual) setCarro(ci, 'sacos_hielo', b * multiplicador); if (!carro.sellos_cable_manual) setCarro(ci, 'sellos_cable', cableAuto(b, carro.sellos_plastico)) }} placeholder="0" /></div>
+            <div><label style={lbl}>Lbs programadas</label><input type="number" style={inp} value={carro.lbs_programadas || ''} onChange={e => { const lbs = parseFloat(e.target.value) || 0; const b = lbs ? Math.ceil(lbs / 1000) : 0; setCarro(ci, 'lbs_programadas', e.target.value); setCarro(ci, 'bins', b); if (!carro.sacos_hielo_manual) setCarro(ci, 'sacos_hielo', b * multiplicador); if (!carro.sellos_cable_manual) setCarro(ci, 'sellos_cable', cableAuto(b, carro.sellos_plastico, carro.sellos_cable_pedido)) }} placeholder="0" /></div>
+            <div><label style={lbl}>Bins (auto)</label><input type="number" style={inp} value={carro.bins || ''} onChange={e => { const b = parseInt(e.target.value) || 0; setCarro(ci, 'bins', e.target.value); if (!carro.sacos_hielo_manual) setCarro(ci, 'sacos_hielo', b * multiplicador); if (!carro.sellos_cable_manual) setCarro(ci, 'sellos_cable', cableAuto(b, carro.sellos_plastico, carro.sellos_cable_pedido)) }} placeholder="0" /></div>
           </div>
           <div style={{ background: '#EAF3DE', borderRadius: '6px', padding: '10px' }}>
             <div style={{ fontSize: '10px', fontWeight: '600', color: '#27500A', textTransform: 'uppercase', marginBottom: '8px' }}>Materiales</div>
@@ -280,13 +280,13 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
                     <label style={{ fontSize: '10px', color: '#3B6D11', fontWeight: '500' }}>{label}</label>
                     {esAuto && (
                       <span style={{ display: 'inline-flex', border: '1px solid #cbd5e1', borderRadius: '5px', overflow: 'hidden' }}>
-                        <button type="button" onClick={() => { setCarro(ci, field + '_manual', false); setCarro(ci, field, field === 'sacos_hielo' ? bins * multiplicador : cableAuto(bins, carro.sellos_plastico)) }} style={{ padding: '0 5px', fontSize: '8px', border: 'none', cursor: 'pointer', fontWeight: '600', background: !manual ? '#022847' : '#fff', color: !manual ? '#fff' : '#64748b' }}>Auto</button>
+                        <button type="button" onClick={() => { setCarro(ci, field + '_manual', false); setCarro(ci, field, field === 'sacos_hielo' ? bins * multiplicador : cableAuto(bins)); if (field === 'sellos_cable') setCarro(ci, 'sellos_cable_pedido', true) }} style={{ padding: '0 5px', fontSize: '8px', border: 'none', cursor: 'pointer', fontWeight: '600', background: !manual ? '#022847' : '#fff', color: !manual ? '#fff' : '#64748b' }}>Auto</button>
                         <button type="button" onClick={() => setCarro(ci, field + '_manual', true)} style={{ padding: '0 5px', fontSize: '8px', border: 'none', cursor: 'pointer', fontWeight: '600', background: manual ? '#022847' : '#fff', color: manual ? '#fff' : '#64748b' }}>Manual</button>
                       </span>
                     )}
                   </div>
                   <input type="number" style={{ ...inp, background: (esAuto && !manual) ? '#eef2f6' : '#fff' }} value={carro[field] || ''} disabled={esAuto && !manual}
-                    onChange={e => { setCarro(ci, field, e.target.value); if (esAuto) setCarro(ci, field + '_manual', true); if (field === 'sellos_plastico' && !carro.sellos_cable_manual) setCarro(ci, 'sellos_cable', cableAuto(carro.bins, e.target.value)) }} placeholder="0" />
+                    onChange={e => { setCarro(ci, field, e.target.value); if (esAuto) setCarro(ci, field + '_manual', true); if (field === 'sellos_plastico') { setCarro(ci, 'sellos_cable_pedido', false); if (!carro.sellos_cable_manual) setCarro(ci, 'sellos_cable', cableAuto(carro.bins, e.target.value)) } }} placeholder="0" />
                 </div>
                 )
               })}
@@ -305,7 +305,7 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
         if (lbsProgramadasDespacho > 0 && !hayLbsIngresadas) {
           const lbsPorCarro = Math.round(lbsProgramadasDespacho / nuevosCarros.length)
           const binsPorCarro = Math.ceil(lbsPorCarro / 1000)
-          setCarros(nuevosCarros.map(c => ({ ...c, lbs_programadas: lbsPorCarro, bins: binsPorCarro, sacos_hielo: binsPorCarro * multiplicador, sellos_cable: c.sellos_cable_manual ? c.sellos_cable : cableAuto(binsPorCarro, c.sellos_plastico) })))
+          setCarros(nuevosCarros.map(c => ({ ...c, lbs_programadas: lbsPorCarro, bins: binsPorCarro, sacos_hielo: binsPorCarro * multiplicador, sellos_cable: c.sellos_cable_manual ? c.sellos_cable : cableAuto(binsPorCarro, c.sellos_plastico, c.sellos_cable_pedido) })))
         } else {
           setCarros(nuevosCarros)
         }
@@ -441,8 +441,8 @@ const USADO_MATS = [
   { key: 'uMeta', label: 'Metabisulfito', col: 'meta_usado', tcol: 'meta_entregado' },
   { key: 'uSal', label: 'Sal', col: 'sal_usado', tcol: 'sal_entregada' },
 ]
-const usadoAuto = (m, binsFinca, mult, plastico) => m.auto === 'sacos' ? (parseInt(binsFinca) || 0) * mult : m.auto === 'cable' ? cableAuto(binsFinca, plastico) : 0
-const usadoEfectivo = (m, val, binsFinca, mult) => (m.auto && !val?.[m.mkey]) ? usadoAuto(m, binsFinca, mult, val?.uPlast) : (parseInt(val?.[m.key]) || 0)
+const usadoAuto = (m, binsFinca, mult, val) => m.auto === 'sacos' ? (parseInt(binsFinca) || 0) * mult : m.auto === 'cable' ? cableAuto(binsFinca, val?.uPlast, val?.uCableP) : 0
+const usadoEfectivo = (m, val, binsFinca, mult) => (m.auto && !val?.[m.mkey]) ? usadoAuto(m, binsFinca, mult, val) : (parseInt(val?.[m.key]) || 0)
 
 // Materiales dañados por finca
 const DAN_MATS = [
@@ -551,7 +551,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     if (m.auto === 'sacos') return bins * multiplicador
     if (m.auto !== 'cable') return 0
     const plastico = MAT_EXT.find(x => x.key === 'sellos_plastico')
-    return cableAuto(bins, matExt[entCol === m.cliEnt ? plastico.cliEnt : plastico.ent])
+    return cableAuto(bins, matExt[entCol === m.cliEnt ? plastico.cliEnt : plastico.ent], matExt[`${entCol}__auto`])
   }
   const entEfExt = (m, manualCol, valCol, bins) => (m.auto && !matExt[manualCol]) ? autoValExt(m, bins, valCol) : (parseFloat(matExt[valCol]) || 0)
   async function guardarMatExt() {
@@ -593,7 +593,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
               <div style={{ display: 'flex', gap: 3 }}>
                 {['auto', 'man'].map(mode => {
                   const active = mode === 'man' ? man : !man
-                  return <button key={mode} type="button" onClick={() => { if (mode === 'man') { setMatExtVal(manualCol, true); if (matExt[entCol] === undefined || matExt[entCol] === '') setMatExtVal(entCol, String(autoNow)) } else setMatExtVal(manualCol, false) }} style={{ fontSize: 9, padding: '2px 7px', borderRadius: 10, border: 'none', cursor: 'pointer', background: active ? '#022847' : '#e5e7eb', color: active ? '#fff' : '#6b7280' }}>{mode === 'man' ? 'Man' : 'Auto'}</button>
+                  return <button key={mode} type="button" onClick={() => { if (mode === 'man') { setMatExtVal(manualCol, true); if (matExt[entCol] === undefined || matExt[entCol] === '') setMatExtVal(entCol, String(autoNow)) } else { setMatExtVal(manualCol, false); if (m.auto === 'cable') setMatExtVal(`${entCol}__auto`, true) } }} style={{ fontSize: 9, padding: '2px 7px', borderRadius: 10, border: 'none', cursor: 'pointer', background: active ? '#022847' : '#e5e7eb', color: active ? '#fff' : '#6b7280' }}>{mode === 'man' ? 'Man' : 'Auto'}</button>
                 })}
               </div>
             )}
@@ -602,7 +602,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
             <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Entregado</label>
               {esAuto && !man
                 ? <div style={{ ...inp, background: '#f3f4f6', color: '#6b7280' }}>{autoNow}</div>
-                : <input type="number" inputMode="numeric" style={inp} value={matExt[entCol] ?? ''} onChange={e => setMatExtVal(entCol, e.target.value)} />}
+                : <input type="number" inputMode="numeric" style={inp} value={matExt[entCol] ?? ''} onChange={e => { setMatExtVal(entCol, e.target.value); if (m.key === 'sellos_plastico') { const cable = MAT_EXT.find(x => x.key === 'sellos_cable'); setMatExtVal(`${entCol === m.cliEnt ? cable.cliEnt : cable.ent}__auto`, false) } }} />}
             </div>
             <div><label style={{ display: 'block', fontSize: '10px', color: '#6b7280', marginBottom: '2px' }}>Devuelto</label><input type="number" inputMode="numeric" style={inp} value={matExt[devCol] ?? ''} onChange={e => setMatExtVal(devCol, e.target.value)} /></div>
             {showDan && <div><label style={{ display: 'block', fontSize: '10px', color: '#b45309', marginBottom: '2px' }}>Dañado</label><input type="number" inputMode="numeric" style={{ ...inp, borderColor: '#f0c98a' }} value={matExt[danCol] ?? ''} onChange={e => setMatExtVal(danCol, e.target.value)} /></div>}
@@ -1043,6 +1043,12 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       </span>
     )
     const tot = m => fincas.reduce((s, f) => s + usadoEfectivo(m, valores?.[f.id], guiasBins[f.id], mult), 0)
+    const pedirAuto = (fid, m) => { onSetVal(fid, m.mkey, false); if (m.auto === 'cable') onSetVal(fid, 'uCableP', true) }
+    const escribir = (fid, m, v) => {
+      onSetVal(fid, m.key, v)
+      if (m.auto) onSetVal(fid, m.mkey, true)
+      if (m.key === 'uPlast') onSetVal(fid, 'uCableP', false)
+    }
     const tempCtrl = (
       <div style={{ display: 'inline-flex', background: '#f1f3f5', borderRadius: 9, padding: 3 }}>
         {[22, 23].map(x => <button key={x} type="button" onClick={() => onMult(x)} style={{ padding: '5px 14px', border: 'none', borderRadius: 7, cursor: 'pointer', fontSize: 12, fontWeight: 500, background: mult === x ? '#022847' : 'transparent', color: mult === x ? '#fff' : '#475569' }}>{x === 22 ? 'Fría ×22' : 'Caliente ×23'}</button>)}
@@ -1053,10 +1059,10 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
     const celda = (f, m) => {
       const val = valores?.[f.id]
       const manual = m.auto ? !!val?.[m.mkey] : true
-      const shown = m.auto && !manual ? usadoAuto(m, guiasBins[f.id], mult, val?.uPlast) : (val?.[m.key] ?? '')
-      return (<>{m.auto && seg(manual, () => onSetVal(f.id, m.mkey, false), () => onSetVal(f.id, m.mkey, true))}
+      const shown = m.auto && !manual ? usadoAuto(m, guiasBins[f.id], mult, val) : (val?.[m.key] ?? '')
+      return (<>{m.auto && seg(manual, () => pedirAuto(f.id, m), () => onSetVal(f.id, m.mkey, true))}
         <input type="number" inputMode="numeric" style={{ ...inpN, background: (m.auto && !manual) ? '#eef1f4' : '#fff', color: (m.auto && !manual) ? '#64748b' : '#0f172a' }} value={shown} disabled={m.auto && !manual}
-          onChange={e => { onSetVal(f.id, m.key, e.target.value); if (m.auto) onSetVal(f.id, m.mkey, true) }} /></>)
+          onChange={e => escribir(f.id, m, e.target.value)} /></>)
     }
     return (
       <div style={{ background: P.bg, border: `1px solid ${P.bd}`, borderRadius: 14, overflow: 'hidden', marginBottom: 16 }}>
@@ -1072,10 +1078,10 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
             {USADO_MATS.map(m => {
               const val = valores?.[fincas[0].id]
               const manual = m.auto ? !!val?.[m.mkey] : true
-              const shown = m.auto && !manual ? usadoAuto(m, guiasBins[fincas[0].id], mult, val?.uPlast) : (val?.[m.key] ?? '')
+              const shown = m.auto && !manual ? usadoAuto(m, guiasBins[fincas[0].id], mult, val) : (val?.[m.key] ?? '')
               return (
-              <div key={m.key}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5, minHeight: 20 }}><label style={{ fontSize: 11, color: P.lbl, fontWeight: 500 }}>{m.label}</label>{m.auto && seg(manual, () => onSetVal(fincas[0].id, m.mkey, false), () => onSetVal(fincas[0].id, m.mkey, true))}</div>
-                <input type="number" inputMode="numeric" style={{ width: '100%', padding: '9px 11px', border: '1px solid #dfe3e8', borderRadius: 9, fontSize: 14, boxSizing: 'border-box', background: (m.auto && !manual) ? '#eef1f4' : '#fff', color: (m.auto && !manual) ? '#64748b' : '#0f172a' }} value={shown} disabled={m.auto && !manual} onChange={e => { onSetVal(fincas[0].id, m.key, e.target.value); if (m.auto) onSetVal(fincas[0].id, m.mkey, true) }} /></div>
+              <div key={m.key}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5, minHeight: 20 }}><label style={{ fontSize: 11, color: P.lbl, fontWeight: 500 }}>{m.label}</label>{m.auto && seg(manual, () => pedirAuto(fincas[0].id, m), () => onSetVal(fincas[0].id, m.mkey, true))}</div>
+                <input type="number" inputMode="numeric" style={{ width: '100%', padding: '9px 11px', border: '1px solid #dfe3e8', borderRadius: 9, fontSize: 14, boxSizing: 'border-box', background: (m.auto && !manual) ? '#eef1f4' : '#fff', color: (m.auto && !manual) ? '#64748b' : '#0f172a' }} value={shown} disabled={m.auto && !manual} onChange={e => escribir(fincas[0].id, m, e.target.value)} /></div>
             )})}
           </div>
         ) : (

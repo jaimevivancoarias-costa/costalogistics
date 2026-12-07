@@ -6,8 +6,9 @@ const binsPorFinca = guias => guias.reduce((o, g) => {
   return o
 }, {})
 
-// Cable automático: 4 por bin, o 0 si van sellos de plástico. Lo escrito a mano siempre se respeta.
-export const cableAuto = (bins, plastico) => entero(plastico) > 0 ? 0 : entero(bins) * 4
+// Cable automático: 4 por bin. Escribir plástico lo deja en 0; pulsar "Auto" lo pide de nuevo (pedido).
+// Lo escrito a mano siempre se respeta.
+export const cableAuto = (bins, plastico, pedido) => !pedido && entero(plastico) > 0 ? 0 : entero(bins) * 4
 
 const autoDe = (m, bins, mult, plastico) => m.auto === 'sacos' ? entero(bins) * mult : cableAuto(bins, plastico)
 
@@ -39,6 +40,10 @@ export function valoresPorFinca({ filas, transportista, guias, multiplicador, DE
       if (!m.auto) { if (r[m.col]) poner(r.finca_id, m.key, String(r[m.col])); return }
       if (r[m.col] === null || r[m.col] === undefined) return
       poner(r.finca_id, m.key, String(r[m.col]))
+      if (m.auto === 'cable' && !r[m.mcol] && entero(r.sellos_plastico_usado) > 0 && entero(r[m.col]) > 0 && entero(r[m.col]) === cableAuto(bins[r.finca_id])) {
+        poner(r.finca_id, 'uCableP', true)
+        return
+      }
       // Si lo guardado no coincide con el cálculo, se respeta como manual.
       if (r[m.mcol] || entero(r[m.col]) !== autoDe(m, bins[r.finca_id], multiplicador, r.sellos_plastico_usado)) poner(r.finca_id, m.mkey, true)
     })
