@@ -115,7 +115,7 @@ export function AuthProvider({ children }) {
   async function signOut() {
     window.__clSignOut = true
     sessionStorage.removeItem('cl_reauth')
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' })
     window.location.href = HUB
   }
 
