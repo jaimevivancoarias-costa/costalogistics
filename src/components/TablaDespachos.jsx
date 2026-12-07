@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { calcularLiquidacion, sinPagoMenorDe10, recalcularPorBins, librasFincaPrincipal, sumaLibras } from '../lib/liquidacion'
+import { calcularLiquidacion, sinPagoMenorDe10, tarifaPorDefecto, recalcularPorBins, librasFincaPrincipal, sumaLibras } from '../lib/liquidacion'
 import { exigir, borrarIds, reemplazar, avisoNoGuardado } from '../lib/guardado'
 import { valoresPorFinca, multiplicadorGuardado } from '../lib/porFinca'
 
@@ -1651,6 +1651,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = []
   const esExpotuna = despacho.clientes?.nombre?.toUpperCase().includes('EXPOTUNA')
   const [trayecto_origen, setTrayectoOrigen] = useState(despacho.destino_externo || '')
   const [trayecto_destino, setTrayectoDestino] = useState(despacho.clientes?.nombre || '')
+  const tarifaNormal = esExpotuna ? 32.46 : 28.84
   const [rows, setRows] = useState(transportistasDespacho.map(dt => {
     const bins = dt.bins_total || 0
     const tarifa = esExpotuna ? 32.46 : (bins >= 10 ? 28.84 : 0)
@@ -1673,7 +1674,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = []
         return {
           ...r,
           bins_transportados: e.bins_transportados ?? r.bins_transportados,
-          tarifa_bin: sinPagoMenorDe10(e) ? 0 : (e.tarifa_bin ?? r.tarifa_bin),
+          tarifa_bin: sinPagoMenorDe10(e) ? 0 : tarifaPorDefecto(e.tarifa_bin ?? r.tarifa_bin, e.bins_transportados ?? r.bins_transportados, tarifaNormal),
           trasbordo: e.trasbordo ?? 0,
           bins_adicionales: e.bins_adicionales ?? 0,
           standby: e.standby ?? 0,
@@ -1692,7 +1693,14 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = []
     })()
     return () => { vivo = false }
   }, [])
-  function setRow(i, f, v) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, [f]: v } : r)) }
+  function setRow(i, f, v) {
+    setRows(prev => prev.map((r, idx) => {
+      if (idx !== i) return r
+      const fila = { ...r, [f]: v }
+      if (f === 'bins_transportados') fila.tarifa_bin = tarifaPorDefecto(fila.tarifa_bin, v, tarifaNormal)
+      return fila
+    }))
+  }
   const calcTotales = calcularLiquidacion
   const totalGeneral = rows.reduce((s, r) => s + calcTotales(r).total, 0)
   async function guardar() {

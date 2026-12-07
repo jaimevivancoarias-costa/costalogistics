@@ -9,6 +9,11 @@ export function calcularLiquidacion(r) {
   return { bruto, descuentos, total: bruto - descuentos }
 }
 
+// Desde 10 bins, una tarifa vacía o en 0 se llena con la normal. Con menos, se escribe a mano.
+export function tarifaPorDefecto(tarifa, bins, normal = 28.84) {
+  return n(tarifa) === 0 && n(bins) >= 10 ? normal : tarifa
+}
+
 // Viaje de menos de 10 bins guardado en $0: no hubo pago al carro.
 export function sinPagoMenorDe10(liq, bins = liq.bins_transportados) {
   return n(liq.total_pagar) === 0 && n(liq.bins_transportados) < 10 && n(bins) < 10
