@@ -6,7 +6,10 @@ const binsPorFinca = guias => guias.reduce((o, g) => {
   return o
 }, {})
 
-const autoDe = (m, bins, mult) => m.auto === 'sacos' ? entero(bins) * mult : entero(bins) * 4
+// Cable automático: 4 por bin, o 0 si van sellos de plástico. Lo escrito a mano siempre se respeta.
+export const cableAuto = (bins, plastico) => entero(plastico) > 0 ? 0 : entero(bins) * 4
+
+const autoDe = (m, bins, mult, plastico) => m.auto === 'sacos' ? entero(bins) * mult : cableAuto(bins, plastico)
 
 // Fría (22) o Caliente (23) no se guarda como campo: se deduce de los sacos guardados.
 export function multiplicadorGuardado(filas, transportista, guias) {
@@ -37,7 +40,7 @@ export function valoresPorFinca({ filas, transportista, guias, multiplicador, DE
       if (r[m.col] === null || r[m.col] === undefined) return
       poner(r.finca_id, m.key, String(r[m.col]))
       // Si lo guardado no coincide con el cálculo, se respeta como manual.
-      if (r[m.mcol] || entero(r[m.col]) !== autoDe(m, bins[r.finca_id], multiplicador)) poner(r.finca_id, m.mkey, true)
+      if (r[m.mcol] || entero(r[m.col]) !== autoDe(m, bins[r.finca_id], multiplicador, r.sellos_plastico_usado)) poner(r.finca_id, m.mkey, true)
     })
   })
 
@@ -49,7 +52,7 @@ export function valoresPorFinca({ filas, transportista, guias, multiplicador, DE
     USADO.filter(m => m.auto).forEach(m => {
       const total = transportista?.[m.tcol]
       if (total === null || total === undefined) return
-      const calculado = ids.reduce((s, id) => s + autoDe(m, bins[id], multiplicador), 0)
+      const calculado = ids.reduce((s, id) => s + autoDe(m, bins[id], multiplicador, o[id]?.uPlast), 0)
       if (entero(total) === calculado) return
       ;[...new Set([principal, ...ids])].forEach(id => {
         poner(id, m.key, id === principal ? String(total) : '0')
