@@ -1349,12 +1349,6 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                                 : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFincaBloques[g.finca_id] || []} value={g.piscina_id} onChange={v => setBloqueGuia(idx, gi, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
                               }
                             </div>
-                            <div>
-                              {despacho.tipo_despacho === 'externo'
-                                ? <input value={g.piscina_id || ''} onChange={e => setBloqueGuia(idx, gi, 'piscina_id', e.target.value)} placeholder="P.1..." style={{ width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: '1px solid #d1d5db', borderRadius: '5px', fontSize: '13px' }} />
-                                : <SearchSelect options={fincasDelDespacho.find(f => f.id === g.finca_id)?.piscinas || piscinasPorFincaBloques[g.finca_id] || []} value={g.piscina_id} onChange={v => setBloqueGuia(idx, gi, 'piscina_id', v)} placeholder="Piscina..." renderOption={p => `P.${p.numero}`} renderValue={p => `P.${p.numero}`} />
-                              }
-                            </div>
                             <div style={{ textAlign: 'center', paddingTop: '5px' }}>
                               {b.guias.length > 1 && <button onClick={() => quitarGuiaBloque(idx, gi)} style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: '13px', cursor: 'pointer' }}>✕</button>}
                             </div>
