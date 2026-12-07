@@ -2,6 +2,7 @@ import { useState, useEffect, Fragment } from 'react'
 import { supabaseCL } from '../lib/supabase'
 import { useNavigate } from 'react-router-dom'
 import { useLocation } from 'react-router-dom'
+import { ingresoTerrestre, costoTransporte } from '../lib/reportes'
 
 // Trae filas por lotes de IDs, para evitar el tope de filas del servidor
 // (Supabase corta resultados grandes aunque el cliente pida .limit alto).
@@ -70,7 +71,7 @@ function plExterno(despsExt, guias, dts, liqs, matExtData, tarifasExt, preciosMa
     const costoTransp = liqC.reduce((s, l) => {
       const dtL = dts.find(x => x.despacho_id === l.despacho_id && x.transportista_id === l.transportista_id)
       if (dtL && dtL.es_logistica_cliente) return s
-      return s + (l.total_pagar || 0)
+      return s + costoTransporte(l)
     }, 0)
     const ingreso = cobroMat + flete
     const admin = ingreso * pctAdmin
@@ -184,8 +185,8 @@ export default function Dashboard() {
     if (idsAll.length) {
       const [g, dt, liq, { data: tar }, meRes, { data: te }] = await Promise.all([
         fetchIn('guias', 'lbs_recibidas, bins, fincas(zona), despacho_id, despacho_transportista_id', idsAll),
-        fetchIn('despacho_transportistas', 'id, despacho_id, transportista_id, tipo, es_logistica_cliente, tarifa_externa, bins_total, sacos_hielo, sacos_hielo_devueltos, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, sellos_cable, sellos_cable_devueltos, sellos_plastico, sellos_plastico_devueltos, sello_botella, sellos_botella_devueltos, fajas, fajas_devueltas, meta_entregado, meta_devuelto', idsAll),
-        fetchIn('liquidacion_despacho', 'despacho_id, transportista_id, total_pagar', idsAll),
+        fetchIn('despacho_transportistas', 'id, despacho_id, transportista_id, tipo, es_logistica_cliente, externo, standby_cliente, tarifa_externa, bins_total, sacos_hielo, sacos_hielo_devueltos, kavetas_caladas, kavetas_caladas_devueltas, kavetas_conicas, kavetas_conicas_devueltas, sellos_cable, sellos_cable_devueltos, sellos_plastico, sellos_plastico_devueltos, sello_botella, sellos_botella_devueltos, fajas, fajas_devueltas, meta_entregado, meta_devuelto', idsAll),
+        fetchIn('liquidacion_despacho', 'despacho_id, transportista_id, total_pagar, viatico, standby', idsAll),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').in('aguaje_id', agIds).limit(100000),
         fetchIn('materiales_externos', '*', idsAll),
         supabaseCL.from('tarifas_materiales_externos').select('*').in('aguaje_id', agIds).limit(100000),
@@ -227,9 +228,13 @@ export default function Dashboard() {
         const dtsC = (dt || []).filter(x => despIdsC.includes(x.despacho_id) && x.tipo === 'terrestre')
         const liqC = (liq || []).filter(x => despIdsC.includes(x.despacho_id))
         const ib = despsC.reduce((s, d) => {
-          const lbsD = guiasC.filter(x => x.despacho_id === d.id).reduce((s2, x) => s2 + (x.lbs_recibidas || 0), 0)
           const tOv = d.tarifa_terrestre_override !== null && d.tarifa_terrestre_override !== undefined
-          return s + lbsD * (tOv ? parseFloat(d.tarifa_terrestre_override) : tarifa_t)
+          return s + ingresoTerrestre({
+            guias: guiasC.filter(x => x.despacho_id === d.id),
+            dts: dt.filter(x => x.despacho_id === d.id),
+            liqs: liqC.filter(x => x.despacho_id === d.id),
+            tarifa: tOv ? parseFloat(d.tarifa_terrestre_override) : tarifa_t,
+          })
         }, 0)
         const mat = dtsC.reduce((s, x) => s +
           (x.sacos_hielo || 0) * preciosMap.sacos_hielo +
@@ -241,7 +246,7 @@ export default function Dashboard() {
           (x.sello_botella || 0) * preciosMap.sellos_botella +
           (x.fajas || 0) * preciosMap.fajas +
           (x.meta_entregado || 0) * preciosMap.metabisulfito, 0)
-        const transp = liqC.reduce((s, x) => s + (x.total_pagar || 0), 0)
+        const transp = liqC.reduce((s, x) => s + costoTransporte(x), 0)
         const izaje_t = 6.00 * parseFloat(tarifa?.izaje_cantidad || 0)
         const reverso_t = parseFloat(tarifa?.reverso_izaje || 0)
         // El 1% de gastos administrativos se resta ANTES de repartir 50/50
@@ -330,12 +335,16 @@ export default function Dashboard() {
       }
       const sellos_total = costos.sellos_cable + costos.sellos_plastico + costos.sellos_botella + costos.fajas
       const total_materiales = Object.values(costos).reduce((s, v) => s + v, 0)
-      const total_transporte = liqsC.reduce((s, l) => s + (l.total_pagar || 0), 0)
+      const total_transporte = liqsC.reduce((s, l) => s + costoTransporte(l), 0)
       const ingreso_bruto = despsC.reduce((s, d) => {
-        const lbsD = guiasC.filter(g => g.despacho_id === d.id).reduce((s2, g) => s2 + (g.lbs_recibidas || 0), 0)
         const tOv = d.tarifa_terrestre_override !== null && d.tarifa_terrestre_override !== undefined
         const tt = tarCli(clienteId, d.aguaje_id)?.tarifa_terrestre_usd_lb || tarifa_t
-        return s + lbsD * (tOv ? parseFloat(d.tarifa_terrestre_override) : tt)
+        return s + ingresoTerrestre({
+          guias: guiasC.filter(g => g.despacho_id === d.id),
+          dts: dts.filter(x => x.despacho_id === d.id),
+          liqs: liqsC.filter(l => l.despacho_id === d.id),
+          tarifa: tOv ? parseFloat(d.tarifa_terrestre_override) : tt,
+        })
       }, 0)
       const tarifasCli = tarifas.filter(t => t.cliente_id === clienteId)
       const izaje_total = tarifasCli.reduce((s, t) => s + 6.00 * parseFloat(t.izaje_cantidad || 0), 0)
@@ -1214,7 +1223,7 @@ export default function Dashboard() {
               <div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '12px' }}>
                   {[
-                    { label: 'Ingreso bruto logística terrestre', value: `$ ${fmt(rd.total_ingreso_bruto)}`, sub: `${fmtLbs(rd.total_lbs_recib)} lbs × tarifa`, bg: '#022847', textColor: '#fff', subC: '#B5D4F4' },
+                    { label: 'Ingreso bruto logística terrestre', value: `$ ${fmt(rd.total_ingreso_bruto)}`, sub: `${fmtLbs(rd.total_lbs_recib)} lbs · flete + stand by`, bg: '#022847', textColor: '#fff', subC: '#B5D4F4' },
                     { label: 'Total costos materiales', value: `$ ${fmt(rd.total_materiales)}`, sub: `${rd.total_ingreso_bruto > 0 ? ((rd.total_materiales / rd.total_ingreso_bruto) * 100).toFixed(1) : 0}% del ingreso`, bg: '#f0f4f8', textColor: '#022847', subC: '#6b7280' },
                     { label: 'Total transporte terrestre', value: `$ ${fmt(rd.total_transporte)}`, sub: `${rd.total_ingreso_bruto > 0 ? ((rd.total_transporte / rd.total_ingreso_bruto) * 100).toFixed(1) : 0}% del ingreso`, bg: '#f0f4f8', textColor: '#022847', subC: '#6b7280' },
                   ].map((m, i) => (
@@ -1287,7 +1296,7 @@ export default function Dashboard() {
                                 <div style={{ fontSize: '12px', fontWeight: '700', color: '#022847', marginBottom: '8px' }}>Por qué — {dc.cliente?.nombre}</div>
                                 <div style={{ maxWidth: '460px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
                                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                    <span style={{ color: '#374151' }}>Ingreso terrestre = {fmtLbs(dc.lbs_recibidas)} lbs × $ {(dc.tarifa_t || 0).toFixed(4)}/lb</span>
+                                    <span style={{ color: '#374151' }}>Ingreso terrestre (flete + stand by) · {fmtLbs(dc.lbs_recibidas)} lbs · $ {(dc.tarifa_t || 0).toFixed(4)}/lb</span>
                                     <span style={{ fontWeight: '600', color: '#022847' }}>$ {fmt(dc.ingreso_bruto)}</span>
                                   </div>
                                   {sinTarifa && (
