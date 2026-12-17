@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabaseCL } from '../lib/supabase'
+import CatalogoFincas from './CatalogoFincas'
 
 export default function CatalogosInline({ soloLectura = false }) {
   const [tab, setTab] = useState('transportistas')
@@ -174,6 +175,7 @@ export default function CatalogosInline({ soloLectura = false }) {
           { key: 'transportistas', label: `Transportistas (${transportistas.length})` },
           { key: 'gabarras', label: `Gabarras / botes (${gabarras.length})` },
           { key: 'clientes', label: `Clientes (${clientes.length})` },
+          { key: 'fincas', label: 'Fincas' },
         ].map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
             style={{ padding: '7px 14px', borderRadius: '8px', border: '0.5px solid #e5e7eb', cursor: 'pointer', fontSize: '12px', fontWeight: '500', background: tab === t.key ? '#064979' : '#fff', color: tab === t.key ? '#fff' : '#374151' }}>
@@ -181,6 +183,8 @@ export default function CatalogosInline({ soloLectura = false }) {
           </button>
         ))}
       </div>
+
+      {tab === 'fincas' && <CatalogoFincas soloLectura={soloLectura} />}
 
       {/* TRANSPORTISTAS */}
       {tab === 'transportistas' && (
