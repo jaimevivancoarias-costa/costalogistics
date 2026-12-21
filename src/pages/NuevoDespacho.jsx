@@ -3,6 +3,7 @@ import { supabaseCL } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { cableAuto } from '../lib/porFinca'
+import { placaParaGuardar } from '../lib/placa'
 
 function SearchSelect({ options, value, onChange, placeholder, renderOption, renderValue, disabled }) {
   const [query, setQuery] = useState('')
@@ -271,7 +272,7 @@ export default function NuevoDespacho() {
     const finca = fincasList.find(f => f.finca_id === fincaId)
     const piscinasF = finca?.piscinas || []
     const nuevoCarro = {
-      transportista_id: '', chofer_nombre_despacho: '',
+      transportista_id: '', chofer_nombre_despacho: '', placa_despacho: '',
       finca_id: fincaId,
       piscina_id: piscinasF.length === 1 ? piscinasF[0].id : '',
       bins: '', lbs_programadas: '',
@@ -365,6 +366,7 @@ export default function NuevoDespacho() {
             transportista_id: c.transportista_id || null,
             tipo: 'maritimo_carro',
             chofer_nombre_despacho: c.chofer_nombre_despacho || null,
+            placa_despacho: placaParaGuardar(c.placa_despacho, transportistas.find(t => t.id === c.transportista_id)?.placa),
             finca_id: c.finca_id || null,
             piscina_id: c.piscina_id || null,
             bins_total: parseInt(c.bins) || 0,
@@ -675,11 +677,11 @@ export default function NuevoDespacho() {
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '8px' }}>
                               <div>
-                                <label style={lbl}>Placa</label>
+                                <label style={lbl}>Transportista</label>
                                 <SearchSelect
                                   options={transportistas}
                                   value={carro.transportista_id || ''}
-                                  onChange={v => { const t = transportistas.find(x => x.id === v); setCarro(maritimo.finca_id, gi, ci, 'transportista_id', v); setCarro(maritimo.finca_id, gi, ci, 'chofer_nombre_despacho', t?.chofer_nombre || '') }}
+                                  onChange={v => { const t = transportistas.find(x => x.id === v); setCarro(maritimo.finca_id, gi, ci, 'transportista_id', v); setCarro(maritimo.finca_id, gi, ci, 'chofer_nombre_despacho', t?.chofer_nombre || ''); setCarro(maritimo.finca_id, gi, ci, 'placa_despacho', t?.placa || '') }}
                                   placeholder="Buscar placa..."
                                   renderOption={t => `${t.placa} — ${t.chofer_nombre}`}
                                   renderValue={t => t.placa} />
@@ -688,13 +690,15 @@ export default function NuevoDespacho() {
                                 </button>
                                 {carro.mostrandoNuevaPlaca && (
                                   <NuevaPlacaInline
-                                    onGuardado={nuevo => { setTransportistas(prev => [...prev, nuevo]); setCarro(maritimo.finca_id, gi, ci, 'transportista_id', nuevo.id); setCarro(maritimo.finca_id, gi, ci, 'chofer_nombre_despacho', nuevo.chofer_nombre); setCarro(maritimo.finca_id, gi, ci, 'mostrandoNuevaPlaca', false) }}
+                                    onGuardado={nuevo => { setTransportistas(prev => [...prev, nuevo]); setCarro(maritimo.finca_id, gi, ci, 'transportista_id', nuevo.id); setCarro(maritimo.finca_id, gi, ci, 'chofer_nombre_despacho', nuevo.chofer_nombre); setCarro(maritimo.finca_id, gi, ci, 'placa_despacho', nuevo.placa || ''); setCarro(maritimo.finca_id, gi, ci, 'mostrandoNuevaPlaca', false) }}
                                     onCancelar={() => setCarro(maritimo.finca_id, gi, ci, 'mostrandoNuevaPlaca', false)} />
                                 )}
                               </div>
                               <div>
                                 <label style={lbl}>Nombre chofer</label>
                                 <input style={inp} value={carro.chofer_nombre_despacho || ''} onChange={e => setCarro(maritimo.finca_id, gi, ci, 'chofer_nombre_despacho', e.target.value)} placeholder="Nombre en este despacho..." />
+                                <label style={{ ...lbl, marginTop: '6px' }}>Placa en este viaje</label>
+                                <input style={inp} value={carro.placa_despacho || ''} onChange={e => setCarro(maritimo.finca_id, gi, ci, 'placa_despacho', e.target.value.toUpperCase())} placeholder="Placa del carro que va..." />
                               </div>
                               <div>
                                 <label style={lbl}>Piscina</label>

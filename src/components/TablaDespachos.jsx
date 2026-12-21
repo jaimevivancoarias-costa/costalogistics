@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { calcularLiquidacion, sinPagoMenorDe10, tarifaPorDefecto, recalcularPorBins, librasFincaPrincipal, sumaLibras } from '../lib/liquidacion'
 import { exigir, borrarIds, reemplazar, avisoNoGuardado } from '../lib/guardado'
 import { valoresPorFinca, multiplicadorGuardado, cableAuto } from '../lib/porFinca'
+import { placaDe, placaParaGuardar } from '../lib/placa'
 
 function formatPiscinas(fa) {
   const nums = fa.piscinas?.length > 0
@@ -91,6 +92,7 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
           id: c.id,
           transportista_id: c.transportista_id || '',
           chofer_nombre_despacho: c.chofer_nombre_despacho || '',
+          placa_despacho: c.placa_despacho || transportistas.find(t => t.id === c.transportista_id)?.placa || '',
           finca_id: c.finca_id || '',
           piscina_id: c.piscina_id || '',
           bins: c.bins_total || '',
@@ -149,6 +151,7 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
         transportista_id: c.transportista_id || null,
         tipo: 'maritimo_carro',
         chofer_nombre_despacho: c.chofer_nombre_despacho || null,
+        placa_despacho: placaParaGuardar(c.placa_despacho, transportistas.find(t => t.id === c.transportista_id)?.placa),
         finca_id: c.finca_id || null,
         piscina_id: c.piscina_id || null,
         origen_externo: c.origen_externo || null,
@@ -227,8 +230,8 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '8px' }}>
             <div>
-              <label style={lbl}>Placa</label>
-              <SearchSelect options={transportistas} value={carro.transportista_id || ''} onChange={v => { const t = transportistas.find(x => x.id === v); setCarro(ci, 'transportista_id', v); setCarro(ci, 'chofer_nombre_despacho', t?.chofer_nombre || ''); setCarro(ci, 'mostrandoNuevaPlaca', false) }} placeholder="Buscar placa..." renderOption={t => `${t.placa} — ${t.chofer_nombre}`} renderValue={t => t.placa} />
+              <label style={lbl}>Transportista</label>
+              <SearchSelect options={transportistas} value={carro.transportista_id || ''} onChange={v => { const t = transportistas.find(x => x.id === v); setCarro(ci, 'transportista_id', v); setCarro(ci, 'chofer_nombre_despacho', t?.chofer_nombre || ''); setCarro(ci, 'placa_despacho', t?.placa || ''); setCarro(ci, 'mostrandoNuevaPlaca', false) }} placeholder="Buscar placa..." renderOption={t => `${t.placa} — ${t.chofer_nombre}`} renderValue={t => t.placa} />
               <button onClick={() => setCarro(ci, 'mostrandoNuevaPlaca', !carro.mostrandoNuevaPlaca)}
                 style={{ background: 'none', border: 'none', color: '#022847', fontSize: '11px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
                 {carro.mostrandoNuevaPlaca ? 'Cancelar' : '+ Nueva placa'}
@@ -236,12 +239,15 @@ function FormMaritimoInline({ despachoId, gabarras, maritimosExistentes, transpo
               {carro.mostrandoNuevaPlaca && (
                 <NuevaPlacaInline
                   onGuardado={nuevo => {
-                    setCarros(prev => prev.map((c, idx) => idx !== ci ? c : { ...c, transportista_id: nuevo.id, chofer_nombre_despacho: nuevo.chofer_nombre, mostrandoNuevaPlaca: false }))
+                    setCarros(prev => prev.map((c, idx) => idx !== ci ? c : { ...c, transportista_id: nuevo.id, chofer_nombre_despacho: nuevo.chofer_nombre, placa_despacho: nuevo.placa, mostrandoNuevaPlaca: false }))
                   }}
                   onCancelar={() => setCarro(ci, 'mostrandoNuevaPlaca', false)} />
               )}
             </div>
-            <div><label style={lbl}>Nombre chofer</label><input style={inp} value={carro.chofer_nombre_despacho || ''} onChange={e => setCarro(ci, 'chofer_nombre_despacho', e.target.value)} placeholder="Nombre en este despacho..." /></div>
+            <div>
+              <label style={lbl}>Nombre chofer</label><input style={inp} value={carro.chofer_nombre_despacho || ''} onChange={e => setCarro(ci, 'chofer_nombre_despacho', e.target.value)} placeholder="Nombre en este despacho..." />
+              <label style={{ ...lbl, marginTop: '6px' }}>Placa en este viaje</label><input style={inp} value={carro.placa_despacho || ''} onChange={e => setCarro(ci, 'placa_despacho', e.target.value.toUpperCase())} placeholder="Placa del carro que va..." />
+            </div>
             <div><label style={lbl}>Finca / Origen</label>
               {tipoDespacho === 'externo'
                 ? <input style={inp} value={carro.origen_externo || ''} onChange={e => setCarro(ci, 'origen_externo', e.target.value)} placeholder="Finca origen..." />
@@ -689,6 +695,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   // ---------- Modo edicion (un transportista existente) ----------
   const [esLogisticaCliente, setEsLogisticaCliente] = useState(!!transportistaExistente?.es_logistica_cliente)
   const [choferNombreDespacho, setChoferNombreDespacho] = useState(transportistaExistente?.chofer_nombre_despacho || '')
+  const [placaDespacho, setPlacaDespacho] = useState(placaDe(transportistaExistente))
   const [choferCedula, setChoferCedula] = useState(transportistaExistente?.transportistas?.chofer_cedula || '')
   const [choferCelular, setChoferCelular] = useState(transportistaExistente?.transportistas?.chofer_celular || '')
   const [materiales, setMateriales] = useState({
@@ -838,7 +845,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
   function crearBloqueVacio() {
     return {
       key: `${Date.now()}-${Math.random()}`,
-      transportistaId: '', choferNombreDespacho: '', choferCedula: '', choferCelular: '', mostrandoNuevaPlaca: false,
+      transportistaId: '', choferNombreDespacho: '', placaDespacho: '', choferCedula: '', choferCelular: '', mostrandoNuevaPlaca: false,
       devFinca: {},
       materiales: { sacos_hielo_manual: false, sellos_cable_manual: false, sacos_hielo: 0, sellos_cable: 0, sellos_plastico: 0, sello_botella: 0, fajas: 0, kavetas_caladas: 0, kavetas_conicas: 0, meta_entregado: 0, meta_devuelto: 0, sal_entregada: 0, sal_devuelta: 0, bins_devueltos: 0, kavetas_caladas_devueltas: 0, kavetas_conicas_devueltas: 0, sellos_cable_devueltos: 0, sellos_plastico_devueltos: 0, sellos_botella_devueltos: 0, fajas_devueltas: 0, sacos_hielo_devueltos: 0, sellos_cable_danados: 0, sellos_plastico_danados: 0, sellos_botella_danados: 0, fajas_danadas: 0, observacion: '' },
       guias: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: despacho.piscina_id || despacho.piscinas?.id || '', origen_externo: despacho.destino_externo || '', piscinas_externo: despacho.piscinas_externo || '', lbs_programadas: '', lbs_recibidas: '', bins: '' }],
@@ -935,7 +942,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       setLoading(true)
       const { sacos_hielo_manual: _smhE, sellos_cable_manual: _scmE, ...materialesDB } = materiales
       try {
-        const hecho = await exigir(supabaseCL.from('despacho_transportistas').update({ ...materialesDB, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null, es_logistica_cliente: esLogisticaCliente }).eq('id', transportistaExistente.id).select('id'), 'Transportista')
+        const hecho = await exigir(supabaseCL.from('despacho_transportistas').update({ ...materialesDB, bins_total: binsTotal, chofer_nombre_despacho: choferNombreDespacho || null, placa_despacho: placaParaGuardar(placaDespacho, transportistaExistente.transportistas?.placa), es_logistica_cliente: esLogisticaCliente }).eq('id', transportistaExistente.id).select('id'), 'Transportista')
         if (!hecho?.length) throw new Error('Transportista: no se guardó (revisa tu permiso)')
         await exigir(supabaseCL.from('transportistas').update({ chofer_cedula: choferCedula || null, chofer_celular: choferCelular || null }).eq('id', transportistaExistente.transportista_id), 'Datos del chofer')
         const guiasAnteriores = (await exigir(supabaseCL.from('guias').select('id').eq('despacho_transportista_id', transportistaExistente.id), 'Guías')).map(r => r.id)
@@ -981,7 +988,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
       ;[...DEV_MATS, ...DAN_MATS].forEach(m => { bMaterialesDB[m.col] = sum(m.key) })
       // Materiales usados (despachado) por finca → total al transportista.
       USADO_MATS.forEach(m => { bMaterialesDB[m.tcol] = dfB.reduce((s, f) => s + usadoEfectivo(m, b.devFinca?.[f.id], binsMapB[f.id], multiplicador), 0) })
-      const dt = await exigir(supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: b.transportistaId, tipo: 'terrestre', ...bMaterialesDB, bins_total: binsTotalBloque, chofer_nombre_despacho: b.choferNombreDespacho || null }).select().single(), 'Chofer')
+      const dt = await exigir(supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: b.transportistaId, tipo: 'terrestre', ...bMaterialesDB, bins_total: binsTotalBloque, chofer_nombre_despacho: b.choferNombreDespacho || null, placa_despacho: placaParaGuardar(b.placaDespacho, transportistasState.find(t => t.id === b.transportistaId)?.placa) }).select().single(), 'Chofer')
       try {
       await supabaseCL.from('transportistas').update({ chofer_cedula: b.choferCedula || null, chofer_celular: b.choferCelular || null }).eq('id', b.transportistaId)
       if (dfB.length) {
@@ -1129,7 +1136,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
         <>
           {modoMateriales && (
             <div style={{ background: '#f0f4f8', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', fontSize: '12px', color: '#022847' }}>
-              Chofer: <strong>{transportistaExistente.transportistas?.chofer_nombre}</strong> · Placa: <strong>{transportistaExistente.transportistas?.placa}</strong> · Bins: <strong>{binsTotal}</strong>
+              Chofer: <strong>{transportistaExistente.transportistas?.chofer_nombre}</strong> · Placa: <strong>{placaDe(transportistaExistente)}</strong> · Bins: <strong>{binsTotal}</strong>
               <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '3px' }}>Solo puedes editar materiales y devoluciones.</div>
             </div>
           )}
@@ -1143,10 +1150,9 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px', marginBottom: '14px' }}>
             <div>
-              <label style={lblV}>Placa</label>
-              <div style={{ padding: '8px 12px', background: '#f0f4f8', borderRadius: '8px', fontWeight: '600', color: '#022847', fontSize: '13px' }}>
-                {transportistaExistente.transportistas?.placa}
-              </div>
+              <label style={lblV}>Placa en este viaje</label>
+              <input style={inp} value={placaDespacho} onChange={e => setPlacaDespacho(e.target.value.toUpperCase())} placeholder={transportistaExistente.transportistas?.placa || 'Placa...'} />
+              <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '3px' }}>Ficha: {transportistaExistente.transportistas?.placa} — {transportistaExistente.transportistas?.chofer_nombre}. Cámbiala si el chofer fue en otro carro</div>
             </div>
             <div>
               <label style={lblV}>Nombre chofer en este despacho</label>
@@ -1255,7 +1261,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px', marginBottom: '6px' }}>
                   <div>
-                    <label style={lblV}>Placa *</label>
+                    <label style={lblV}>Transportista *</label>
                     <SearchSelect
                       options={transportistasDisponibles}
                       value={b.transportistaId}
@@ -1263,6 +1269,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                         const t = transportistasState.find(x => x.id === v)
                         setBloqueField(idx, 'transportistaId', v)
                         setBloqueField(idx, 'choferNombreDespacho', t?.chofer_nombre || '')
+                        setBloqueField(idx, 'placaDespacho', t?.placa || '')
                         setBloqueField(idx, 'choferCedula', t?.chofer_cedula || '')
                         setBloqueField(idx, 'choferCelular', t?.chofer_celular || '')
                         setBloqueField(idx, 'mostrandoNuevaPlaca', false)
@@ -1280,6 +1287,7 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                           setTransportistasState(prev => [...prev, nuevo])
                           setBloqueField(idx, 'transportistaId', nuevo.id)
                           setBloqueField(idx, 'choferNombreDespacho', nuevo.chofer_nombre)
+                          setBloqueField(idx, 'placaDespacho', nuevo.placa || '')
                           setBloqueField(idx, 'choferCedula', nuevo.chofer_cedula || '')
                           setBloqueField(idx, 'choferCelular', nuevo.chofer_celular || '')
                           setBloqueField(idx, 'mostrandoNuevaPlaca', false)
@@ -1290,6 +1298,8 @@ function FormTransportista({ despacho, transportistaExistente = null, transporti
                   <div>
                     <label style={lblV}>Nombre chofer en este despacho</label>
                     <input style={inp} value={b.choferNombreDespacho} onChange={e => setBloqueField(idx, 'choferNombreDespacho', e.target.value)} placeholder="Nombre del chofer..." />
+                    <label style={{ ...lblV, marginTop: '6px' }}>Placa en este viaje</label>
+                    <input style={inp} value={b.placaDespacho || ''} onChange={e => setBloqueField(idx, 'placaDespacho', e.target.value.toUpperCase())} placeholder="Placa del carro que va..." />
                   </div>
                   <div><label style={lblV}>Cédula</label><input style={inp} value={b.choferCedula} onChange={e => setBloqueField(idx, 'choferCedula', e.target.value)} placeholder="0912345678" /></div>
                   <div><label style={lblV}>Celular</label><input style={inp} value={b.choferCelular} onChange={e => setBloqueField(idx, 'choferCelular', e.target.value)} placeholder="0991234567" /></div>
@@ -1423,6 +1433,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
   function setMat(f, v) { setMateriales(p => ({ ...p, [f]: v })) }
 
   const [choferNombresDespacho, setChoferNombresDespacho] = useState(() => Object.fromEntries((choferesExistentes || []).map(dt => [dt.transportista_id, dt.chofer_nombre_despacho || ''])))
+  const [placasDespacho, setPlacasDespacho] = useState(() => Object.fromEntries((choferesExistentes || []).map(dt => [dt.transportista_id, dt.placa_despacho || transportistas.find(t => t.id === dt.transportista_id)?.placa || ''])))
 
   function agregarChofer(id) {
     if (!id || choferes.find(c => c?.id === id)) return
@@ -1430,6 +1441,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
     if (!t) return
     setChoferes(prev => [...prev, t])
     setChoferNombresDespacho(prev => ({ ...prev, [id]: t.chofer_nombre }))
+    setPlacasDespacho(prev => ({ ...prev, [id]: t.placa || '' }))
     setGuiasPorChofer(prev => ({ ...prev, [id]: [{ numero_guia: '', finca_id: despacho.finca_id || '', piscina_id: '', lbs_programadas: '', lbs_recibidas: '', bins: '' }] }))
   }
 
@@ -1488,7 +1500,7 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
       creados.push(base.id)
       for (const chofer of choferes) {
         if (!chofer?.id) continue
-        const dt = await exigir(supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: chofer.id, tipo: 'logistica_propia_chofer', chofer_nombre_despacho: choferNombresDespacho[chofer.id] || null, bins_total: (guiasPorChofer[chofer.id] || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) }).select().single(), 'Chofer')
+        const dt = await exigir(supabaseCL.from('despacho_transportistas').insert({ despacho_id: despacho.id, transportista_id: chofer.id, tipo: 'logistica_propia_chofer', chofer_nombre_despacho: choferNombresDespacho[chofer.id] || null, placa_despacho: placaParaGuardar(placasDespacho[chofer.id], chofer.placa), bins_total: (guiasPorChofer[chofer.id] || []).reduce((s, g) => s + (parseInt(g.bins) || 0), 0) }).select().single(), 'Chofer')
         creados.push(dt.id)
         const guias = guiasPorChofer[chofer.id] || []
         if (guias.length) await exigir(supabaseCL.from('guias').insert(guias.map(g => ({ despacho_id: despacho.id, despacho_transportista_id: dt.id, transportista_id: chofer.id, cliente_id: despacho.cliente_id, finca_id: g.finca_id || despacho.finca_id || null, piscina_id: g.piscina_id || null, numero_guia: g.numero_guia, lbs_programadas: (g.lbs_programadas !== '' && g.lbs_programadas !== null && g.lbs_programadas !== undefined) ? parseFloat(g.lbs_programadas) : 0, lbs_recibidas: g.lbs_recibidas !== '' ? parseFloat(g.lbs_recibidas) : null, bins: parseInt(g.bins) || 0, estado: g.lbs_recibidas !== '' ? 'recibido' : 'pendiente' }))), 'Guías')
@@ -1585,13 +1597,18 @@ function FormLogisticaPropia({ despacho, transportistas, fincas, datosExistentes
             <div key={chofer.id} style={{ background: '#fff', border: '0.5px solid #bbf7d0', borderRadius: '8px', padding: '12px', marginTop: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                 <div>
-                  <span style={{ fontWeight: '600', fontSize: '13px', color: '#022847' }}>{chofer.placa}</span>
+                  <input
+                    style={{ padding: '3px 8px', border: '1px solid #bae6fd', borderRadius: '6px', fontSize: '13px', fontWeight: '600', color: '#022847', width: '110px' }}
+                    value={placasDespacho[chofer.id] ?? chofer.placa ?? ''}
+                    onChange={e => setPlacasDespacho(prev => ({ ...prev, [chofer.id]: e.target.value.toUpperCase() }))}
+                    title="Placa en este viaje"
+                    placeholder="Placa..." />
                   <input
                     style={{ marginLeft: '10px', padding: '3px 8px', border: '1px solid #bae6fd', borderRadius: '6px', fontSize: '12px', width: '200px' }}
                     value={choferNombresDespacho[chofer.id] || ''}
                     onChange={e => setChoferNombresDespacho(prev => ({ ...prev, [chofer.id]: e.target.value }))}
                     placeholder="Nombre chofer en este despacho..." />
-                  <div style={{ fontSize: '10px', color: '#9ca3af', marginTop: '2px' }}>Modificable si el vehículo lo maneja otro chofer</div>
+                  <div style={{ fontSize: '10px', color: '#9ca3af', marginTop: '2px' }}>Placa y nombre modificables si el chofer fue en otro carro</div>
                   <span style={{ marginLeft: '8px', background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{binsCamion} bins</span>
                   <span style={{ marginLeft: '6px', background: chofer.tipo === 'interno' ? '#EAF3DE' : '#f3f4f6', color: chofer.tipo === 'interno' ? '#27500A' : '#6b7280', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>{chofer.tipo === 'interno' ? 'Interno' : 'Externo'}</span>
                 </div>
@@ -1660,7 +1677,7 @@ function FormLiquidacionDespacho({ despacho, transportistasDespacho, fincas = []
   const [rows, setRows] = useState(transportistasDespacho.map(dt => {
     const bins = dt.bins_total || 0
     const tarifa = esExpotuna ? 32.46 : (bins >= 10 ? 28.84 : 0)
-    return { transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre, transportista_placa: dt.transportistas?.placa, bins_transportados: bins, tarifa_bin: tarifa, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, tarifa_bin_devuelto: 5, descuento_kavetas: 0, observacion: '' }
+    return { transportista_id: dt.transportista_id, transportista_nombre: dt.transportistas?.chofer_nombre, transportista_placa: placaDe(dt), bins_transportados: bins, tarifa_bin: tarifa, trasbordo: 0, bins_adicionales: 0, standby: 0, viatico: 0, bins_no_devueltos: 0, tarifa_bin_devuelto: 5, descuento_kavetas: 0, observacion: '' }
   }))
   const [loading, setLoading] = useState(false)
   const [cargada, setCargada] = useState(false)
@@ -1956,8 +1973,12 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
       const { data: matExtRaw } = await supabaseCL.from('materiales_externos').select('*').in('despacho_id', ids)
       const matExtMap = {}; (matExtRaw || []).forEach(r => { matExtMap[r.despacho_id] = r }); setMatExtPorDespacho(matExtMap)
       const { data: liqsRaw } = await supabaseCL.from('liquidacion_despacho').select(`*`).in('despacho_id', ids)
+      // Placa del viaje (si la cambiaron en el despacho) para mostrarla junto a la liquidación
+      const placaViaje = {}
+      ;(dts || []).forEach(dt => { if (dt.transportista_id && dt.placa_despacho) placaViaje[`${dt.despacho_id}|${dt.transportista_id}`] ??= dt.placa_despacho })
       const liqs = (liqsRaw || []).map(l => ({
         ...l,
+        placa_despacho: placaViaje[`${l.despacho_id}|${l.transportista_id}`] || null,
         transportistas: l.transportista_id && transMap[l.transportista_id]
           ? { placa: transMap[l.transportista_id].placa, chofer_nombre: transMap[l.transportista_id].chofer_nombre }
           : null
@@ -2169,7 +2190,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
         `
         const carrosRows = grupo.carros.map(c => `
           <tr style="border-bottom:1px solid #f1f1f1;vertical-align:top">
-            <td style="padding:10px 18px;font-size:12px;font-weight:600;color:#0B1E33;white-space:nowrap">${c.transportistas?.placa || '—'}</td>
+            <td style="padding:10px 18px;font-size:12px;font-weight:600;color:#0B1E33;white-space:nowrap">${placaDe(c) || '—'}</td>
             <td style="padding:10px 18px;font-size:11px;color:#374151">
               <div style="font-weight:600;margin-bottom:2px">${c.chofer_nombre_despacho || c.transportistas?.chofer_nombre || '—'}</div>
               <div style="font-size:10px;color:#9ca3af">${[c.transportistas?.chofer_cedula ? `CI ${c.transportistas.chofer_cedula}` : null, c.transportistas?.chofer_celular || null].filter(Boolean).join(' · ')}</div>
@@ -2325,7 +2346,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
           <div style="background:#0B1E33;padding:12px 16px;display:flex;align-items:center;justify-content:space-between">
             <div>
               <span style="font-size:13px;font-weight:700;color:#fff;text-transform:uppercase">${dt.transportistas?.chofer_nombre || '—'}</span>
-              <span style="margin-left:10px;font-size:12px;color:rgba(255,255,255,0.6);font-family:monospace;text-transform:uppercase">${dt.transportistas?.placa || '—'}</span>
+              <span style="margin-left:10px;font-size:12px;color:rgba(255,255,255,0.6);font-family:monospace;text-transform:uppercase">${placaDe(dt) || '—'}</span>
               <div style="font-size:10px;color:rgba(255,255,255,0.5);margin-top:3px">${[dt.transportistas?.chofer_cedula ? `CI ${dt.transportistas.chofer_cedula}` : null, dt.transportistas?.chofer_celular || null].filter(Boolean).join(' · ')}</div>
             </div>
             <span style="background:rgba(255,255,255,0.15);color:#fff;font-size:11px;padding:3px 10px;border-radius:20px">${binsTotal} bins</span>
@@ -2364,7 +2385,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
           const bruto = (l.bins_transportados * l.tarifa_bin) + l.trasbordo + (l.bins_adicionales * l.tarifa_bin) + l.standby
           return `
             <div style="border:1px solid #e5e7eb;border-radius:8px;padding:14px 16px;margin-bottom:10px">
-              <div style="font-size:12px;font-weight:600;color:#0B1E33;text-transform:uppercase;margin-bottom:12px">${l.transportistas?.chofer_nombre} — ${l.transportistas?.placa}</div>
+              <div style="font-size:12px;font-weight:600;color:#0B1E33;text-transform:uppercase;margin-bottom:12px">${l.transportistas?.chofer_nombre} — ${placaDe(l)}</div>
               <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px">
                 ${[
                   ['Bins transportados', l.bins_transportados],
@@ -2766,7 +2787,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                                   <div key={ci} style={{ padding: '10px 14px', borderTop: '0.5px solid #f1f1f1' }}>
                                                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
                                                       <div>
-                                                        <span style={{ fontSize: '13px', fontWeight: '600', color: '#022847', textTransform: 'uppercase' }}>{c.transportistas?.placa}</span>
+                                                        <span style={{ fontSize: '13px', fontWeight: '600', color: '#022847', textTransform: 'uppercase' }}>{placaDe(c)}</span>
                                                         <span style={{ marginLeft: '8px', fontSize: '13px', color: '#374151', textTransform: 'uppercase' }}>{c.chofer_nombre_despacho || c.transportistas?.chofer_nombre}</span>
                                                       </div>
                                                       <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px', whiteSpace: 'nowrap' }}>{c.bins_total || 0} bins · {(c.lbs_programadas || 0).toLocaleString()} lbs</span>
@@ -3033,7 +3054,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                                           <span style={{ fontSize: '10px', color: '#9ca3af' }}>{colapsado ? '▶' : '▼'}</span>
                                           <span style={{ fontWeight: '600', fontSize: '14px', color: '#0B1E33', textTransform: 'uppercase' }}>{dt.transportistas?.chofer_nombre}</span>
-                                          <span style={{ fontSize: '12px', color: '#9ca3af', fontFamily: 'monospace', textTransform: 'uppercase' }}>{dt.transportistas?.placa}</span>
+                                          <span style={{ fontSize: '12px', color: '#9ca3af', fontFamily: 'monospace', textTransform: 'uppercase' }}>{placaDe(dt)}</span>
                                           <span style={{ background: '#E6F1FB', color: '#0C447C', fontSize: '11px', padding: '3px 10px', borderRadius: '20px' }}>{dt.bins_total || 0} bins</span>
                                           {(() => {
                                             const lbsRecibidasDt = (dt.guias || []).reduce((s, g) => s + (g.lbs_recibidas || 0), 0)
@@ -3381,7 +3402,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                                   {liqs.map((l, i) => (
                                       <div key={i} style={{ background: '#fefce8', border: '0.5px solid #fde047', borderRadius: '8px', padding: '12px', marginBottom: '8px' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                                          <span style={{ fontSize: '12px', fontWeight: '600', color: '#713f12' }}>{l.transportistas?.chofer_nombre} — {l.transportistas?.placa}</span>
+                                          <span style={{ fontSize: '12px', fontWeight: '600', color: '#713f12' }}>{l.transportistas?.chofer_nombre} — {placaDe(l)}</span>
                                           <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                                             {l.aprobada
                                               ? <span style={{ background: '#EAF3DE', color: '#27500A', fontSize: '11px', padding: '2px 8px', borderRadius: '20px' }}>✓ Aprobada</span>

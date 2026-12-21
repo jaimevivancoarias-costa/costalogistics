@@ -1,5 +1,6 @@
 import { useState, useEffect, Fragment } from 'react'
 import { supabaseCL } from '../lib/supabase'
+import { placaDe } from '../lib/placa'
 import { useNavigate } from 'react-router-dom'
 import { useLocation } from 'react-router-dom'
 import { ingresoTerrestre, costoTransporte } from '../lib/reportes'
@@ -150,7 +151,7 @@ export default function Dashboard() {
       let teq = supabaseCL.from('tarifas_materiales_externos').select('*')
       teq = aguajeId === 'TODOS' ? teq.in('aguaje_id', idsAgAnio) : teq.eq('aguaje_id', aguajeId)
       const [g, dt, liq, { data: tar }, meRes, teRes] = await Promise.all([
-        fetchIn('guias', '*, fincas(id, nombre, zona), piscinas(numero), despacho_transportistas(transportistas(placa, chofer_nombre))', ids),
+        fetchIn('guias', '*, fincas(id, nombre, zona), piscinas(numero), despacho_transportistas(placa_despacho, transportistas(placa, chofer_nombre))', ids),
         fetchIn('despacho_transportistas', '*, tipo', ids),
         fetchIn('liquidacion_despacho', '*, transportistas(chofer_nombre, placa)', ids),
         tq.limit(100000),
@@ -1091,7 +1092,7 @@ export default function Dashboard() {
                                 }).map((g, gi) => {
                                   const desp = despachos.find(d => d.id === g.despacho_id)
                                   const difG = (g.lbs_recibidas || 0) - (g.lbs_programadas || 0)
-                                  const placa = g.despacho_transportistas?.transportistas?.placa || '—'
+                                  const placa = placaDe(g.despacho_transportistas) || '—'
                                   return (
                                     <tr key={gi} style={{ background: gi % 2 === 0 ? '#fff' : '#f9fafb', borderBottom: '0.5px solid #f3f4f6' }}>
                                       <td style={{ padding: '7px 12px', fontWeight: '600', color: '#0369a1' }}>#{g.numero_guia}</td>

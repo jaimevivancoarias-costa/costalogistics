@@ -5,6 +5,7 @@ import Materiales from './Materiales'
 import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
 import CatalogosInline from '../components/CatalogosInline'
+import { placaDe } from '../lib/placa'
 
 export default function Jefe({ soloLectura = false, soloReportes = false, modoMateriales = false }) {
   const { perfil, signOut } = useAuth()
@@ -108,7 +109,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
     if (desps?.length) {
       const ids = desps.map(d => d.id)
       const [{ data: guias }, { data: dts }, { data: liqs }, { data: tars }] = await Promise.all([
-        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(transportistas(placa, chofer_nombre), meta_entregado, sal_entregada, meta_devuelto, sal_devuelta, externo, tarifa_externa, es_logistica_cliente)').in('despacho_id', ids),
+        supabaseCL.from('guias').select('*, fincas(id, nombre, zona), piscinas(numero), despacho_transportista_id, despacho_transportistas(placa_despacho, transportistas(placa, chofer_nombre), meta_entregado, sal_entregada, meta_devuelto, sal_devuelta, externo, tarifa_externa, es_logistica_cliente)').in('despacho_id', ids),
         supabaseCL.from('despacho_transportistas').select('*, tipo').in('despacho_id', ids),
         supabaseCL.from('liquidacion_despacho').select('id, despacho_id, transportista_id, total_pagar, standby, bins_transportados, bins_adicionales, tarifa_bin, aprobada, transportistas(placa, chofer_nombre)').in('despacho_id', ids),
         supabaseCL.from('tarifas_cliente_aguaje').select('*').eq('aguaje_id', aguajeId),
@@ -402,7 +403,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
         const sbPlaca = esLogCliente ? 0 : (esPrimera ? (standByPorDt[dtId] || 0) : 0)
         return {
           numero_guia: g.numero_guia,
-          placa: g.despacho_transportistas?.transportistas?.placa || '',
+          placa: placaDe(g.despacho_transportistas),
           dtId,
           externo: esExterno,
           logCliente: esLogCliente,
@@ -596,7 +597,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
         const binsCh = yaVisto ? 0 : (guiasCh.reduce((s, g) => s + (g.bins || 0), 0) || (l.bins_transportados || 0))
         return {
           nombre: l.transportistas?.chofer_nombre || '—',
-          placa: l.transportistas?.placa || '',
+          placa: dashDTs.find(dt => dt.despacho_id === d.id && dt.transportista_id === l.transportista_id && dt.placa_despacho)?.placa_despacho || l.transportistas?.placa || '',
           standby: parseFloat(l.standby) || 0,
           total: valorTransporte(l),
           bins: binsCh,
