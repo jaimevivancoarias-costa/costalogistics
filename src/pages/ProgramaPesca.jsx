@@ -35,7 +35,9 @@ function Programa() {
   const [sub, setSub] = useState('programa')
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
-  const [aguajesDB, setAguajesDB] = useState([])
+  const [aguajesDB, setAguajesDB] = useState([])   // pesca_aguaje: aguajes del programa (se pueden planificar a futuro)
+  const [reales, setReales] = useState([])          // aguajes de Logística, para cruzar con las guías
+  const [formAg, setFormAg] = useState(null)
   const [fincas, setFincas] = useState([])            // [{ id, nombre, piscinas: [{id, numero}] }]
   const [todas, setTodas] = useState([])              // filas de pesca_programa de todos los aguajes
   const [preciosDB, setPreciosDB] = useState([])      // filas de pesca_precio
@@ -61,15 +63,17 @@ function Programa() {
 
   // ---------- Carga ----------
   const cargar = useCallback(async () => {
-    const [ag, fi, pr, pp] = await Promise.all([
-      supabaseCL.from('aguajes').select('id, numero, anio, fecha_inicio, fecha_fin').gte('anio', 2026).order('anio').order('numero'),
+    const [ag, fi, pr, pp, re] = await Promise.all([
+      supabaseCL.from('pesca_aguaje').select('*').order('anio').order('numero'),
       supabaseCL.from('fincas').select('id, nombre, piscinas(id, numero, activa)'),
       todo(() => supabaseCL.from('pesca_programa').select('*').order('fecha').order('id')),
       todo(() => supabaseCL.from('pesca_precio').select('*').order('id')),
+      supabaseCL.from('aguajes').select('id, numero, anio'),
     ])
-    const err = ag.error || fi.error || pr.error || pp.error
+    const err = ag.error || fi.error || pr.error || pp.error || re.error
     if (err) { setError('No se pudo cargar el programa: ' + err.message); setCargando(false); return }
     setAguajesDB(ag.data)
+    setReales(re.data)
     setFincas(FINCAS_PROPIAS.map(n => fi.data.find(f => f.nombre.trim().toUpperCase() === n)).filter(Boolean)
       .map(f => ({ id: f.id, nombre: nombreBonito(f.nombre), piscinas: (f.piscinas || []).filter(p => p.activa !== false).sort((a, b) => Number(a.numero) - Number(b.numero) || String(a.numero).localeCompare(String(b.numero))) })))
     setTodas(pr.data)
@@ -78,21 +82,15 @@ function Programa() {
   }, [])
   useEffect(() => { cargar() }, [cargar])
 
-  // Fechas de cada aguaje: las de la base; si no tiene, las de su programa; si no, 15 días después del anterior
-  const aguajes = useMemo(() => {
-    const r = []
-    aguajesDB.forEach(a => {
-      const fs = todas.filter(l => l.aguaje_id === a.id).map(l => l.fecha).sort()
-      const prev = r[r.length - 1]
-      let ini = a.fecha_inicio || fs[0] || (prev ? sumar(prev.fin, 1) : `${a.anio}-01-01`)
-      let fin = a.fecha_fin || fs[fs.length - 1] || sumar(ini, 14)
-      if (fs[0] && fs[0] < ini) ini = fs[0]
-      if (fs.length && fs[fs.length - 1] > fin) fin = fs[fs.length - 1]
-      if (fin < ini) fin = ini
-      r.push({ id: a.id, n: Number(a.numero), anio: a.anio, ini, fin, lbs: fs.length ? todas.filter(l => l.aguaje_id === a.id).reduce((s, l) => s + num(l.lbs), 0) : 0 })
-    })
-    return r
-  }, [aguajesDB, todas])
+  // Fechas de cada aguaje: las guardadas; si hay pescas fuera de ese rango, el rango se estira para mostrarlas
+  const aguajes = useMemo(() => aguajesDB.map(a => {
+    const ls = todas.filter(l => l.pesca_aguaje_id === a.id), fs = ls.map(l => l.fecha).sort()
+    let ini = a.fecha_inicio, fin = a.fecha_fin
+    if (fs[0] && fs[0] < ini) ini = fs[0]
+    if (fs.length && fs[fs.length - 1] > fin) fin = fs[fs.length - 1]
+    const real = reales.find(r => r.anio === a.anio && Number(r.numero) === a.numero)
+    return { id: a.id, n: a.numero, anio: a.anio, ini, fin, iniDB: a.fecha_inicio, finDB: a.fecha_fin, lbs: ls.reduce((x, l) => x + num(l.lbs), 0), pescas: ls.length, realId: real?.id || null }
+  }), [aguajesDB, todas, reales])
 
   // Al entrar: el aguaje de hoy (o el último con programa)
   useEffect(() => {
@@ -106,32 +104,33 @@ function Programa() {
 
   // Guías del aguaje abierto
   useEffect(() => {
-    if (!agId) return
-    todo(() => supabaseCL.rpc('pesca_enviado', { p_aguaje: agId })).then(({ data }) => setEnviado(data || []))
-  }, [agId])
+    const realId = aguajes.find(a => a.id === agId)?.realId
+    if (!realId) { setEnviado([]); return }
+    todo(() => supabaseCL.rpc('pesca_enviado', { p_aguaje: realId })).then(({ data }) => setEnviado(data || []))
+  }, [agId, aguajes.find(a => a.id === agId)?.realId])
 
   // Resumen del año (se carga al abrir la pestaña)
   useEffect(() => {
-    if (sub !== 'resumen' || resumen || !ag) return
+    if (sub !== 'resumen' || !ag || (resumen && resumen.anio === ag.anio)) return
     Promise.all([
-      Promise.all(aguajes.filter(a => a.anio === ag.anio).map(a => todo(() => supabaseCL.rpc('pesca_enviado', { p_aguaje: a.id }))))
+      Promise.all(aguajes.filter(a => a.anio === ag.anio && a.realId).map(a => todo(() => supabaseCL.rpc('pesca_enviado', { p_aguaje: a.realId }))))
         .then(rs => ({ data: rs.flatMap(r => r.data || []) })),
       supabaseCL.from('pesca_historico').select('*'),
       todo(() => supabaseCL.from('pesca_precio_anual').select('*').order('id')),
-    ]).then(([e, h, a]) => setResumen({ env: e.data || [], hist: h.data || [], anual: a.data || [] }))
+    ]).then(([e, h, a]) => setResumen({ anio: ag.anio, env: e.data || [], hist: h.data || [], anual: a.data || [] }))
   }, [sub, resumen, ag, aguajes])
 
   // ---------- Programa del aguaje: { 'fecha|fincaId': [lineas] } ----------
   const prog = useMemo(() => {
     const r = {}
-    todas.filter(l => l.aguaje_id === agId).forEach(l => { const k = `${l.fecha}|${l.finca_id}`; (r[k] = r[k] || []).push(aLinea(l)) })
+    todas.filter(l => l.pesca_aguaje_id === agId).forEach(l => { const k = `${l.fecha}|${l.finca_id}`; (r[k] = r[k] || []).push(aLinea(l)) })
     return r
   }, [todas, agId])
 
   // Precios del aguaje: { 'Entero|30/40': { EXPOTUNA: 3.5 } }
   const preciosDe = useCallback(id => {
     const r = {}
-    preciosDB.filter(p => p.aguaje_id === id && p.precio != null).forEach(p => { const k = `${PRES[p.tipo]}|${p.talla}`; (r[k] = r[k] || {})[p.empacadora] = Number(p.precio) })
+    preciosDB.filter(p => p.pesca_aguaje_id === id && p.precio != null).forEach(p => { const k = `${PRES[p.tipo]}|${p.talla}`; (r[k] = r[k] || {})[p.empacadora] = Number(p.precio) })
     return r
   }, [preciosDB])
   const pre = useMemo(() => preciosDe(agId), [preciosDe, agId])
@@ -140,7 +139,7 @@ function Programa() {
 
   const EMPS = useMemo(() => {
     const s = new Set(empsExtra)
-    preciosDB.filter(p => p.aguaje_id === agId).forEach(p => s.add(p.empacadora))
+    preciosDB.filter(p => p.pesca_aguaje_id === agId).forEach(p => s.add(p.empacadora))
     Object.values(prog).flat().forEach(l => l.emp && s.add(l.emp))
     return [...s].sort()
   }, [preciosDB, prog, agId, empsExtra])
@@ -183,7 +182,7 @@ function Programa() {
   const fila = (l, d, fId) => {
     const f = fincas.find(x => x.id === fId), p = String(l.p || '').trim(), pis = f?.piscinas.find(x => String(x.numero) === p)
     const g = String(l.gr || '').trim(), gNum = /^\d+([.,]\d+)?$/.test(g) ? Number(g.replace(',', '.')) : null
-    return { aguaje_id: agId, fecha: d, finca_id: fId, piscina_id: pis?.id || null, piscina_texto: p || null, lbs: num(l.lbs), gramos: gNum, gramos_texto: gNum == null && g ? g : null, empacadora: l.emp || null, presentacion: l.pres === 'Cola' ? 'cola' : 'entero' }
+    return { pesca_aguaje_id: agId, aguaje_id: ag.realId, fecha: d, finca_id: fId, piscina_id: pis?.id || null, piscina_texto: p || null, lbs: num(l.lbs), gramos: gNum, gramos_texto: gNum == null && g ? g : null, empacadora: l.emp || null, presentacion: l.pres === 'Cola' ? 'cola' : 'entero' }
   }
   const moverPesca = async (desde, hasta, fId) => {
     if (desde === hasta) return
@@ -221,6 +220,17 @@ function Programa() {
     setHoja(null)
   }
 
+  const borrarPesca = async () => {
+    const ids = (prog[`${hoja.diaOrig}|${hoja.finca}`] || []).map(l => l.id)
+    setGuardando(true)
+    const { error: e } = await supabaseCL.from('pesca_programa').delete().in('id', ids)
+    setGuardando(false)
+    if (e) { avisar('No se pudo borrar: ' + e.message); return }
+    setTodas(t => t.filter(l => !ids.includes(l.id)))
+    setHoja(null)
+    avisar('Pesca borrada')
+  }
+
   // ---------- Imprimir / WhatsApp ----------
   const textoWhatsApp = () => {
     const ls = [`*Programa de pesca · Aguaje ${ag.n}*`]
@@ -234,6 +244,90 @@ function Programa() {
   }
   const compartir = () => window.open('https://wa.me/?text=' + encodeURIComponent(textoWhatsApp()), '_blank')
 
+  // ---------- Aguajes del programa: nuevo, editar, borrar ----------
+  function nuevoAguaje() {
+    const ult = aguajes[aguajes.length - 1]
+    const ini = ult ? sumar(ult.finDB, 1) : HOY
+    // Si el anterior termina a fin de año, el nuevo ya es el 1 del año siguiente
+    const anio = ult ? (ini.slice(5) >= '12-20' ? ult.anio + 1 : Math.max(ult.anio, Number(ini.slice(0, 4)))) : Number(ini.slice(0, 4))
+    const n = ult && ult.anio === anio ? ult.n + 1 : 1
+    setFormAg({ modo: 'nuevo', anio, numero: String(n), ini, fin: sumar(ini, 14) })
+  }
+  function editarAguaje() { setFormAg({ modo: 'editar', id: ag.id, anio: ag.anio, numero: String(ag.n), ini: ag.iniDB, fin: ag.finDB, borrar: false }) }
+  async function guardarAguaje() {
+    const f = formAg, datos = { anio: Number(f.anio), numero: Number(f.numero), fecha_inicio: f.ini, fecha_fin: f.fin, updated_at: new Date().toISOString() }
+    setGuardando(true)
+    const q = f.modo === 'nuevo' ? supabaseCL.from('pesca_aguaje').insert(datos) : supabaseCL.from('pesca_aguaje').update(datos).eq('id', f.id)
+    const { data, error: e } = await q.select().single()
+    setGuardando(false)
+    if (e) { avisar(e.code === '23505' ? `Ya existe el aguaje ${f.numero} del ${f.anio}` : 'No se pudo guardar: ' + e.message); return }
+    setAguajesDB(l => [...l.filter(x => x.id !== data.id), data].sort((a, b) => a.anio - b.anio || a.numero - b.numero))
+    setFormAg(null)
+    irAguaje({ id: data.id, ini: data.fecha_inicio, fin: data.fecha_fin })
+    avisar(f.modo === 'nuevo' ? `Aguaje ${data.numero} del ${data.anio} creado` : `Aguaje ${data.numero} actualizado`)
+  }
+  async function borrarAguaje() {
+    setGuardando(true)
+    const { error: e } = await supabaseCL.from('pesca_aguaje').delete().eq('id', formAg.id)
+    setGuardando(false)
+    if (e) { avisar('No se pudo borrar: ' + e.message); return }
+    const id = formAg.id, i = aguajes.findIndex(a => a.id === id), otro = aguajes[i - 1] || aguajes[i + 1]
+    setAguajesDB(l => l.filter(x => x.id !== id))
+    setTodas(t => t.filter(l => l.pesca_aguaje_id !== id))
+    setPreciosDB(p => p.filter(x => x.pesca_aguaje_id !== id))
+    setFormAg(null)
+    if (otro) irAguaje(otro); else setAgId(null)
+    avisar(`Aguaje ${ag.n} del ${ag.anio} borrado`)
+  }
+  function formAguaje() {
+    if (!formAg) return null
+    const f = formAg, set = (k, v) => setFormAg(x => ({ ...x, [k]: v }))
+    const nOk = Number(f.numero) > 0 && Number(f.anio) > 2000, fOk = f.ini && f.fin && f.fin >= f.ini
+    const repetido = aguajes.some(a => a.id !== f.id && a.anio === Number(f.anio) && a.n === Number(f.numero))
+    const cruza = aguajes.filter(a => a.id !== f.id && f.ini && f.fin && a.iniDB <= f.fin && a.finDB >= f.ini)
+    const este = f.id ? aguajes.find(a => a.id === f.id) : null
+    const fuera = este ? todas.filter(l => l.pesca_aguaje_id === f.id && (l.fecha < f.ini || l.fecha > f.fin)).length : 0
+    const nPrecios = este ? preciosDB.filter(p => p.pesca_aguaje_id === f.id).length : 0
+    const ok = nOk && fOk && !repetido
+    const inp = { width: '100%', boxSizing: 'border-box', border: `1.5px solid ${LINEA}`, borderRadius: 10, padding: '10px', fontSize: 15, color: TINTA, fontFamily: 'inherit', background: '#fff' }
+    const lbl = t => <div style={{ fontSize: 11, color: GRIS, fontWeight: 600, marginBottom: 4 }}>{t}</div>
+    return (
+      <div onClick={() => !guardando && setFormAg(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(2,40,71,.35)', zIndex: 25, display: 'flex', alignItems: movil ? 'flex-end' : 'center', justifyContent: 'center' }}>
+        <div onClick={e => e.stopPropagation()} style={{ background: '#fff', width: movil ? '100%' : 440, maxHeight: '92vh', overflowY: 'auto', borderRadius: movil ? '22px 22px 0 0' : 20, padding: movil ? 18 : 24, boxSizing: 'border-box' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div style={{ fontSize: 18, fontWeight: 500, color: TINTA }}>{f.modo === 'nuevo' ? 'Nuevo aguaje' : `Aguaje ${este?.n} · ${este?.anio}`}</div>
+            <button onClick={() => setFormAg(null)} aria-label="Cerrar" style={{ border: 0, background: '#f1f5f9', width: 32, height: 32, borderRadius: 99, fontSize: 16, cursor: 'pointer', color: GRIS }}>✕</button>
+          </div>
+          <div style={{ fontSize: 12, color: GRIS, marginBottom: 14 }}>Es solo para planificar la pesca. No cambia nada en Logística: cuando ellos creen este aguaje en Jefe, la pestaña Real se conecta sola por año y número.</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+            <div>{lbl('Número')}<input inputMode="numeric" value={f.numero} onChange={e => set('numero', e.target.value.replace(/\D/g, ''))} style={inp} /></div>
+            <div>{lbl('Año')}<input inputMode="numeric" value={f.anio} onChange={e => set('anio', e.target.value.replace(/\D/g, ''))} style={inp} /></div>
+            <div>{lbl('Desde')}<input type="date" value={f.ini} onChange={e => set('ini', e.target.value)} style={inp} /></div>
+            <div>{lbl('Hasta')}<input type="date" value={f.fin} min={f.ini} onChange={e => set('fin', e.target.value)} style={inp} /></div>
+          </div>
+          {repetido && <div style={{ color: '#b91c1c', fontSize: 12, marginBottom: 8 }}>Ya existe el aguaje {f.numero} del {f.anio}.</div>}
+          {!fOk && <div style={{ color: '#b91c1c', fontSize: 12, marginBottom: 8 }}>La fecha «hasta» tiene que ser igual o después de «desde».</div>}
+          {cruza.length > 0 && <div style={{ color: '#a16207', fontSize: 12, marginBottom: 8 }}>Ojo: estas fechas se cruzan con el aguaje {cruza.map(a => `${a.n}/${a.anio}`).join(', ')}.</div>}
+          {fuera > 0 && <div style={{ color: '#a16207', fontSize: 12, marginBottom: 8 }}>{fuera} pescas de este aguaje quedan fuera de estas fechas. No se borran: se siguen mostrando.</div>}
+          <button disabled={!ok || guardando} onClick={guardarAguaje} style={{ width: '100%', border: 0, background: ok && !guardando ? AZUL : '#cbd5e1', color: '#fff', borderRadius: 12, padding: 13, fontSize: 15, cursor: ok ? 'pointer' : 'default', marginTop: 6 }}>{guardando ? 'Guardando…' : f.modo === 'nuevo' ? 'Crear aguaje' : 'Guardar cambios'}</button>
+          {f.modo === 'editar' && (
+            <div style={{ borderTop: `1px solid ${LINEA}`, marginTop: 18, paddingTop: 14 }}>
+              {!f.borrar
+                ? <button onClick={() => set('borrar', true)} style={{ border: 0, background: 'none', color: '#b91c1c', fontSize: 13, cursor: 'pointer', padding: 0 }}>Borrar este aguaje…</button>
+                : <div style={{ background: '#FDECEC', borderRadius: 12, padding: 12 }}>
+                    <div style={{ fontSize: 13, color: '#8A1F1F', marginBottom: 10 }}>Se borra el aguaje {este?.n} del {este?.anio} con sus {este?.pescas} pescas ({miles(este?.lbs)} lbs) y {nPrecios} precios. No se puede deshacer. Las guías de Logística no se tocan.</div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button onClick={() => set('borrar', false)} style={{ flex: 1, border: `1px solid ${LINEA}`, background: '#fff', color: TINTA, borderRadius: 10, padding: 10, fontSize: 13, cursor: 'pointer' }}>Cancelar</button>
+                      <button disabled={guardando} onClick={borrarAguaje} style={{ flex: 1, border: 0, background: '#b91c1c', color: '#fff', borderRadius: 10, padding: 10, fontSize: 13, cursor: 'pointer' }}>{guardando ? 'Borrando…' : 'Sí, borrar todo'}</button>
+                    </div>
+                  </div>}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   // ---------- Cabecera ----------
   const [estTxt, estColor] = estado(ag)
   const menuAguajes = menuAg && <>
@@ -245,7 +339,7 @@ function Programa() {
           <span style={{ fontSize: 11, color: t === 'En curso' ? '#15803d' : t === 'Próximo' ? '#a16207' : GRIS }}>{t}</span>
         </button>
       ) })}
-      <div style={{ borderTop: `1px solid ${LINEA}`, fontSize: 11, color: GRIS, padding: '8px 10px', marginTop: 4 }}>Los aguajes nuevos se crean en Jefe, como siempre.</div>
+      <button onClick={() => { setMenuAg(false); nuevoAguaje() }} style={{ width: '100%', borderTop: `1px solid ${LINEA}`, border: 0, background: 'transparent', color: AZUL, fontSize: 13, fontWeight: 600, padding: '10px', marginTop: 4, cursor: 'pointer', textAlign: 'left' }}>+ Nuevo aguaje</button>
     </div>
   </>
   const flecha = dir => { const dis = dir < 0 ? idx <= 0 : idx >= aguajes.length - 1; return <button aria-label={dir < 0 ? 'Aguaje anterior' : 'Aguaje siguiente'} disabled={dis} onClick={() => irAguaje(aguajes[idx + dir])} style={{ border: 0, background: 'transparent', color: dis ? '#cbd5e1' : GRIS, fontSize: 18, cursor: dis ? 'default' : 'pointer', padding: '0 6px' }}>{dir < 0 ? '‹' : '›'}</button> }
@@ -259,7 +353,7 @@ function Programa() {
           {flecha(1)}
           {menuAguajes}
         </div>
-        <div style={{ fontSize: 12, color: GRIS, marginTop: 2 }}>{fCorta(ag.ini)} – {fCorta(ag.fin)} · <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 7, height: 7, borderRadius: 99, background: estColor }} />{estTxt}</span></div>
+        <div style={{ fontSize: 12, color: GRIS, marginTop: 2 }}>{fCorta(ag.ini)} – {fCorta(ag.fin)} · <button onClick={editarAguaje} style={{ border: 0, background: 'none', color: AZUL, fontSize: 12, padding: 0, cursor: 'pointer' }}>Editar</button> · <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 7, height: 7, borderRadius: 99, background: estColor }} />{estTxt}</span></div>
       </div>
       <div style={{ display: 'flex', gap: movil ? 18 : 32, flex: movil ? '1 1 100%' : '0 0 auto' }}>
         {[['Programado', miles(totProg) + ' lbs'], ['Valor estimado', usd(valorTotal)], ['Cumplimiento', cPg ? Math.round(cumpl * 100) + '%' : '—']].map(([l, v]) => (
@@ -267,6 +361,7 @@ function Programa() {
         ))}
       </div>
       <div style={{ display: 'flex', gap: 8, flex: movil ? '1 1 100%' : '0 0 auto' }}>
+        <button onClick={nuevoAguaje} style={{ flex: 1, border: `1px solid ${LINEA}`, background: '#fff', color: TINTA, borderRadius: 8, padding: '8px 14px', fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' }}>Nuevo aguaje</button>
         <button onClick={nuevaPesca} style={{ flex: 1, border: 0, background: NAVY, color: '#fff', borderRadius: 8, padding: '8px 14px', fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' }}>+ Nueva pesca</button>
       </div>
     </div>
@@ -504,6 +599,17 @@ function Programa() {
             <div style={{ textAlign: 'right' }}><div style={{ fontSize: 11, color: GRIS, fontWeight: 600 }}>Valor estimado</div><div style={{ fontSize: 20, fontWeight: 800, color: '#15803d' }}>{usd(valor)}</div></div>
           </div>
           <div style={{ fontSize: 11, color: GRIS, marginBottom: 10 }}>Para borrar una piscina, quítala con la ✕ (o deja las libras vacías) y guarda.</div>
+          {!hoja.nueva && (prog[`${hoja.diaOrig}|${hoja.finca}`] || []).length > 0 && (
+            !hoja.borrar
+              ? <button onClick={() => setHoja(h => ({ ...h, borrar: true }))} style={{ border: 0, background: 'none', color: '#b91c1c', fontSize: 13, cursor: 'pointer', padding: '0 0 12px' }}>Borrar esta pesca completa…</button>
+              : <div style={{ background: '#FDECEC', borderRadius: 12, padding: 12, marginBottom: 12 }}>
+                  <div style={{ fontSize: 13, color: '#8A1F1F', marginBottom: 10 }}>Se borra la pesca de {f.nombre} del {fCorta(hoja.diaOrig)}: {(prog[`${hoja.diaOrig}|${hoja.finca}`] || []).length} piscinas, {miles(totLineas(prog[`${hoja.diaOrig}|${hoja.finca}`]))} lbs.</div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button onClick={() => setHoja(h => ({ ...h, borrar: false }))} style={{ flex: 1, border: `1px solid ${LINEA}`, background: '#fff', color: TINTA, borderRadius: 10, padding: 10, fontSize: 13, cursor: 'pointer' }}>Cancelar</button>
+                    <button disabled={guardando} onClick={borrarPesca} style={{ flex: 1, border: 0, background: '#b91c1c', color: '#fff', borderRadius: 10, padding: 10, fontSize: 13, cursor: 'pointer' }}>Sí, borrar</button>
+                  </div>
+                </div>
+          )}
           <button disabled={guardando} onClick={guardarHoja} style={{ width: '100%', border: 0, background: guardando ? '#94a3b8' : AZUL, color: '#fff', borderRadius: 12, padding: 14, fontWeight: 700, fontSize: 15, cursor: guardando ? 'default' : 'pointer' }}>{guardando ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </div>
@@ -665,11 +771,11 @@ function Programa() {
         const k = `${tipo}|${t}`, antes = pre[k]?.[e], ahora = editP[k]?.[e]
         const v = ahora === '' || ahora == null ? null : Number(String(ahora).replace(',', '.'))
         if (v == null && antes != null) borrar.push({ tipo: tipo.toLowerCase(), talla: t, empacadora: e })
-        else if (v != null && !isNaN(v) && v !== antes) cambios.push({ aguaje_id: agId, empacadora: e, tipo: tipo.toLowerCase(), talla: t, precio: v, updated_at: new Date().toISOString() })
+        else if (v != null && !isNaN(v) && v !== antes) cambios.push({ pesca_aguaje_id: agId, aguaje_id: ag.realId, empacadora: e, tipo: tipo.toLowerCase(), talla: t, precio: v, updated_at: new Date().toISOString() })
       })))
       const errores = []
-      if (cambios.length) { const { error: er } = await supabaseCL.from('pesca_precio').upsert(cambios, { onConflict: 'aguaje_id,empacadora,tipo,talla' }); if (er) errores.push(er.message) }
-      for (const b of borrar) { const { error: er } = await supabaseCL.from('pesca_precio').delete().eq('aguaje_id', agId).eq('empacadora', b.empacadora).eq('tipo', b.tipo).eq('talla', b.talla); if (er) errores.push(er.message) }
+      if (cambios.length) { const { error: er } = await supabaseCL.from('pesca_precio').upsert(cambios, { onConflict: 'pesca_aguaje_id,empacadora,tipo,talla' }); if (er) errores.push(er.message) }
+      for (const b of borrar) { const { error: er } = await supabaseCL.from('pesca_precio').delete().eq('pesca_aguaje_id', agId).eq('empacadora', b.empacadora).eq('tipo', b.tipo).eq('talla', b.talla); if (er) errores.push(er.message) }
       const { data } = await todo(() => supabaseCL.from('pesca_precio').select('*').order('id'))
       if (data) setPreciosDB(data)
       setGuardando(false)
@@ -785,16 +891,16 @@ function Programa() {
 
   // ---------- Resumen ----------
   function resumenAnio() {
-    if (!resumen) return <div style={{ color: GRIS, padding: 30 }}>Cargando resumen…</div>
+    if (!resumen || resumen.anio !== ag.anio) return <div style={{ color: GRIS, padding: 30 }}>Cargando resumen…</div>
     const anio = ag.anio
     const delAnio = aguajes.filter(a => a.anio === anio)
     const filas = delAnio.map(a => ({
       n: a.n, cerrado: a.fin < HOY, prog: a.lbs,
-      env: resumen.env.filter(g => g.aguaje_id === a.id && fincas.some(f => f.id === g.finca_id)).reduce((s, g) => s + num(g.lbs), 0),
+      env: resumen.env.filter(g => a.realId && g.aguaje_id === a.realId && fincas.some(f => f.id === g.finca_id)).reduce((s, g) => s + num(g.lbs), 0),
       excel: num(resumen.hist.find(h => h.anio === anio && h.aguaje === a.n)?.recibido) || null,
       e25: num(resumen.hist.find(h => h.anio === anio - 1 && h.aguaje === a.n)?.recibido) || null,
     })).filter(f => f.prog || f.env || f.excel)
-    const preciosN = preciosDB.filter(p => p.precio != null).map(p => ({ ...p, n: delAnio.find(a => a.id === p.aguaje_id)?.n })).filter(p => p.n)
+    const preciosN = preciosDB.filter(p => p.precio != null).map(p => ({ ...p, n: delAnio.find(a => a.id === p.pesca_aguaje_id)?.n })).filter(p => p.n)
     return <ResumenPesca movil={movil} anio={anio} filas={filas} precios={preciosN} anual={resumen.anual} />
   }
 
@@ -816,6 +922,7 @@ function Programa() {
       </div>
       {editor()}
       {formNuevaEmp()}
+      {formAguaje()}
       {panelReal()}
       {aviso && (
         <div style={{ position: 'fixed', bottom: 22, left: '50%', transform: 'translateX(-50%)', background: TINTA, color: '#fff', borderRadius: 12, padding: '11px 16px', fontSize: 13, display: 'flex', gap: 16, alignItems: 'center', zIndex: 30, boxShadow: '0 10px 30px rgba(0,0,0,.2)', maxWidth: '92vw' }}>
