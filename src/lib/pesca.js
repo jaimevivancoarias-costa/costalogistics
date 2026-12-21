@@ -21,9 +21,16 @@ export const fCorta = f => f ? `${dNum(f)} ${dMes(f)}` : ''
 export const nombreBonito = e => (e || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())
 export const colorPct = p => p >= 0.95 ? '#15803d' : p >= 0.85 ? '#b45309' : '#b91c1c'
 
-// Color fijo por empacadora (sale del nombre, así siempre es el mismo)
-const PALETA = [['#E8F2FB', '#0C447C'], ['#EEF7E8', '#2F5D0E'], ['#FDF1E3', '#7A4508'], ['#F1EEFC', '#3C3489'], ['#E6F6F4', '#0F5E55'], ['#FDECEC', '#8A1F1F'], ['#FFF7D6', '#7A5B00'], ['#FCEAF5', '#7D1F5C'], ['#E8F7FD', '#075985'], ['#EEF0F3', '#334155']]
-export const colorEmp = e => { if (!e) return ['#f1f5f9', '#64748b']; let h = 7; for (const c of e) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETA[h % PALETA.length] }
+// Color fijo por empacadora: las más usadas tienen su propio color (todos distintos); el resto sale del nombre
+const COLORES = {
+  'EXPOTUNA': ['#DCEBFB', '#0C447C'], 'PROMARISCO': ['#FFF1B8', '#7A5B00'], 'PRORIOSA': ['#DDF3D3', '#2F5D0E'],
+  'STA PRISCILA': ['#FDE3C8', '#7A4508'], 'CEPROMAR': ['#D3F1EC', '#0F5E55'], 'PACIFIC SEAFOOD': ['#FBDDEE', '#7D1F5C'],
+  'OMARSA': ['#E6E0FA', '#3C3489'], 'CEAEXPORT': ['#FBDADA', '#8A1F1F'], 'PCC': ['#D6F0FA', '#075985'],
+  'MAR ECUADOR': ['#ECF5C9', '#4D5B0B'], 'PROPEMAR': ['#EFE2D6', '#5C3A1E'], 'AQUAGOLD': ['#F8EBC7', '#6B4E00'],
+  'BGR': ['#E2E8F0', '#334155'], 'LAMAR': ['#FCE1E4', '#9F1239'], 'ECUAMARISCO': ['#E0E7FF', '#3730A3'],
+}
+const PALETA = Object.values(COLORES)
+export const colorEmp = e => { if (!e) return ['#f1f5f9', '#64748b']; if (COLORES[e]) return COLORES[e]; let h = 7; for (const c of e) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETA[h % PALETA.length] }
 
 // Tallas. Entero: camarones por kilo = 1000 ÷ gramos. Cola: colas por libra = 454 ÷ (gramos × 0,65).
 export const RENDIMIENTO_COLA = 0.65
