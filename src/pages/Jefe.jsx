@@ -138,25 +138,34 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
       .from('aguajes').select('id, numero').eq('anio', new Date().getFullYear())
     if (!aguajesAnio?.length) { setNotificaciones([]); return }
   
-    const { data: despachos } = await supabaseCL
-      .from('despachos')
-      .select('id, clientes(nombre), fecha, aguaje_id')
-      .in('aguaje_id', aguajesAnio.map(a => a.id))
-    if (!despachos?.length) { setNotificaciones([]); return }
-  
-    const { data: liqs } = await supabaseCL
+    // Solo las pendientes, filtradas por los aguajes del año con el join a despachos.
+    // (Antes se mandaban en la URL los ids de todos los despachos del año y,
+    // con cientos de despachos, el servidor respondía 400 por URL demasiado larga.)
+    const { data: liqsRaw } = await supabaseCL
       .from('liquidacion_despacho')
-      .select('id, despacho_id, total_pagar, aprobada, transportistas(chofer_nombre, placa)')
-      .in('despacho_id', despachos.map(d => d.id))
+      .select('id, despacho_id, transportista_id, total_pagar, aprobada, transportistas(chofer_nombre, placa), despachos!inner(aguaje_id, fecha, clientes(nombre))')
+      .in('despachos.aguaje_id', aguajesAnio.map(a => a.id))
       .eq('aprobada', false)
-    if (!liqs?.length) { setNotificaciones([]); return }
+      .limit(100000)
+    const liqs = liqsRaw || []
+    if (!liqs.length) { setNotificaciones([]); return }
+
+    // Placa del viaje (si la corrigieron en el despacho)
+    const idsPend = [...new Set(liqs.map(l => l.despacho_id))]
+    const placaViaje = {}
+    for (let i = 0; i < idsPend.length; i += 50) {
+      const { data: dtsP } = await supabaseCL.from('despacho_transportistas')
+        .select('despacho_id, transportista_id, placa_despacho')
+        .in('despacho_id', idsPend.slice(i, i + 50)).not('placa_despacho', 'is', null)
+      ;(dtsP || []).forEach(dt => { placaViaje[`${dt.despacho_id}|${dt.transportista_id}`] ??= dt.placa_despacho })
+    }
   
     const notifs = liqs.map(l => {
-      const despacho = despachos.find(d => d.id === l.despacho_id)
+      const despacho = l.despachos
       const aguaje = aguajesAnio.find(a => a.id === despacho?.aguaje_id)
       return {
         liq_id: l.id, despacho_id: l.despacho_id,
-        transportista: `${l.transportistas?.chofer_nombre} — ${l.transportistas?.placa}`,
+        transportista: `${l.transportistas?.chofer_nombre} — ${placaViaje[`${l.despacho_id}|${l.transportista_id}`] || l.transportistas?.placa}`,
         cliente: despacho?.clientes?.nombre,
         fecha: despacho?.fecha,
         total_pagar: l.total_pagar,

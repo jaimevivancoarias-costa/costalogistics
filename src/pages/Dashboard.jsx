@@ -282,6 +282,8 @@ export default function Dashboard() {
     const despachos = despachosFiltrados
     const guias = guiasFiltradas
     const dts = dtsFiltrados
+    // Placa del viaje (si la corrigieron en el despacho); si no, la de la ficha
+    const placaLiq = l => dts.find(x => x.despacho_id === l.despacho_id && x.transportista_id === l.transportista_id && x.placa_despacho)?.placa_despacho || l.transportistas?.placa || '—'
     const liqs = liqsFiltradas
     const preciosMap = Object.fromEntries(precios.map(p => [p.concepto, parseFloat(p.precio_unitario) || 0]))
     const pctAdmin = preciosMap.gastos_admin / 100
@@ -395,7 +397,7 @@ export default function Dashboard() {
         liqsD.forEach(l => {
           const ex = liqPorFecha[key].transportistas.find(t => t.nombre === l.transportistas?.chofer_nombre)
           if (ex) { ex.bins += l.bins_transportados || 0; ex.total += l.total_pagar || 0 }
-          else liqPorFecha[key].transportistas.push({ nombre: l.transportistas?.chofer_nombre || '—', placa: l.transportistas?.placa || '—', bins: l.bins_transportados || 0, total: l.total_pagar || 0 })
+          else liqPorFecha[key].transportistas.push({ nombre: l.transportistas?.chofer_nombre || '—', placa: placaLiq(l), bins: l.bins_transportados || 0, total: l.total_pagar || 0 })
         })
       })
 
@@ -430,7 +432,7 @@ export default function Dashboard() {
       liqsD.forEach(l => {
         const ex = liqPorClienteFecha[cid].fechas[fecha].transportistas.find(t => t.nombre === l.transportistas?.chofer_nombre)
         if (ex) { ex.bins += l.bins_transportados || 0; ex.total += l.total_pagar || 0 }
-        else liqPorClienteFecha[cid].fechas[fecha].transportistas.push({ nombre: l.transportistas?.chofer_nombre || '—', placa: l.transportistas?.placa || '—', bins: l.bins_transportados || 0, total: l.total_pagar || 0 })
+        else liqPorClienteFecha[cid].fechas[fecha].transportistas.push({ nombre: l.transportistas?.chofer_nombre || '—', placa: placaLiq(l), bins: l.bins_transportados || 0, total: l.total_pagar || 0 })
       })
     })
     const liqPorCliente = Object.values(liqPorClienteFecha).sort((a, b) => b.total - a.total).map(c => ({ ...c, fechas: Object.values(c.fechas).sort((a, b) => a.fecha.localeCompare(b.fecha)) }))
