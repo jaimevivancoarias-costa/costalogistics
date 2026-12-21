@@ -6,9 +6,11 @@ import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
 import CatalogosInline from '../components/CatalogosInline'
 import { placaDe } from '../lib/placa'
+import { usePescaAcceso } from '../lib/pesca'
 
 export default function Jefe({ soloLectura = false, soloReportes = false, modoMateriales = false }) {
   const { perfil, signOut } = useAuth()
+  const accesoPesca = usePescaAcceso(perfil?.id)
   const navigate = useNavigate()
   const [aguajeActivo, setAguajeActivo] = useState(null)
   const [tarifas, setTarifas] = useState([])
@@ -1287,6 +1289,7 @@ export default function Jefe({ soloLectura = false, soloReportes = false, modoMa
             { id: 'tarifas', label: 'Tarifas' },
             { id: 'cata', label: 'Base de datos' },
             { id: 'dashboard', label: 'Dashboard', esLink: true, to: '/dashboard' },
+            ...(accesoPesca ? [{ id: 'programa_pesca', label: 'Programa de pesca', esLink: true, to: '/programa-pesca' }] : []),
           ].filter(tab => {
             if (modoMateriales) return ['despachos', 'materiales', 'liquidacion', 'detalle_costos'].includes(tab.id)
             return !soloReportes || tab.id === 'liquidacion' || tab.id === 'detalle_costos' || tab.id === 'materiales'

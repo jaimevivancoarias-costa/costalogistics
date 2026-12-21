@@ -7,6 +7,7 @@ import Jefe from './pages/Jefe'
 import Catalogos from './pages/Catalogos'
 import Dashboard from './pages/Dashboard'
 import Materiales from './pages/Materiales'
+import ProgramaPesca from './pages/ProgramaPesca'
 
 function RutaProtegida({ children }) {
   const { user, loading } = useAuth()
@@ -67,6 +68,11 @@ function App() {
           <Route path="/materiales" element={
             <RutaProtegida>
               <Materiales />
+            </RutaProtegida>
+          } />
+          <Route path="/programa-pesca" element={
+            <RutaProtegida>
+              <ProgramaPesca />
             </RutaProtegida>
           } />
           <Route path="*" element={<Navigate to="/" />} />

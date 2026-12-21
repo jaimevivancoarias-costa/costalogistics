@@ -5,9 +5,11 @@ import { useNavigate } from 'react-router-dom'
 import TablaDespachos from '../components/TablaDespachos'
 import CatalogosInline from '../components/CatalogosInline'
 import Materiales from './Materiales'
+import { usePescaAcceso } from '../lib/pesca'
 
 export default function Despachos({ modoMateriales = false }) {
   const { perfil, signOut } = useAuth()
+  const accesoPesca = usePescaAcceso(perfil?.id)
   const navigate = useNavigate()
   const [aguajeActivo, setAguajeActivo] = useState(null)
   const [aguajeViendo, setAguajeViendo] = useState(null)
@@ -96,6 +98,10 @@ export default function Despachos({ modoMateriales = false }) {
           {perfil?.ver_reportes && !modoMateriales && (
             <button onClick={() => navigate('/reportes')}
               style={{ background: '#064979', border: 'none', color: '#fff', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>📄 Ver reportes</button>
+          )}
+          {accesoPesca && !modoMateriales && (
+            <button onClick={() => navigate('/programa-pesca')}
+              style={{ background: '#064979', border: 'none', color: '#fff', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>Programa de pesca</button>
           )}
           <button onClick={() => window.location.href = 'https://costamarket-hub.vercel.app/hub'}
             style={{ background: 'none', border: '1px solid #374151', color: '#9CA3AF', padding: '5px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}>← Hub</button>
