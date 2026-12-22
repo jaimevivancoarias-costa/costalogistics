@@ -6,6 +6,9 @@ import { exigir, borrarIds, reemplazar, avisoNoGuardado } from '../lib/guardado'
 import { valoresPorFinca, multiplicadorGuardado, cableAuto } from '../lib/porFinca'
 import { placaDe, placaParaGuardar } from '../lib/placa'
 
+// Texto escrito por el usuario → seguro dentro del HTML que se imprime
+const escHtml = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
 function formatPiscinas(fa) {
   const nums = fa.piscinas?.length > 0
     ? fa.piscinas.map(p => parseInt(p.numero)).sort((a, b) => a - b)
@@ -2189,7 +2192,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
           </tr>
         `
         const carrosRows = grupo.carros.map(c => `
-          <tr style="border-bottom:1px solid #f1f1f1;vertical-align:top">
+          <tr style="${c.observacion?.trim() ? 'page-break-after:avoid' : 'border-bottom:1px solid #f1f1f1'};vertical-align:top">
             <td style="padding:10px 18px;font-size:12px;font-weight:600;color:#0B1E33;white-space:nowrap">${placaDe(c) || '—'}</td>
             <td style="padding:10px 18px;font-size:11px;color:#374151">
               <div style="font-weight:600;margin-bottom:2px">${c.chofer_nombre_despacho || c.transportistas?.chofer_nombre || '—'}</div>
@@ -2199,6 +2202,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
             <td style="padding:10px 18px;font-size:12px;text-align:center;font-weight:600;color:#0B1E33">${c.bins_total || 0}</td>
             <td style="padding:10px 18px;font-size:11px;color:#6b7280">${matText(c)}</td>
           </tr>
+          ${c.observacion?.trim() ? `<tr style="border-bottom:1px solid #f1f1f1"><td colspan="5" style="padding:0 18px 10px 18px;font-size:11px;color:#b45309"><strong>Observación:</strong> ${escHtml(c.observacion.trim())}</td></tr>` : ''}
         `).join('')
         return headerRow + carrosRows
       }).join('')
@@ -2209,7 +2213,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
             <span style="color:#fff;font-size:14px;font-weight:700;letter-spacing:0.03em">${tm.gabarras?.nombre || '—'}</span>
             <span style="color:rgba(255,255,255,0.6);font-size:11px">${carros.length} carro${carros.length !== 1 ? 's' : ''} · ${totalLbs.toLocaleString()} lbs · ${totalBins} bins</span>
           </div>
-          ${tm.observacion ? `<div style="padding:10px 18px 0 18px;font-size:11px;color:#b45309">${tm.observacion}</div>` : ''}
+          ${tm.observacion ? `<div style="padding:10px 18px 0 18px;font-size:11px;color:#b45309"><strong>Observación:</strong> ${escHtml(tm.observacion)}</div>` : ''}
           <table style="width:100%;border-collapse:collapse">
             <thead>
               <tr style="border-bottom:1px solid #e5e7eb">
