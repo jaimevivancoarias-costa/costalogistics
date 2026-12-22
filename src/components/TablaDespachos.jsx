@@ -2378,6 +2378,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
             </tbody>
           </table>
           ${matText(dt) ? `<div style="padding:9px 16px;border-top:1px solid #e5e7eb;font-size:11px;color:#6b7280">${matText(dt)}</div>` : ''}
+          ${dt.observacion?.trim() ? `<div style="padding:9px 16px;border-top:1px solid #e5e7eb;font-size:11px;color:#b45309"><strong>Observación:</strong> ${escHtml(dt.observacion.trim())}</div>` : ''}
         </div>
       `
     }).join('')
@@ -2413,7 +2414,7 @@ export default function TablaDespachos({ aguajeId, soloLectura = false, aguaje, 
                 <div><div style="font-size:9px;color:#c1c5cb">Total a pagar</div><div style="font-size:15px;font-weight:700;color:#0B1E33">${fmt(l.total_pagar)}</div></div>
               </div>
               ${l.trayecto_origen ? `<div style="margin-top:8px;font-size:11px;color:#6b7280">Trayecto: ${l.trayecto_origen} → ${l.trayecto_destino}</div>` : ''}
-              ${l.observacion ? `<div style="margin-top:4px;font-size:11px;color:#b45309">${l.observacion}</div>` : ''}
+              ${l.observacion ? `<div style="margin-top:4px;font-size:11px;color:#b45309"><strong>Observación:</strong> ${escHtml(l.observacion)}</div>` : ''}
             </div>
           `
         }).join('')}
